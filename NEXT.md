@@ -7,7 +7,7 @@ Read `docs/LESSONS.md` before the next round and append one dated line per new l
 ## This round
 
 - `docs/plan-frostmere.md` is the plan. `docs/LESSONS.md` is the shared builder file.
-- `v55.js` is Frostmere: Aurora Gate both ways (on foot and by swan, no charge), home unloaded while Frostmere is up, maps, Weather Watch, Aurora Snow, the snowflake passport, and optional `state.v55`.
+- `v55.js` is Frostmere: Aurora Gate both ways. The gate costs 40 coins once (saved; later trips are free). Frost Lock is still 20 once. Home unloads while Frostmere is up. Maps, Weather Watch, Aurora Snow, the snowflake passport, and optional `state.v55`.
 - Weather Watch was checked against NOAA JetStream (cloud color and the hydrologic cycle). No new sound this round.
 - Home polish in `v54.js`: bridge rise is 1/6 of the span, hedge boxes are gone, the swan is a side-view hull with wings and a neck. `v51.js` no longer fades that boat.
 

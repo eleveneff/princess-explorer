@@ -39,7 +39,16 @@
     }
   ];
 
-  function coins() { return Math.max(0, Math.floor(+PE.state().score || 0)); }
+  const GATE_PRICE = 40;
+  function coins() {
+    const n = Math.max(0, Math.floor(+PE.state().score || 0));
+    if (PE.state().score !== n) PE.state().score = n;
+    return n;
+  }
+  function gateOpen() {
+    const v = bag();
+    return !!(v && v.gate);
+  }
   function bag() {
     const s = PE.state();
     if (!s.v55 || typeof s.v55 !== "object") return null;
@@ -374,8 +383,42 @@
     return g;
   }
 
-  function enter(byBoat) {
-    if (mode === "frostmere" || busy) return;
+  function gateNote(text) {
+    let el = document.getElementById("v55-note");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "v55-note";
+      el.style.cssText = "position:fixed;left:50%;bottom:108px;transform:translateX(-50%);z-index:30;background:#fffaf2;border:4px solid #7eb6f2;border-radius:16px;padding:10px 16px;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c;display:none;text-align:center;max-width:92vw";
+      document.body.appendChild(el);
+    }
+    el.style.display = text ? "block" : "none";
+    el.textContent = text || "";
+  }
+  function refreshGateNote() {
+    if (mode !== "home" || !nearHomeGate() || gateOpen()) {
+      const el = document.getElementById("v55-note");
+      if (el && /Unlock Frostmere/.test(el.textContent || "")) gateNote("");
+      return;
+    }
+    gateNote(coins() < GATE_PRICE ? "Unlock Frostmere: 40 coins. Not enough coins." : "Unlock Frostmere: 40 coins");
+  }
+  function payGate() {
+    if (gateOpen()) return true;
+    const have = coins();
+    if (have < GATE_PRICE) {
+      gateNote("Unlock Frostmere: 40 coins. Not enough coins.");
+      return false;
+    }
+    PE.state().score = have - GATE_PRICE;
+    const v = ensure();
+    v.gate = 1;
+    persist();
+    gateNote("");
+    return true;
+  }
+  function enter(byBoat, restore) {
+    if (mode === "frostmere" || busy) return false;
+    if (!restore && !payGate()) return false;
     busy = true;
     fade(true, () => {
       if (PE.v54.riding && PE.v54.riding()) PE.v54.stop();
@@ -408,6 +451,7 @@
       camLock = null;
       fade(false, () => { busy = false; });
     });
+    return true;
   }
   function leave(byBoat) {
     if (mode !== "frostmere" || busy) return;
@@ -461,8 +505,7 @@
     if (mode === "home" && nearHomeGate()) {
       const riding = PE.v54.riding && PE.v54.riding();
       if (riding && !(PE.v54.bag && PE.v54.bag().frost)) return false;
-      enter(!!riding);
-      return true;
+      return enter(!!riding);
     }
     if (mode === "frostmere" && nearReturn()) {
       leave(!!(PE.v54.riding && PE.v54.riding()));
@@ -511,6 +554,7 @@
       const v = bag();
       if (v && v.world === "frostmere") v.pos = { x: p.x, y: p.y, z: p.z };
     }
+    refreshGateNote();
     const btn = document.getElementById("v55-e");
     if (btn) {
       const show = nearHomeGate() || nearReturn() || (mode === "frostmere" && !interior && PE.princess && Math.hypot(PE.princess.position.x - 18, PE.princess.position.z + 8) < 3.2);
@@ -733,11 +777,18 @@
   requestAnimationFrame(function loop() { poll(); requestAnimationFrame(loop); });
 
   const saved = bag();
-  if (saved && saved.world === "frostmere") enter(!!saved.boat);
+  if (saved && saved.world === "frostmere") enter(!!saved.boat, true);
 
   PE.v55 = {
     world: () => mode,
     gate: () => Object.assign({}, GATE),
+    price: () => GATE_PRICE,
+    unlocked: gateOpen,
+    prompt: () => {
+      refreshGateNote();
+      const el = document.getElementById("v55-note");
+      return el && el.style.display !== "none" ? el.textContent : "";
+    },
     areas: () => AREAS.map((a) => a[0]),
     neighbors: () => NEIGHBORS.slice(),
     bag: () => bag(),

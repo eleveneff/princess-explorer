@@ -10,7 +10,8 @@ An ice-crystal Aurora Gate stands on the home rim where the river comes in, past
 
 - On foot she walks the bank path onto the gate circle and presses E, or the on-screen E. A fade-and-swirl plays, the scene swaps, and Sir Biscuit comes with her.
 - By swan boat, after Frost Lock is open and the swan is owned, she steers into the arch and arrives in the White Channel still in the boat, with a short lane and a dock. Return uses the same arch.
-- Frost Lock still costs 20 coins once. The gate never charges.
+- The Aurora Gate costs 40 coins to unlock, once. That payment is saved, and later trips are free. The prompt reads “Unlock Frostmere: 40 coins”, and a short purse adds “Not enough coins.” Coins never go negative.
+- Frost Lock still costs 20 coins once.
 
 Entering Frostmere detaches the home world from the scene (princess, Sir Biscuit, lights, HUD, and shared materials stay). Returning disposes Frostmere geometries, materials, and textures, then puts the home world back at the gate. Both worlds are never in the scene together.
 

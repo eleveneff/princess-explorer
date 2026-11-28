@@ -35,3 +35,4 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - If the castle stay-inside flag is still set, the next world is hidden and the canvas clears to the beige room color. Leave the castle, and do not let it grab the princess again, for the whole visit.
 - The fade that clears the camera's view of the princess also hides a boat she is sitting in. Skip that ride mesh.
 - A swan hull reads from the side as a tube with wings and a neck. A large sphere in the same place was faded out and never read as a boat.
+- The Aurora Gate costs 40 coins once, saved on the visit. A short purse keeps the unlock line and adds “Not enough coins,” and the score never goes below 0. Frost Lock stays 20.

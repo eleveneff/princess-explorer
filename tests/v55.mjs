@@ -60,21 +60,26 @@ check("prices and the frost lock stay put", await fresh.evaluate(() => {
   return byId.terrace === 40 && byId.swans === 30 && byId.studio === 45 && PE.v54.bridgeUnder() >= 2.8;
 }), await fresh.evaluate(() => window.PrincessExplorer.v54.bridgeUnder()));
 check("the green hedge blocks are gone", await fresh.evaluate(() => !window.PrincessExplorer.scene.getObjectByName("v54-hedges")));
-check("the gate does not charge", await fresh.evaluate(() => {
+check("a short purse cannot unlock the gate and coins stay put", await fresh.evaluate(() => {
   const PE = window.PrincessExplorer;
-  PE.state().score = 40;
-  PE.princess.position.set(PE.v55.gate().x + 2, 0, PE.v55.gate().z + 2);
-  PE.camera.position.set(PE.v55.gate().x + 8, 2.2, PE.v55.gate().z + 6);
-  PE.camera.lookAt(PE.v55.gate().x, 1.6, PE.v55.gate().z);
-  return PE.state().score === 40;
+  PE.state().score = 10;
+  PE.princess.position.set(PE.v55.gate().x + 1.2, 0, PE.v55.gate().z + 1.2);
+  const used = PE.v55.use();
+  const note = document.getElementById("v55-note");
+  const text = note ? note.textContent : "";
+  PE.state().score = -4;
+  const still = PE.v55.use();
+  return used === false && still === false && PE.state().score === 0 && PE.v55.world() === "home" && PE.v55.unlocked() === false && text === "Unlock Frostmere: 40 coins. Not enough coins." && PE.v55.price() === 40;
 }));
 await fresh.evaluate(() => window.PrincessExplorer.v54.look("gate"));
 await fresh.screenshot({ path: path.join(shot, "0-frost-gate.png") });
-const used = await fresh.evaluate(() => {
+check("the gate shows Unlock Frostmere: 40 coins before it charges", await fresh.evaluate(() => {
   const PE = window.PrincessExplorer;
+  PE.state().score = 80;
   PE.princess.position.set(PE.v55.gate().x + 1.2, 0, PE.v55.gate().z + 1.2);
-  return PE.v55.use();
-});
+  return PE.v55.prompt() === "Unlock Frostmere: 40 coins" && PE.state().score === 80;
+}));
+const used = await fresh.evaluate(() => window.PrincessExplorer.v55.use());
 check("E on the gate circle starts the crossing", used === true, String(used));
 const fade = await fresh.evaluate(() => {
   const el = document.getElementById("v55-fade");
@@ -84,9 +89,9 @@ await fresh.screenshot({ path: path.join(shot, "0-frost-transition.png") });
 await wait(1200);
 const arrived = await fresh.evaluate(() => {
   const PE = window.PrincessExplorer;
-  return { world: PE.v55.world(), parked: PE.v55.parked(), frost: PE.v55.frostLoaded(), home: PE.v55.homeLoaded(), score: PE.state().score };
+  return { world: PE.v55.world(), parked: PE.v55.parked(), frost: PE.v55.frostLoaded(), home: PE.v55.homeLoaded(), score: PE.state().score, gate: PE.v55.bag() && PE.v55.bag().gate };
 });
-check("walking the gate unloads home and loads Frostmere", arrived.world === "frostmere" && arrived.parked && arrived.frost && !arrived.home && arrived.score === 40, JSON.stringify(arrived));
+check("walking the gate unloads home and loads Frostmere", arrived.world === "frostmere" && arrived.parked && arrived.frost && !arrived.home && arrived.score === 40 && arrived.gate === 1, JSON.stringify(arrived));
 
 const calls = await fresh.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -149,6 +154,17 @@ const back = await fresh.evaluate(() => {
   return { world: PE.v55.world(), frost: PE.v55.frostLoaded(), home: !!home, parked: PE.v55.parked() };
 });
 check("return disposes Frostmere and restores home", back.world === "home" && !back.frost && back.home && !back.parked, JSON.stringify(back));
+const again = await fresh.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  const before = PE.state().score;
+  PE.princess.position.set(PE.v55.gate().x + 1.2, 0, PE.v55.gate().z + 1.2);
+  const used = PE.v55.use();
+  return { used, before, after: PE.state().score, open: PE.v55.unlocked() };
+});
+check("a later trip through the gate is free", again.used === true && again.open === true && again.after === again.before && again.after >= 0, JSON.stringify(again));
+await wait(1200);
+await fresh.evaluate(() => window.PrincessExplorer.v55.leave());
+await wait(1200);
 
 await fresh.evaluate(() => window.PrincessExplorer.v55.map("home"));
 await fresh.screenshot({ path: path.join(shot, "0-home-map.png") });
