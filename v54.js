@@ -953,7 +953,7 @@
     root.add(stonesI);
     const rock = new THREE.MeshLambertMaterial({ color: "#9aa3b0" });
     const snow = new THREE.MeshLambertMaterial({ color: "#f7fbff" });
-    [[-56, -62, 14], [-46, -68, 18], [-64, -52, 11], [-36, -60, 13]].forEach((p) => {
+    [[-78, -84, 8], [-58, -92, 8], [-88, -64, 7], [-42, -90, 7]].forEach((p) => {
       const peak = new THREE.Mesh(new THREE.ConeGeometry(p[2] * 0.72, p[2], 6), rock);
       peak.position.set(p[0], p[2] * 0.32, p[1]);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(p[2] * 0.26, p[2] * 0.32, 5), snow);
@@ -1046,7 +1046,7 @@
     sky.addColorStop(0, "#3d86e0");
     sky.addColorStop(0.38, "#7eb6f2");
     sky.addColorStop(0.7, "#b7dbfb");
-    sky.addColorStop(1, "#d5eefc");
+    sky.addColorStop(1, "#9ec8f5");
     g.fillStyle = sky;
     g.fillRect(0, 0, 512, 512);
     g.fillStyle = "rgba(255,255,255,0.9)";
@@ -1058,7 +1058,7 @@
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     PE.scene.background = new THREE.Color("#7eb6f2");
-    PE.scene.fog = new THREE.Fog("#c5e6fc", 72, 175);
+    PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
     const skyMat = new THREE.MeshBasicMaterial({ map: tex, color: "#ffffff", side: THREE.BackSide, depthWrite: false, fog: false });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(420, 28, 16), skyMat);
     dome.name = "v54-sky";

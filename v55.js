@@ -270,6 +270,7 @@
         if (Math.hypot(x, z + 44) < 7) continue;
         if (Math.abs(x) < 1.6 && z < 10 && z > -40) continue;
         if (Math.hypot(x - 8, z - 22) < 7.5) continue;
+        if (x < 2 && z > 10 && z < 30) continue;
         if (Math.hypot(x, z) < 8.5) continue;
         if (Math.hypot(x + 8, z + 28) < 8) continue;
         if (Math.hypot(x + 16, z - 8) < 6) continue;
@@ -335,7 +336,7 @@
       dummy.updateMatrix();
       caps.setMatrixAt(capI++, dummy.matrix);
     });
-    [[2.4, 0.55, 1.2, 0.7], [2.4, 1.35, 1.2, 0.45]].forEach((p) => {
+    [[6.4, 0.42, 5.6, 0.7], [6.4, 1.15, 5.6, 0.42]].forEach((p) => {
       dummy.position.set(p[0], p[1], p[2]);
       dummy.scale.set(p[3], p[3], p[3]);
       dummy.updateMatrix();
@@ -525,64 +526,65 @@
     return geo;
   }
   function foxGeo() {
-    const ear = () => new THREE.ConeGeometry(0.07, 0.2, 5);
+    const ear = () => new THREE.ConeGeometry(0.07, 0.22, 12);
     return sculpt([
-      { geo: new THREE.SphereGeometry(0.36, 10, 8), color: "#e07a32", y: 0.46, sx: 0.95, sy: 0.7, sz: 1.25 },
-      { geo: new THREE.SphereGeometry(0.22, 8, 6), color: "#fff4e4", y: 0.36, z: 0.08, sx: 0.7, sy: 0.42, sz: 0.85 },
-      { geo: new THREE.SphereGeometry(0.22, 10, 8), color: "#e07a32", y: 0.72, z: 0.42 },
-      { geo: new THREE.SphereGeometry(0.1, 8, 6), color: "#f6d2a8", y: 0.64, z: 0.58, sx: 0.75, sy: 0.6, sz: 1.15 },
-      { geo: new THREE.SphereGeometry(0.035, 6, 5), color: "#241c18", y: 0.66, z: 0.68 },
-      { geo: ear(), color: "#e07a32", x: -0.1, y: 0.96, z: 0.36 },
-      { geo: ear(), color: "#e07a32", x: 0.1, y: 0.96, z: 0.36 },
-      { geo: new THREE.SphereGeometry(0.04, 6, 5), color: "#241c18", x: -0.08, y: 0.78, z: 0.58 },
-      { geo: new THREE.SphereGeometry(0.04, 6, 5), color: "#241c18", x: 0.08, y: 0.78, z: 0.58 },
-      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 6), color: "#4a2e1e", x: -0.16, y: 0.16, z: 0.28 },
-      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 6), color: "#4a2e1e", x: 0.16, y: 0.16, z: 0.28 },
-      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 6), color: "#4a2e1e", x: -0.16, y: 0.16, z: -0.22 },
-      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 6), color: "#4a2e1e", x: 0.16, y: 0.16, z: -0.22 },
-      { geo: new THREE.SphereGeometry(0.14, 8, 6), color: "#e07a32", y: 0.52, z: -0.62, sx: 0.55, sy: 0.55, sz: 1.35 },
-      { geo: new THREE.SphereGeometry(0.09, 6, 5), color: "#fff4e4", y: 0.58, z: -0.92 }
+      { geo: new THREE.SphereGeometry(0.36, 32, 24), color: "#e07a32", y: 0.46, sx: 0.95, sy: 0.7, sz: 1.25 },
+      { geo: new THREE.SphereGeometry(0.22, 20, 14), color: "#fff4e4", y: 0.38, z: 0.12, sx: 0.72, sy: 0.45, sz: 0.9 },
+      { geo: new THREE.SphereGeometry(0.22, 28, 20), color: "#e07a32", y: 0.74, z: 0.46 },
+      { geo: new THREE.SphereGeometry(0.11, 16, 12), color: "#f6d2a8", y: 0.66, z: 0.64, sx: 0.8, sy: 0.62, sz: 1.25 },
+      { geo: new THREE.SphereGeometry(0.04, 12, 10), color: "#241c18", y: 0.68, z: 0.76 },
+      { geo: ear(), color: "#e07a32", x: -0.1, y: 0.98, z: 0.4 },
+      { geo: ear(), color: "#e07a32", x: 0.1, y: 0.98, z: 0.4 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: -0.08, y: 0.8, z: 0.62 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: 0.08, y: 0.8, z: 0.62 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 12), color: "#4a2e1e", x: -0.16, y: 0.16, z: 0.28 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 12), color: "#4a2e1e", x: 0.16, y: 0.16, z: 0.28 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 12), color: "#4a2e1e", x: -0.16, y: 0.16, z: -0.22 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 12), color: "#4a2e1e", x: 0.16, y: 0.16, z: -0.22 },
+      { geo: new THREE.SphereGeometry(0.14, 18, 14), color: "#e07a32", y: 0.52, z: -0.62, sx: 0.55, sy: 0.55, sz: 1.35 },
+      { geo: new THREE.SphereGeometry(0.09, 14, 12), color: "#fff4e4", y: 0.58, z: -0.95 }
     ]);
   }
   function penguinGeo() {
     return sculpt([
-      { geo: new THREE.SphereGeometry(0.32, 10, 8), color: "#f7fbff", y: 0.48, sx: 0.85, sy: 1.15, sz: 0.75 },
-      { geo: new THREE.SphereGeometry(0.28, 8, 6), color: "#1e242b", y: 0.52, z: -0.06, sx: 0.78, sy: 1.05, sz: 0.42 },
-      { geo: new THREE.SphereGeometry(0.18, 8, 6), color: "#f7fbff", y: 0.92, z: 0.02 },
-      { geo: new THREE.SphereGeometry(0.16, 8, 6), color: "#1e242b", y: 0.94, z: -0.04, sx: 0.9, sy: 0.85, sz: 0.45 },
-      { geo: new THREE.SphereGeometry(0.07, 6, 5), color: "#f08a2a", y: 0.86, z: 0.16, sx: 0.7, sy: 0.55, sz: 1.5 },
-      { geo: new THREE.SphereGeometry(0.035, 6, 5), color: "#241c18", x: -0.06, y: 0.98, z: 0.12 },
-      { geo: new THREE.SphereGeometry(0.035, 6, 5), color: "#241c18", x: 0.06, y: 0.98, z: 0.12 },
-      { geo: new THREE.SphereGeometry(0.1, 6, 5), color: "#24303a", x: -0.28, y: 0.55, sx: 0.35, sy: 0.7, sz: 0.85 },
-      { geo: new THREE.SphereGeometry(0.1, 6, 5), color: "#24303a", x: 0.28, y: 0.55, sx: 0.35, sy: 0.7, sz: 0.85 },
-      { geo: new THREE.SphereGeometry(0.08, 6, 5), color: "#f08a2a", x: -0.1, y: 0.06, z: 0.08, sx: 1.1, sy: 0.4, sz: 1.4 },
-      { geo: new THREE.SphereGeometry(0.08, 6, 5), color: "#f08a2a", x: 0.1, y: 0.06, z: 0.08, sx: 1.1, sy: 0.4, sz: 1.4 }
+      { geo: new THREE.SphereGeometry(0.34, 32, 24), color: "#f7fbff", y: 0.52, z: 0.04, sx: 0.82, sy: 1.2, sz: 0.72 },
+      { geo: new THREE.SphereGeometry(0.33, 28, 20), color: "#1c242c", y: 0.54, z: -0.1, sx: 0.92, sy: 1.18, sz: 0.58 },
+      { geo: new THREE.SphereGeometry(0.2, 20, 16), color: "#f7fbff", y: 0.96, z: 0.06 },
+      { geo: new THREE.SphereGeometry(0.18, 18, 14), color: "#1c242c", y: 0.98, z: -0.06, sx: 0.95, sy: 0.9, sz: 0.55 },
+      { geo: new THREE.SphereGeometry(0.08, 14, 12), color: "#f08a2a", y: 0.9, z: 0.22, sx: 0.7, sy: 0.5, sz: 1.35 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: -0.07, y: 1.04, z: 0.18 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: 0.07, y: 1.04, z: 0.18 },
+      { geo: new THREE.SphereGeometry(0.11, 14, 12), color: "#24303a", x: -0.3, y: 0.58, sx: 0.32, sy: 0.75, sz: 0.9 },
+      { geo: new THREE.SphereGeometry(0.11, 14, 12), color: "#24303a", x: 0.3, y: 0.58, sx: 0.32, sy: 0.75, sz: 0.9 },
+      { geo: new THREE.SphereGeometry(0.09, 14, 10), color: "#f08a2a", x: -0.1, y: 0.06, z: 0.1, sx: 1.15, sy: 0.38, sz: 1.45 },
+      { geo: new THREE.SphereGeometry(0.09, 14, 10), color: "#f08a2a", x: 0.1, y: 0.06, z: 0.1, sx: 1.15, sy: 0.38, sz: 1.45 }
     ]);
   }
   function bearGeo() {
     return sculpt([
-      { geo: new THREE.SphereGeometry(0.48, 10, 8), color: "#f4f7fb", y: 0.58, sx: 1.05, sy: 0.82, sz: 1.3 },
-      { geo: new THREE.SphereGeometry(0.32, 8, 6), color: "#ffffff", y: 0.42, z: 0.05, sx: 0.75, sy: 0.5, sz: 0.9 },
-      { geo: new THREE.SphereGeometry(0.28, 10, 8), color: "#f4f7fb", y: 0.95, z: 0.48 },
-      { geo: new THREE.SphereGeometry(0.1, 6, 5), color: "#f7fbff", x: -0.14, y: 1.18, z: 0.42 },
-      { geo: new THREE.SphereGeometry(0.1, 6, 5), color: "#f7fbff", x: 0.14, y: 1.18, z: 0.42 },
-      { geo: new THREE.SphereGeometry(0.05, 6, 5), color: "#241c18", y: 0.9, z: 0.72 },
-      { geo: new THREE.SphereGeometry(0.04, 6, 5), color: "#241c18", x: -0.08, y: 1.02, z: 0.68 },
-      { geo: new THREE.SphereGeometry(0.04, 6, 5), color: "#241c18", x: 0.08, y: 1.02, z: 0.68 },
-      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 6), color: "#e7eef5", x: -0.22, y: 0.2, z: 0.32 },
-      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 6), color: "#e7eef5", x: 0.22, y: 0.2, z: 0.32 },
-      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 6), color: "#e7eef5", x: -0.22, y: 0.2, z: -0.28 },
-      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 6), color: "#e7eef5", x: 0.22, y: 0.2, z: -0.28 }
+      { geo: new THREE.SphereGeometry(0.5, 32, 24), color: "#f7fafc", y: 0.6, sx: 1.05, sy: 0.82, sz: 1.28 },
+      { geo: new THREE.SphereGeometry(0.32, 20, 14), color: "#ffffff", y: 0.44, z: 0.08, sx: 0.75, sy: 0.5, sz: 0.95 },
+      { geo: new THREE.SphereGeometry(0.3, 28, 20), color: "#f7fafc", y: 1.0, z: 0.52 },
+      { geo: new THREE.SphereGeometry(0.1, 14, 12), color: "#ffffff", x: -0.14, y: 1.24, z: 0.46 },
+      { geo: new THREE.SphereGeometry(0.1, 14, 12), color: "#ffffff", x: 0.14, y: 1.24, z: 0.46 },
+      { geo: new THREE.SphereGeometry(0.09, 14, 12), color: "#f4f7fb", y: 0.92, z: 0.74, sx: 0.85, sy: 0.6, sz: 1.15 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", y: 0.94, z: 0.84 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: -0.09, y: 1.08, z: 0.74 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: 0.09, y: 1.08, z: 0.74 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 12), color: "#e7eef5", x: -0.22, y: 0.2, z: 0.32 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 12), color: "#e7eef5", x: 0.22, y: 0.2, z: 0.32 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 12), color: "#e7eef5", x: -0.22, y: 0.2, z: -0.28 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 12), color: "#e7eef5", x: 0.22, y: 0.2, z: -0.28 }
     ]);
   }
   function addHerds(root, dummy) {
     const herds = [
-      { name: "v55-fox", geo: foxGeo(), items: [{ x: 7.3, z: 21.5, yaw: 3.05, s: 1.45 }, { x: 8.9, z: 22.4, yaw: 2.7, s: 1.3 }] },
-      { name: "v55-penguin", geo: penguinGeo(), items: [{ x: -7.4, z: -27.2, yaw: 2.2, s: 1.35 }, { x: -8.6, z: -28.1, yaw: 1.8, s: 1.2 }, { x: -9.4, z: -26.8, yaw: 2.6, s: 1.28 }] },
-      { name: "v55-bear", geo: bearGeo(), items: [{ x: -24.4, z: 16.2, yaw: 0.9, s: 1.45 }, { x: -22.8, z: 17.2, yaw: 2.4, s: 1.25 }] }
+      { name: "v55-fox", geo: foxGeo(), items: [{ x: 7.3, z: 21.5, yaw: 3.14, s: 1.45 }, { x: 8.9, z: 22.4, yaw: 2.95, s: 1.3 }] },
+      { name: "v55-penguin", geo: penguinGeo(), items: [{ x: -7.6, z: -27.4, yaw: -0.7, s: 1.35 }, { x: -8.8, z: -28.2, yaw: -0.95, s: 1.22 }, { x: -9.6, z: -26.8, yaw: -0.55, s: 1.28 }] },
+      { name: "v55-bear", geo: bearGeo(), items: [{ x: -24.4, z: 16.2, yaw: 1.83, s: 1.45 }, { x: -22.8, z: 17.2, yaw: 2.16, s: 1.25 }] }
     ];
     const built = herds.map((h) => {
-      const mesh = new THREE.InstancedMesh(h.geo, new THREE.MeshLambertMaterial({ vertexColors: true }), h.items.length);
+      const mesh = new THREE.InstancedMesh(h.geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false }), h.items.length);
       mesh.name = h.name;
       h.items.forEach((a, i) => {
         dummy.position.set(a.x, 0, a.z);
@@ -1509,6 +1511,13 @@
         const arch = PE.scene.getObjectByName("v55-home-gate");
         if (lawn) lawn.visible = true;
         if (arch) arch.visible = true;
+        if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#5aa6ea");
+        if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
+        if (PE.scene.fog && PE.scene.fog.color) {
+          PE.scene.fog.color.set("#9ec8f5");
+          PE.scene.fog.near = 70;
+          PE.scene.fog.far = 220;
+        }
         PE.camera.userData.v51hold = true;
         PE.camera.position.set(shot[0], shot[1], shot[2]);
         PE.camera.lookAt(shot[3], shot[4], shot[5]);
@@ -1801,7 +1810,17 @@
       grass.position.y = 0.12;
       grass.name = "v55-home-grass";
       gate.add(grass);
-      [[9.2, 3.4], [-8.6, 4.2], [7.4, -7.2], [-8.2, -6.4], [12.5, -2.2], [-12.2, 0.6]].forEach(([x, z]) => {
+      const pathMat = new THREE.MeshLambertMaterial({ color: "#d7c07a" });
+      const len = Math.hypot(GATE.x, GATE.z) || 1;
+      const ux = -GATE.x / len, uz = -GATE.z / len;
+      for (let i = 1; i <= 7; i++) {
+        const d = 1.6 + i * 2.2;
+        const pad = new THREE.Mesh(new THREE.CircleGeometry(1.55, 16), pathMat);
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.set(ux * d, 0.2, uz * d);
+        gate.add(pad);
+      }
+      [[9.2, 2.2], [-8.6, 4.2], [6.2, -8.4], [-9.4, -5.2], [13.2, -1.2], [-13.4, 1.4]].forEach(([x, z]) => {
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 6), new THREE.MeshLambertMaterial({ color: "#6b4632" }));
         trunk.position.set(x, 0.55, z);
         const crown = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.8, 7), new THREE.MeshLambertMaterial({ color: "#2f7a3e" }));
