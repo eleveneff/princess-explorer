@@ -37,3 +37,4 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - A swan hull reads from the side as a tube with wings and a neck. A large sphere in the same place was faded out and never read as a boat.
 - The Aurora Gate costs 40 coins once, saved on the visit. A short purse keeps the unlock line and adds “Not enough coins,” and the score never goes below 0. Frost Lock stays 20.
 - Warm sun on an untextured Lambert disc turns snow beige. A CC0 snow map plus a cool light keeps it blue-white. A bridge reads as an arch when the deck is flat and the soffit curves, with rise about 1/6 of the span.
+- A second princess has to be the same sculpt as the home princess, recolored, or she reads as a doll. Gate letters need a 1024 px high-contrast board faced at the path. From the air, plant pines in groves and do not drop dark shadow discs; they read as black dots.

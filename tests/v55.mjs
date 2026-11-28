@@ -71,16 +71,17 @@ check("a short purse cannot unlock the gate and coins stay put", await fresh.eva
   const still = PE.v55.use();
   return used === false && still === false && PE.state().score === 0 && PE.v55.world() === "home" && PE.v55.unlocked() === false && text === "Unlock Frostmere: 40 coins. Not enough coins." && PE.v55.price() === 40;
 }));
-await fresh.evaluate(() => window.PrincessExplorer.v54.look("gate"));
-await fresh.screenshot({ path: path.join(shot, "0-frost-gate.png") });
-check("the gate shows Unlock Frostmere: 40 coins before it charges", await fresh.evaluate(() => {
+await fresh.evaluate(() => window.PrincessExplorer.v54.look("landscape"));
+const opened = await fresh.evaluate(() => {
   const PE = window.PrincessExplorer;
   PE.state().score = 80;
   PE.princess.position.set(PE.v55.gate().x + 1.2, 0, PE.v55.gate().z + 1.2);
-  return PE.v55.prompt() === "Unlock Frostmere: 40 coins" && PE.state().score === 80;
-}));
-const used = await fresh.evaluate(() => window.PrincessExplorer.v55.use());
-check("E on the gate circle starts the crossing", used === true, String(used));
+  const prompt = PE.v55.prompt();
+  const used = PE.v55.use();
+  return { prompt, used, score: PE.state().score };
+});
+check("the gate shows Unlock Frostmere: 40 coins before it charges", opened.prompt === "Unlock Frostmere: 40 coins" && opened.score === 40, JSON.stringify(opened));
+check("E on the gate circle starts the crossing", opened.used === true, JSON.stringify(opened));
 const fade = await fresh.evaluate(() => {
   const el = document.getElementById("v55-fade");
   return el ? +getComputedStyle(el).opacity : -1;
@@ -112,6 +113,9 @@ const calls = await fresh.evaluate(() => {
 });
 console.log("DRAW_CALLS", JSON.stringify(calls));
 check("Frostmere stays inside the draw budgets", calls.ground <= 380 && calls.aerial <= 280 && calls.cabin <= 310, JSON.stringify(calls));
+await fresh.evaluate(() => window.PrincessExplorer.v55.look("gate"));
+await wait(300);
+await fresh.screenshot({ path: path.join(shot, "0-frost-gate.png") });
 await fresh.evaluate(() => window.PrincessExplorer.v55.look("ground"));
 await wait(200);
 await fresh.screenshot({ path: path.join(shot, "0-frost-ground.png") });
@@ -126,6 +130,9 @@ await fresh.evaluate(() => {
 });
 await wait(250);
 await fresh.screenshot({ path: path.join(shot, "0-frost-cabin.png") });
+await fresh.evaluate(() => window.PrincessExplorer.v55.look("pair"));
+await wait(300);
+await fresh.screenshot({ path: path.join(shot, "0-aurora-compare.png") });
 const lesson = await fresh.evaluate(() => window.PrincessExplorer.v55.openLesson());
 check("the weather lesson asks 3 questions", lesson.ok && lesson.total === 3, JSON.stringify(lesson));
 await fresh.screenshot({ path: path.join(shot, "0-frost-lesson.png") });
