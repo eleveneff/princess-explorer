@@ -1727,6 +1727,7 @@
         if (anchor) anchor.y = loc.y;
       }
       if (loc) frame(cam, p, c.IC, loc, dt);
+      if (PE.v51fade) PE.v51fade();
     };
   }
 

@@ -231,6 +231,9 @@ const gate = await page.evaluate(async () => {
   PE.state().score = 50;
   PE.state().gatePending = 0;
   PE.save();
+  document.getElementById("panel")?.classList.add("hidden");
+  document.getElementById("intro")?.classList.add("hidden");
+  if (PE.v3 && PE.v3.castle && PE.v3.castle.inCastle) PE.v3.castle.exitCastle();
   const v = PE.v35;
   v.open("fencing");
   v.play("play");
