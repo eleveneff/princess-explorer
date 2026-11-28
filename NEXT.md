@@ -10,7 +10,7 @@ Read `docs/LESSONS.md` before the next round and append one dated line per new l
 - `v55.js` is Frostmere: Aurora Gate both ways. The gate costs 40 coins once (saved; later trips are free). Frost Lock is still 20 once. Home unloads while Frostmere is up. Maps, Weather Watch, Aurora Snow, the snowflake passport, and optional `state.v55`.
 - Weather Watch was checked against NOAA JetStream (cloud color and the hydrologic cycle). No new sound this round.
 - Home polish in `v54.js`: the bridge deck is flat, the soffit rises 1/6 of the span, and the swan is a lathed hull with wings, a neck, and a seat. `v51.js` no longer fades that boat.
-- Frostmere ground uses vendored ambientCG snow and ice. Pines sit in larger groves, with drifts, snow-capped rocks, and a pale ice path. The gate sign is a large ice-blue board. Aurora Snow is the home princess sculpt, recolored, with a small crown. The cabin floor is warm wood with a rug, and the fire glows. The map is a painted canvas.
+- Frostmere ground uses vendored ambientCG snow and ice. Pines are one instanced grove mesh, with drifts, snow-capped rocks, and a pale ice path. The home Aurora Gate sits on the sampled hill. Press E talks to Aurora. The weather lesson pays once a day. Spot visits pay 1 coin each, once. Exit to Fountain leaves the kingdom. The cabin floor is warm wood with a rug.
 
 ## Not built yet
 
@@ -21,11 +21,11 @@ Read `docs/LESSONS.md` before the next round and append one dated line per new l
 
 ## Checks
 
-Frostmere draw calls: ground 233, aerial 233, cabin 308. Budgets are 380, 280, and 310. Home river suite reported 389 draw calls.
+Frostmere draw calls: ground 274, aerial 274, cabin 306. Budgets are 380, 280, and 310. Home river suite reported 389 draw calls.
 
 | Suite | Result |
 | --- | --- |
-| v55 | 16 passed, 0 failed |
+| v55 | 26 passed, 0 failed |
 | v54 | 14 passed, 0 failed |
 | v53 | 39 passed, 0 failed |
 | v52 | 13 passed, 0 failed |

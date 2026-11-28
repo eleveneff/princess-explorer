@@ -1735,6 +1735,7 @@
     if (c.stepInterior) {
       const prev = c.stepInterior.bind(c);
       c.stepInterior = function (dt) {
+        if (PE.v55 && PE.v55.world && PE.v55.world() === "frostmere") return;
         const p = PE.princess.position;
         const x = p.x;
         const y = p.y;

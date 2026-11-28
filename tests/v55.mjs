@@ -136,22 +136,28 @@ await fresh.screenshot({ path: path.join(shot, "0-aurora-compare.png") });
 const lesson = await fresh.evaluate(() => window.PrincessExplorer.v55.openLesson());
 check("the weather lesson asks 3 questions", lesson.ok && lesson.total === 3, JSON.stringify(lesson));
 await fresh.screenshot({ path: path.join(shot, "0-frost-lesson.png") });
-const miss = await fresh.evaluate(() => window.PrincessExplorer.v55.answer(1));
+const miss = await fresh.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  const key = PE.v55.key();
+  return PE.v55.answer((key + 1) % 4);
+});
 check("a miss opens teach-it and does not pay", miss.right === false && miss.tutorial && miss.score === 40, JSON.stringify(miss));
 const practice = await fresh.evaluate(() => {
+  const PE = window.PrincessExplorer;
   const next = document.getElementById("v55-next");
   if (next) next.click();
-  const btn = document.querySelector("#v55-lesson button[data-p='0']");
+  const key = PE.v55.key();
+  const btn = document.querySelector(`#v55-lesson button[data-p='${key}']`);
   if (btn) btn.click();
-  return window.PrincessExplorer.state().score;
+  return PE.state().score;
 });
 check("practice pays 0", practice === 40, String(practice));
 const done = await fresh.evaluate(() => {
   const PE = window.PrincessExplorer;
   const log = [];
-  log.push(PE.v55.answer(0));
-  log.push(PE.v55.answer(0));
-  log.push(PE.v55.answer(0));
+  log.push(PE.v55.answer(PE.v55.key()));
+  log.push(PE.v55.answer(PE.v55.key()));
+  log.push(PE.v55.answer(PE.v55.key()));
   return { log, score: PE.state().score, stamp: PE.v55.bag().passport.frostmere, fact: PE.v55.fact() };
 });
 check("the stamp is free and a weather fact is exposed", done.stamp === 1 && done.score === 60 && /snow|wind/i.test(done.fact), JSON.stringify(done));
@@ -203,6 +209,119 @@ const kept = await old.evaluate(() => {
 });
 check("an old save keeps coins and stays home without v55", kept.score === 77 && kept.hat === "hat-sun" && kept.world === "home" && kept.v55 == null, JSON.stringify(kept));
 check("no page errors", fresh._errors.length === 0 && old._errors.length === 0, fresh._errors.slice(0, 3).join(" | "));
+
+const audit = await boot({ score: 80, v45: { care: { owned: { swans: 1 }, spent: 0 } } });
+const gateH = await audit.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  const g = PE.v55.gate();
+  const mesh = PE.scene.getObjectByName("v55-home-gate");
+  const ring = mesh && mesh.getObjectByName("v55-gate-ring");
+  const ground = PE.groundH ? PE.groundH(g.x, g.z) : 0;
+  return { y: mesh ? +mesh.position.y.toFixed(2) : null, ground: +ground.toFixed(2), ring: !!ring };
+});
+check("the home gate sits on the terrain with a glowing ring", gateH.y != null && gateH.ring && Math.abs(gateH.y - gateH.ground) < 0.75, JSON.stringify(gateH));
+const keys = await audit.evaluate(() => window.PrincessExplorer.v55.sampleKeys(16));
+check("lesson answers are not stuck on the first choice", keys.some((n) => n !== 0) && keys.every((n) => n >= 0 && n <= 3), JSON.stringify(keys));
+await audit.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  if (PE.care.act) PE.care.act("swans");
+  PE.v55.sail();
+});
+await wait(1200);
+const sailed = await audit.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  const p = PE.princess.position;
+  const cols = PE.v55.colliders();
+  const kinds = {};
+  cols.forEach((c) => { kinds[c.kind] = (kinds[c.kind] || 0) + 1; });
+  const homeLeft = (PE.obstacles || []).some((o) => !o.kind);
+  return {
+    world: PE.v55.world(),
+    x: +p.x.toFixed(2),
+    z: +p.z.toFixed(2),
+    boat: !!(PE.care.boat && PE.care.boat.on()),
+    riding: !!(PE.v54.riding && PE.v54.riding()),
+    kinds,
+    homeLeft,
+    score: PE.state().score
+  };
+});
+check("a boat arrival stops on the White Channel with the boat put away", sailed.world === "frostmere" && Math.hypot(sailed.x, sailed.z + 38) < 3 && sailed.boat === false && sailed.riding === false, JSON.stringify(sailed));
+check("Frostmere colliders replace the home obstacles", sailed.kinds.pine > 10 && sailed.kinds.rock > 0 && sailed.kinds.pond > 0 && sailed.kinds.wall > 0 && sailed.homeLeft === false, JSON.stringify(sailed));
+const hud = await audit.evaluate(() => document.getElementById("score").textContent.replace(/\s/g, ""));
+check("the coin HUD matches the score after the gate", hud === String(sailed.score), hud + " vs " + sailed.score);
+const faces = await audit.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  return ["cabin-s", "cabin-n", "cabin-e", "cabin-w"].map((name) => {
+    PE.v55.look(name);
+    const c = PE.camera.position;
+    return { name, x: +c.x.toFixed(2), y: +c.y.toFixed(2), z: +c.z.toFixed(2) };
+  });
+});
+check("each cabin facing keeps the camera inside the room", faces.every((f) => f.x > 16.2 && f.x < 19.8 && f.z < -6.2 && f.z > -9.5 && f.y > 1), JSON.stringify(faces));
+const talk = await audit.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  PE.v55.cabin(true);
+  const a = PE.scene.getObjectByName("v55-aurora");
+  const v = new PE.gfx43.THREE.Vector3();
+  a.getWorldPosition(v);
+  PE.princess.position.set(v.x + 0.8, v.y, v.z);
+  const first = PE.v55.use();
+  const greet = (document.getElementById("v55-talk") || {}).textContent || "";
+  const second = PE.v55.use();
+  return { first, greet, second, open: !!(PE.v55.lesson() && PE.v55.lesson().phase) };
+});
+check("Press E to talk greets Aurora and then opens the lesson", talk.first === true && /Hello, Amara/.test(talk.greet) && talk.open === true, JSON.stringify(talk));
+const capped = await audit.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  const step = () => {
+    const cur = PE.v55.lesson();
+    if (cur && cur.phase === "teach") {
+      const next = document.getElementById("v55-next");
+      if (next) next.click();
+    }
+    if (PE.v55.lesson() && PE.v55.lesson().phase === "practice") {
+      const btn = document.querySelector(`#v55-lesson button[data-p='${PE.v55.key()}']`);
+      if (btn) btn.click();
+      return { practice: true };
+    }
+    return PE.v55.answer(PE.v55.key());
+  };
+  const finish = () => {
+    const log = [];
+    for (let i = 0; i < 10 && PE.v55.lesson(); i++) log.push(step());
+    return log;
+  };
+  const run = () => {
+    PE.v55.cabin(true);
+    if (!PE.v55.lesson()) PE.v55.openLesson();
+    return finish();
+  };
+  run();
+  const before = PE.state().score;
+  const again = PE.v55.openLesson();
+  run();
+  return { again: !!again, before, after: PE.state().score };
+});
+check("a same-day lesson replay does not pay again", capped.again === true && capped.after === capped.before, JSON.stringify(capped));
+const mapped = await audit.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  PE.v55.map();
+  const on = document.querySelector("#v55-map nav button.on");
+  const pin = document.querySelector("#v55-map canvas");
+  PE.v55.map("home");
+  const homePin = document.querySelector("#v55-map canvas");
+  return { tab: on && on.dataset.tab, pin: pin && pin.dataset.pin, homePin: homePin && homePin.dataset.pin };
+});
+check("the map opens the current kingdom and pins You only there", mapped.tab === "frost" && mapped.pin === "1" && mapped.homePin === "0", JSON.stringify(mapped));
+await audit.evaluate(() => document.getElementById("castle-exit-btn").click());
+await wait(1200);
+const left = await audit.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  const p = PE.princess.position;
+  return { world: PE.v55.world(), x: +p.x.toFixed(2), z: +p.z.toFixed(2) };
+});
+check("Exit to Fountain leaves Frostmere for the fountain bank", left.world === "home" && Math.hypot(left.x - 6.1, left.z - 5.9) < 2, JSON.stringify(left));
 
 await browser.close();
 await new Promise((r) => server.close(r));
