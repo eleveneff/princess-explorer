@@ -2693,6 +2693,14 @@
     moat: () => ({ inner: MOAT.inner, outer: MOAT.outer, mid: MOAT.mid, width: +(MOAT.outer - MOAT.inner).toFixed(2) }),
     boat: {
       on: () => !!play.boat,
+      stop: () => {
+        play.boat = null;
+        window.__swanRaise = false;
+        if (play.savedScale != null && PE.princess) {
+          PE.princess.scale.setScalar(play.savedScale);
+          play.savedScale = null;
+        }
+      },
       angle: () => play.boat ? play.boat.a : null,
       setAngle: (a) => { if (!play.boat) return; play.boat.a = a; placeBoat(); },
       step: (dt, dir) => { play.padDir = dir || 0; if (play.boat) { steerBoat(dt || 0.016); paddleCam(); } bridgeTick(); play.padDir = null; },

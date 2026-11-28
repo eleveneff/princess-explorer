@@ -228,7 +228,7 @@
     frost.s.lock = "frost";
     cove.s.lock = "cove";
 
-    const archWood = new THREE.MeshLambertMaterial({ color: "#8d5a34" });
+    const archWood = new THREE.MeshLambertMaterial({ color: "#c4b49a" });
     const archStone = new THREE.MeshLambertMaterial({ color: "#c4b49a" });
     const woodPos = [];
     const woodIdx = [];
@@ -244,7 +244,7 @@
       const s = sampleAt(u);
       const span = 7.4;
       const across = span / 2;
-      const rise = span / 5;
+      const rise = span / 6;
       const thick = 0.3;
       const under = 2.86;
       const centerTop = under + thick;
@@ -258,8 +258,9 @@
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
         const lx = -across + t * span;
-        const top = endTop + Math.sin(t * Math.PI) * rise;
-        const ring = [at(lx, -half, top), at(lx, half, top), at(lx, half, top - thick), at(lx, -half, top - thick)];
+        const top = centerTop;
+        const soffit = (under - rise) + Math.sin(t * Math.PI) * rise;
+        const ring = [at(lx, -half, top), at(lx, half, top), at(lx, half, soffit), at(lx, -half, soffit)];
         if (prev) {
           woodQuad(prev[0], prev[1], ring[0], ring[1]);
           woodQuad(prev[1], prev[2], ring[1], ring[2]);
@@ -281,10 +282,10 @@
         railR = nextR;
         if (i === 0 || i === steps) {
           const sign = i === 0 ? -1 : 1;
-          const foot = lx + sign * 0.15;
-          const outer = lx + sign * 0.95;
-          const y0 = 0;
-          const y1 = top + 0.04;
+          const foot = lx + sign * 0.05;
+          const outer = lx + sign * 2.6;
+          const y0 = 0.02;
+          const y1 = top + 0.02;
           const box = [
             stonePush(s.x + s.nx * foot + s.tx * -(half + 0.35), y0, s.z + s.nz * foot + s.tz * -(half + 0.35)),
             stonePush(s.x + s.nx * foot + s.tx * (half + 0.35), y0, s.z + s.nz * foot + s.tz * (half + 0.35)),
@@ -343,8 +344,8 @@
     coveSand.position.set(2, 0.21, 62);
     coveSand.name = "v54-cove";
     root.add(coveSand);
-    const frostSign = signBoard("Frostmere\nA later kingdom");
-    frostSign.position.set(-40, 1.6, -48);
+    const frostSign = signBoard("Aurora Gate\nFrostmere");
+    frostSign.position.set(-32, 1.5, -42);
     root.add(frostSign);
     const coveSign = signBoard("Coral Cove\nA later kingdom");
     coveSign.position.set(10, 1.6, 58);
@@ -410,7 +411,7 @@
 
   function plantLawn() {
     const spots = [];
-    const groves = [[-36, -8], [-18, 28], [28, -24], [40, 22], [-42, 18], [8, -36], [22, 36], [-8, -28], [-12, 4], [-4, -6], [6, 8], [-16, 14], [12, -4], [-8, 16]];
+    const groves = [[-36, -8], [-18, 28], [28, -24], [40, 22], [-42, 18], [8, -36], [22, 36], [-8, -28], [-12, 4], [-4, -6], [6, 8], [-16, 14], [12, -4], [-8, 16], [-22, 10], [14, 6], [4, -16], [-6, 20]];
     groves.forEach((g, gi) => {
       const n = 6 + (gi % 3);
       for (let k = 0; k < n; k++) {
@@ -722,13 +723,13 @@
   function applyPose(pose) {
     if (!PE.princess || !pose) return;
     const bob = Math.sin(performance.now() / 500) * 0.03;
-    PE.princess.position.set(pose.x, 1.15 + bob, pose.z);
+      PE.princess.position.set(pose.x, 0.95 + bob, pose.z);
     PE.princess.rotation.y = pose.yaw;
     const boat = PE.scene.getObjectByName("care-swan-boat");
     if (boat) boat.visible = false;
     if (rideSwan) {
       rideSwan.visible = true;
-      rideSwan.position.set(pose.x, 0.9 + bob, pose.z);
+      rideSwan.position.set(pose.x, 0.16 + bob, pose.z);
       rideSwan.rotation.y = pose.yaw;
     }
     const onSouth = Math.hypot(pose.x - MOAT.x, pose.z - MOAT.z) < 13 && pose.z > 5 && Math.abs(pose.x) < 3.2;
@@ -952,7 +953,7 @@
     root.add(stonesI);
     const rock = new THREE.MeshLambertMaterial({ color: "#9aa3b0" });
     const snow = new THREE.MeshLambertMaterial({ color: "#f7fbff" });
-    [[-56, -62, 14], [-46, -68, 18], [-64, -52, 11], [-36, -60, 13]].forEach((p) => {
+    [[-78, -84, 8], [-58, -92, 8], [-88, -64, 7], [-42, -90, 7]].forEach((p) => {
       const peak = new THREE.Mesh(new THREE.ConeGeometry(p[2] * 0.72, p[2], 6), rock);
       peak.position.set(p[0], p[2] * 0.32, p[1]);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(p[2] * 0.26, p[2] * 0.32, 5), snow);
@@ -966,7 +967,6 @@
     beach.rotation.x = -Math.PI / 2;
     beach.position.set(8, 0.15, 68);
     root.add(sea, beach);
-    const hedgeSpots = [];
     const wallSpots = [];
     Object.keys(SPREAD).forEach((id) => {
       const p = SPREAD[id];
@@ -977,20 +977,10 @@
         const x = ax + (p[0] - ax) * t;
         const z = az + (p[1] - az) * t;
         const yaw = Math.atan2(p[0] - ax, p[1] - az);
-        if (i % 2) hedgeSpots.push([x + Math.cos(yaw) * 1.3, z - Math.sin(yaw) * 1.3, yaw]);
-        else wallSpots.push([x - Math.cos(yaw) * 1.3, z + Math.sin(yaw) * 1.3, yaw]);
+        wallSpots.push([x + Math.cos(yaw) * 1.6, z - Math.sin(yaw) * 1.6, yaw]);
       }
     });
-    [[-16, 8], [-10, 6], [-4, 4], [2, 2], [8, 0]].forEach((p, i) => hedgeSpots.push([p[0], p[1], 0.4 + i * 0.05]));
-    const hedge = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.85, 0.4), new THREE.MeshLambertMaterial({ color: "#3f7a32" }), hedgeSpots.length);
-    const wall = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.6, 0.32), new THREE.MeshLambertMaterial({ color: "#c4b49a" }), Math.max(1, wallSpots.length));
-    hedgeSpots.forEach((p, i) => {
-      dummy.position.set(p[0], 0.42, p[1]);
-      dummy.rotation.set(0, p[2], 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      hedge.setMatrixAt(i, dummy.matrix);
-    });
+    const wall = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.55, 0.32), new THREE.MeshLambertMaterial({ color: "#c4b49a" }), Math.max(1, wallSpots.length));
     wallSpots.forEach((p, i) => {
       dummy.position.set(p[0], 0.32, p[1]);
       dummy.rotation.set(0, p[2], 0);
@@ -1009,9 +999,8 @@
     });
     mounds.name = "v54-mounds";
     root.add(mounds);
-    hedge.name = "v54-hedges";
     wall.name = "v54-walls";
-    root.add(hedge, wall);
+    root.add(wall);
   }
   function cullFar() {
     if (!PE.scene || PE.scene.userData.v54cull) return;
@@ -1057,7 +1046,7 @@
     sky.addColorStop(0, "#3d86e0");
     sky.addColorStop(0.38, "#7eb6f2");
     sky.addColorStop(0.7, "#b7dbfb");
-    sky.addColorStop(1, "#d5eefc");
+    sky.addColorStop(1, "#9ec8f5");
     g.fillStyle = sky;
     g.fillRect(0, 0, 512, 512);
     g.fillStyle = "rgba(255,255,255,0.9)";
@@ -1069,7 +1058,7 @@
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     PE.scene.background = new THREE.Color("#7eb6f2");
-    PE.scene.fog = new THREE.Fog("#c5e6fc", 72, 175);
+    PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
     const skyMat = new THREE.MeshBasicMaterial({ map: tex, color: "#ffffff", side: THREE.BackSide, depthWrite: false, fog: false });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(420, 28, 16), skyMat);
     dome.name = "v54-sky";
@@ -1099,53 +1088,54 @@
   function buildRideSwan() {
     const g = new THREE.Group();
     g.name = "v54-ride-swan";
-    const white = new THREE.MeshBasicMaterial({ color: "#fffefb" });
-    const gold = new THREE.MeshBasicMaterial({ color: "#f08a2a" });
-    const dark = new THREE.MeshBasicMaterial({ color: "#1a1a1a" });
-    const hullCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.72, -1.6),
-      new THREE.Vector3(0, 0.78, -0.4),
-      new THREE.Vector3(0, 0.78, 0.6),
-      new THREE.Vector3(0, 0.7, 1.5)
-    ]);
-    const body = new THREE.Mesh(new THREE.TubeGeometry(hullCurve, 12, 0.72, 10, false), white);
-    g.add(body);
-    const wingL = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 8), white);
-    wingL.scale.set(0.42, 1.35, 1.35);
-    wingL.position.set(-1.15, 1.35, 0.1);
-    wingL.rotation.z = 0.55;
-    wingL.rotation.y = 0.2;
-    const wingR = wingL.clone();
-    wingR.position.x = 1.15;
-    wingR.rotation.z = -0.5;
-    wingR.rotation.y = -0.25;
-    g.add(wingL, wingR);
+    const white = new THREE.MeshLambertMaterial({ color: "#f7fbff" });
+    const gold = new THREE.MeshLambertMaterial({ color: "#f08a2a" });
+    const dark = new THREE.MeshLambertMaterial({ color: "#1a1a1a" });
+    const seatMat = new THREE.MeshLambertMaterial({ color: "#f2c9d6" });
+    const profile = [
+      [0.05, 0.02], [0.55, 0.08], [0.92, 0.22], [1.05, 0.4], [0.95, 0.55], [0.55, 0.66], [0.22, 0.7]
+    ].map(([x, y]) => new THREE.Vector2(x, y));
+    const hull = new THREE.Mesh(new THREE.LatheGeometry(profile, 20), white);
+    hull.scale.set(1.05, 0.85, 1.7);
+    hull.position.set(0, 0.02, -0.05);
+    hull.name = "v54-swan-hull";
+    g.add(hull);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.55), seatMat);
+    seat.position.set(0, 0.78, -0.05);
+    g.add(seat);
+    function feather(side) {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), white);
+      f.scale.set(0.28, 1.15, 0.72);
+      f.position.set(side * 0.72, 1.15, 0.05);
+      f.rotation.z = side * -0.55;
+      f.rotation.x = 0.25;
+      return f;
+    }
+    g.add(feather(-1), feather(1));
     const neckCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.95, 1.05),
-      new THREE.Vector3(0, 1.05, 1.45),
-      new THREE.Vector3(0, 1.5, 1.55),
-      new THREE.Vector3(0, 1.95, 1.2),
-      new THREE.Vector3(0, 2.2, 1.45)
+      new THREE.Vector3(0, 0.7, 0.85),
+      new THREE.Vector3(0, 0.85, 1.35),
+      new THREE.Vector3(0, 1.35, 1.55),
+      new THREE.Vector3(0, 1.85, 1.15),
+      new THREE.Vector3(0, 2.15, 1.4)
     ]);
-    const neck = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 24, 0.13, 8, false), white);
-    g.add(neck);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), white);
-    head.position.set(0, 2.28, 1.55);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 28, 0.11, 8, false), white));
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), white);
+    head.position.set(0, 2.22, 1.48);
     g.add(head);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.38, 8), gold);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.36, 8), gold);
     beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, 2.2, 1.88);
+    beak.position.set(0, 2.16, 1.78);
     g.add(beak);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), dark);
-    eye.position.set(0.12, 2.36, 1.66);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), dark);
+    eye.position.set(0.1, 2.28, 1.58);
     const eyeL = eye.clone();
-    eyeL.position.x = -0.12;
+    eyeL.position.x = -0.1;
     g.add(eye, eyeL);
-    g.scale.set(1.2, 1.2, 1.2);
+    g.scale.set(1.15, 1.15, 1.15);
     g.renderOrder = 8;
-    g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
     g.visible = false;
-    g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     rideSwan = g;
     root.add(g);
   }
@@ -1235,11 +1225,15 @@
       cam.position.set(6, 46, 34);
       cam.lookAt(2, 0, 4);
     } else if (name === "bridge" && river) {
-      const pose = poseOf(0.42, 0);
+      const pose = poseOf(0.33, 0);
       applyPose(pose);
-      const s = sampleAt(0.42);
-      cam.position.set(pose.x - 5.5, 2.4, pose.z + 7.5);
-      cam.lookAt(pose.x, 1.15, pose.z);
+      const s = sampleAt(0.33);
+      cam.position.set(pose.x + s.nx * 8, 2.4, pose.z + s.nz * 8);
+      cam.lookAt(pose.x, 1.05, pose.z);
+    } else if (name === "span") {
+      const s = sampleAt(0.5);
+      cam.position.set(s.x + s.tx * 9, 1.6, s.z + s.tz * 9);
+      cam.lookAt(s.x, 1.5, s.z);
     } else if (name === "station") {
       const p = SPREAD.stable;
       cam.position.set(p[0] + 6, 3.2, p[1] + 6);
@@ -1247,6 +1241,9 @@
     } else if (name === "castle") {
       cam.position.set(4, 5.5, 12);
       cam.lookAt(0, 4.5, 0);
+    } else if (name === "gate") {
+      cam.position.set(-38, 2.5, -44);
+      cam.lookAt(-46, 1.8, -52);
     } else if (name === "landscape") {
       cam.position.set(-16, 2.15, 9);
       cam.lookAt(8, 1.7, -4);

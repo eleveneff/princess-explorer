@@ -1,0 +1,1993 @@
+/* Princess Explorer 5.5 — Frostmere, round 1.
+   The frozen kingdom is its own scene. Home is detached while it is up. */
+(function () {
+  const PE = window.PrincessExplorer;
+  if (!PE || !PE.gfx43 || !PE.scene || !PE.v54) return;
+  const THREE = PE.gfx43.THREE;
+  const GATE = { x: -46, z: -52 };
+  const AREAS = [
+    ["Aurora Gate", 0, -46],
+    ["White Channel", 0, -36],
+    ["Glint Basin", 0, 0],
+    ["Weather Watch", 18, -8],
+    ["Mirror Rink", -16, 8],
+    ["Fox Run", 8, 22],
+    ["Penguin Shore", -8, -28],
+    ["Polar Hollow", -24, 16],
+    ["Fox Copse", 28, 14],
+    ["Aurora Ridge", 0, 40]
+  ];
+  const NEIGHBORS = ["Frostmere", "Coral Cove", "Sunmead", "Starhollow", "Bramblewood", "Glassharbor", "Moonorchard"];
+  const QS = [
+    {
+      prompt: "Aurora's cloud turns gray. A cloud looks gray when what happens?",
+      choices: ["It gets thick and blocks the sunlight", "It is made of gold dust", "The wind has stopped", "The river has frozen"],
+      answer: 0,
+      teach: "When a cloud gets thick, it blocks the sunlight, so the cloud looks gray. Weather watchers look at clouds so people can get ready."
+    },
+    {
+      prompt: "The windsock sticks straight out. What is the wind doing?",
+      choices: ["Blowing hard enough to fill the sock", "Barely moving", "Falling as snow", "Turning into rain"],
+      answer: 0,
+      teach: "Wind is moving air. A windsock fills up and points the way the wind blows. Straight out means a strong wind. The thermometer beside it tells how cold it is."
+    },
+    {
+      prompt: "Snow falls on the mountain, then melts, and extra water runs downhill. What does that water do?",
+      choices: ["It feeds the rivers", "It becomes a crown", "It is only moonlight", "It stops the wind"],
+      answer: 0,
+      teach: "Snow and rain fall from clouds. When the ground cannot hold more water, the extra water runs downhill. That water feeds rivers, like the one Amara rode."
+    }
+  ];
+  const PRACTICE = [
+    {
+      prompt: "A cloud gets thicker and the sun looks dim behind it. What color does the cloud look?",
+      choices: ["Gray", "Gold", "Bright green", "Clear as glass"],
+      answer: 0,
+      teach: "A thick cloud blocks light, so it looks gray."
+    },
+    {
+      prompt: "The windsock hangs down and barely moves. What is the wind doing?",
+      choices: ["Almost still", "Blowing very hard", "Falling as snow", "Spinning the sun"],
+      answer: 0,
+      teach: "A limp windsock means the wind is quiet."
+    },
+    {
+      prompt: "Rain falls on the hill and runs down into the river. What is that moving water called?",
+      choices: ["Runoff", "A tiara", "Moonlight", "A thermometer"],
+      answer: 0,
+      teach: "Water that runs downhill after rain or melting snow is runoff."
+    }
+  ];
+  const QUEST = [
+    { id: "channel", name: "White Channel", x: 0, z: -36, prompt: "Press E to touch the ice", line: "The ice is smooth and bright." },
+    { id: "penguins", name: "Penguin Shore", x: -8, z: -28, prompt: "Press E to spot a penguin", line: "You spotted a penguin on the ice." },
+    { id: "tracks", name: "Fox Run", x: 8, z: 22, prompt: "Press E to follow the tracks", line: "The fox tracks lead on through the snow." },
+    { id: "stones", name: "Glint Basin", x: 0, z: 0, prompt: "Press E to cross the stones", line: "You stepped across the stones." },
+    { id: "rink", name: "Mirror Rink", x: -16, z: 8, prompt: "Press E to glide once", line: "One smooth glide on the rink." },
+    { id: "hollow", name: "Polar Hollow", x: -24, z: 16, prompt: "Press E to find the snow star", line: "A snow star sits in the hollow." },
+    { id: "ridge", name: "Aurora Ridge", x: 0, z: 40, prompt: "Press E to look out", line: "From the ridge you can see the whole kingdom." }
+  ];
+
+  const GATE_PRICE = 40;
+  function coins() {
+    const n = Math.max(0, Math.floor(+PE.state().score || 0));
+    if (PE.state().score !== n) PE.state().score = n;
+    return n;
+  }
+  function gateOpen() {
+    const v = bag();
+    return !!(v && v.gate);
+  }
+  function bag() {
+    const s = PE.state();
+    if (!s.v55 || typeof s.v55 !== "object") return null;
+    if (!s.v55.passport) s.v55.passport = { frostmere: 0 };
+    if (!s.v55.world) s.v55.world = "home";
+    return s.v55;
+  }
+  function ensure() {
+    const s = PE.state();
+    if (!s.v55 || typeof s.v55 !== "object") s.v55 = { world: "home", pos: null, boat: 0, passport: { frostmere: 0 } };
+    if (!s.v55.passport) s.v55.passport = { frostmere: 0 };
+    return s.v55;
+  }
+  function persist() { if (PE.save) PE.save(); }
+  function hud() { if (PE.renderHUD) PE.renderHUD(); }
+  function today() { return Math.floor(Date.now() / 86400000); }
+  function mix(q) {
+    const order = q.choices.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = order[i];
+      order[i] = order[j];
+      order[j] = t;
+    }
+    return { prompt: q.prompt, choices: order.map((i) => q.choices[i]), answer: order.indexOf(q.answer), teach: q.teach };
+  }
+  function groundAt(x, z) { return PE.groundH ? +PE.groundH(x, z) || 0 : 0; }
+
+  let world = null;
+  let parked = null;
+  let mode = "home";
+  let interior = false;
+  let lesson = null;
+  let talk = 0;
+  let busy = false;
+  let camLock = null;
+  const biscuit = () => PE.scene.getObjectByName("v34-biscuit");
+
+  function keepNode(o) {
+    if (!o) return false;
+    if (o === PE.princess || o === biscuit()) return true;
+    if (o.isLight) return true;
+    return false;
+  }
+  function blockCastle() {
+    const c = PE.v3 && PE.v3.castle;
+    if (!c || c._v55block || !c.enterCastle) return;
+    const orig = c.enterCastle.bind(c);
+    c.enterCastle = function () {
+      if (mode === "frostmere") return;
+      return orig();
+    };
+    c._v55block = 1;
+  }
+  function releaseCastle() {
+    blockCastle();
+    const c = PE.v3 && PE.v3.castle;
+    if (c) c.inCastle = false;
+    if (world) world.visible = true;
+    const sky = world && world.userData.sky;
+    if (sky) sky.visible = true;
+  }
+  function parkHome() {
+    if (parked) return;
+    parked = [];
+    PE.scene.children.slice().forEach((o) => {
+      if (keepNode(o) || o.name === "v55-world" || o.name === "v55-sky") return;
+      PE.scene.remove(o);
+      parked.push(o);
+    });
+  }
+  function restoreHome() {
+    if (!parked) return;
+    parked.forEach((o) => { if (o && o.parent !== PE.scene) PE.scene.add(o); });
+    parked = null;
+  }
+  function disposeTree(root) {
+    if (!root) return;
+    root.traverse((o) => {
+      if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      mats.forEach((m) => {
+        if (!m || !m.dispose) return;
+        ["map", "alphaMap", "emissiveMap"].forEach((k) => { if (m[k] && m[k].dispose) m[k].dispose(); });
+        m.dispose();
+      });
+    });
+    if (root.parent) root.parent.remove(root);
+  }
+
+  function mat(color) { return new THREE.MeshLambertMaterial({ color }); }
+  function add(parent, geo, color, x, y, z, sx, sy, sz) {
+    const mesh = new THREE.Mesh(geo, mat(color));
+    mesh.position.set(x, y, z);
+    if (sx) mesh.scale.set(sx, sy || sx, sz || sx);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function loadTex(file, rx, ry) {
+    const loader = new THREE.TextureLoader();
+    const t = loader.load("assets/frost/" + file);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+    t.repeat.set(rx || 1, ry || 1);
+    return t;
+  }
+  function snowMat() {
+    return new THREE.MeshLambertMaterial({ color: "#ffffff", map: loadTex("snow.jpg", 6, 6) });
+  }
+  function iceMat() {
+    const m = new THREE.MeshPhongMaterial({ color: "#e7f7ff", map: loadTex("ice.jpg", 2, 2), shininess: 90, specular: new THREE.Color("#ffffff"), transparent: true, opacity: 0.92 });
+    return m;
+  }
+  function woodMat() {
+    return new THREE.MeshLambertMaterial({ color: "#ffffff", map: loadTex("wood.jpg", 2, 1) });
+  }
+  function rockMat() {
+    return new THREE.MeshLambertMaterial({ color: "#d5d0c8", map: loadTex("rock.jpg", 1, 1) });
+  }
+
+  function buildFrost() {
+    const root = new THREE.Group();
+    root.name = "v55-world";
+    const cols = [];
+    function col(x, z, r, kind) { cols.push({ x: x, z: z, r: r, kind: kind }); }
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(88, 80), snowMat());
+    ground.rotation.x = -Math.PI / 2;
+    const pos = ground.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = -pos.getY(i);
+      const r = Math.hypot(x, z);
+      let h = Math.max(0, Math.sin(x * 0.04) * Math.cos(z * 0.036) * 5.4 + Math.sin((x + z) * 0.028) * 3.6 + Math.sin(x * 0.09) * 1.3);
+      const cabinD = Math.hypot(x - 18, z + 8);
+      const gateD = Math.hypot(x, z + 46);
+      if (Math.abs(x - 18) < 3.4 && Math.abs(z + 8) < 2.8) h = 0;
+      else if (cabinD < 9) h *= Math.max(0, (cabinD - 3.2) / 5.8);
+      if (gateD < 10) h *= gateD / 10;
+      const valley = Math.min(Math.hypot(x, z + 20), Math.hypot(x - 4, z - 8));
+      if (valley < 4.2) h *= valley / 4.2;
+      const shore = Math.hypot(x + 8, z + 28);
+      if (shore < 9) h *= Math.min(1, Math.max(0, shore - 2.5) / 6.5);
+      if (r > 46) h *= Math.max(0, 1 - (r - 46) / 36);
+      pos.setZ(i, h);
+    }
+    const shade = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = -pos.getY(i);
+      const r = Math.hypot(x, z);
+      const h = pos.getZ(i);
+      const hill = 0.9 + Math.min(0.1, h / 28);
+      const edge = Math.min(1, Math.max(0, (r - 48) / 34));
+      const snow = 0.97 * hill;
+      shade[i * 3] = snow * (1 - edge) + 0.84 * edge;
+      shade[i * 3 + 1] = snow * (1 - edge) + 0.9 * edge;
+      shade[i * 3 + 2] = snow * (1 - edge) + 0.96 * edge;
+    }
+    ground.geometry.setAttribute("color", new THREE.BufferAttribute(shade, 3));
+    ground.material.vertexColors = true;
+    pos.needsUpdate = true;
+    ground.geometry.computeVertexNormals();
+    ground.name = "v55-ground";
+    ground.receiveShadow = true;
+    root.add(ground);
+
+    [[-6, -18, 7.5], [14, 6, 6.2], [-22, 10, 5.4]].forEach(([x, z, r], i) => {
+      const pond = new THREE.Mesh(new THREE.CircleGeometry(r, 28), iceMat());
+      pond.rotation.x = -Math.PI / 2;
+      pond.position.set(x, 0.16 + i * 0.02, z);
+      pond.name = "v55-pond";
+      root.add(pond);
+      col(x, z, r * 0.72, "pond");
+    });
+
+    const pines = [];
+    const groves = [[-22, -4], [16, -22], [26, 12], [-32, 14], [10, 26], [-12, 20], [30, -6], [-18, -28], [4, 6], [-26, -14], [18, 24], [-6, -16], [8, -8], [-14, 6], [22, -18]];
+    groves.forEach((center, gi) => {
+      const count = 18 + (gi % 4) * 3;
+      for (let k = 0; k < count; k++) {
+        const a = k * 1.7 + gi * 0.4;
+        const rad = 1.1 + (k % 6) * 0.85;
+        const x = center[0] + Math.cos(a) * rad;
+        const z = center[1] + Math.sin(a) * rad;
+        if (Math.hypot(x, z) > 46) continue;
+        if (Math.hypot(x - 18, z + 8) < 6.5) continue;
+        if (Math.hypot(x, z + 44) < 7) continue;
+        if (Math.abs(x) < 1.6 && z < 10 && z > -40) continue;
+        if (Math.hypot(x - 8, z - 22) < 7.5) continue;
+        if (x < 2 && z > 10 && z < 30) continue;
+        if (Math.hypot(x, z) < 8.5) continue;
+        if (Math.hypot(x + 8, z + 28) < 8) continue;
+        if (Math.hypot(x + 16, z - 8) < 6) continue;
+        if (Math.hypot(x + 24, z - 16) < 6) continue;
+        if (Math.hypot(x, z - 40) < 6) continue;
+        pines.push([x, z, 1.15 + (k % 5) * 0.28]);
+      }
+    });
+    const dummy = new THREE.Object3D();
+    const n = Math.max(1, pines.length);
+    const pineGeo = mergeTree();
+    const pineMesh = new THREE.InstancedMesh(pineGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), n);
+    pineMesh.name = "v55-pines";
+    pines.forEach((p, i) => {
+      const s = p[2];
+      dummy.position.set(p[0], 0, p[1]);
+      dummy.scale.set(s, s, s);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      pineMesh.setMatrixAt(i, dummy.matrix);
+      col(p[0], p[1], 0.75, "pine");
+    });
+    pineMesh.userData.base = pines.map((p) => p.slice());
+    root.add(pineMesh);
+    root.userData.pineMesh = pineMesh;
+    root.userData.pines = pines;
+
+    const rocks = [];
+    const drifts = [];
+    groves.forEach((center, gi) => {
+      rocks.push([center[0] + 3.2, center[1] - 1.6, 0.9 + (gi % 3) * 0.2]);
+      rocks.push([center[0] - 2.4, center[1] + 2.4, 0.65]);
+      drifts.push([center[0] + 1.2, center[1] + 0.4, 1.4 + (gi % 3) * 0.35]);
+      drifts.push([center[0] - 0.6, center[1] - 2.2, 1.1]);
+    });
+    const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.85, 0), mat("#d5e2ee"), rocks.length + 5);
+    const caps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 8, 6), snowMat(), rocks.length + drifts.length + 10);
+    rocks.forEach((r, i) => {
+      dummy.position.set(r[0], r[2] * 0.45, r[1]);
+      dummy.scale.set(1, 0.7, 1.1);
+      dummy.rotation.set(0, i, 0);
+      dummy.updateMatrix();
+      rockMesh.setMatrixAt(i, dummy.matrix);
+      col(r[0], r[1], 0.85, "rock");
+      dummy.position.y = r[2] * 0.85;
+      dummy.scale.set(0.85, 0.35, 0.85);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      caps.setMatrixAt(i, dummy.matrix);
+    });
+    [[-1.4, 0.12, -0.2], [0.2, 0.1, 0.8], [1.1, 0.14, -0.6], [-0.3, 0.1, -1.3], [0.8, 0.12, 1.2]].forEach((p, i) => {
+      dummy.position.set(p[0], p[1], p[2]);
+      dummy.scale.set(0.85, 0.18, 0.7);
+      dummy.rotation.set(0, i, 0);
+      dummy.updateMatrix();
+      rockMesh.setMatrixAt(rocks.length + i, dummy.matrix);
+    });
+    let capI = rocks.length;
+    drifts.forEach((d) => {
+      dummy.position.set(d[0], 0.22, d[1]);
+      dummy.scale.set(d[2], 0.35, d[2] * 0.8);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      caps.setMatrixAt(capI++, dummy.matrix);
+    });
+    [[6.4, 0.42, 5.6, 0.7], [6.4, 1.15, 5.6, 0.42]].forEach((p) => {
+      dummy.position.set(p[0], p[1], p[2]);
+      dummy.scale.set(p[3], p[3], p[3]);
+      dummy.updateMatrix();
+      caps.setMatrixAt(capI++, dummy.matrix);
+    });
+    while (capI < caps.count) {
+      dummy.position.set(0, -20, 0);
+      dummy.scale.set(0.001, 0.001, 0.001);
+      dummy.updateMatrix();
+      caps.setMatrixAt(capI++, dummy.matrix);
+    }
+    root.add(rockMesh, caps);
+    const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.35, "#6fa8c4");
+    stream.name = "v55-stream";
+    root.add(stream);
+    addHerds(root, dummy);
+    const iceEdge = new THREE.Mesh(new THREE.CircleGeometry(6.4, 28), new THREE.MeshBasicMaterial({ color: "#8ea4b6" }));
+    iceEdge.rotation.x = -Math.PI / 2;
+    iceEdge.position.set(-8.2, 0.07, -28.2);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(3.6, 22), new THREE.MeshBasicMaterial({ color: "#3c6e8c" }));
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(-11.2, 0.09, -31.4);
+    root.add(iceEdge, water);
+
+    const peaks = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      peaks.push([Math.cos(a) * 62, Math.sin(a) * 62, 7 + (i % 4) * 2.2]);
+    }
+    const mtn = new THREE.InstancedMesh(new THREE.ConeGeometry(8, 1, 6), mat("#d5dde8"), peaks.length);
+    const snowCap = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 0.45, 6), snowMat(), peaks.length);
+    peaks.forEach((p, i) => {
+      dummy.position.set(p[0], p[2] * 0.45, p[1]);
+      dummy.scale.set(1, p[2], 1);
+      dummy.rotation.set(0, i * 0.4, 0);
+      dummy.updateMatrix();
+      mtn.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = p[2] * 0.82;
+      dummy.scale.set(1, p[2] * 0.45, 1);
+      dummy.updateMatrix();
+      snowCap.setMatrixAt(i, dummy.matrix);
+    });
+    root.add(mtn, snowCap);
+
+    const flakeGeo = new THREE.BufferGeometry();
+    const flakePos = new Float32Array(420 * 3);
+    for (let i = 0; i < 420; i++) {
+      flakePos[i * 3] = (Math.random() - 0.5) * 90;
+      flakePos[i * 3 + 1] = Math.random() * 18 + 1;
+      flakePos[i * 3 + 2] = (Math.random() - 0.5) * 90;
+    }
+    flakeGeo.setAttribute("position", new THREE.BufferAttribute(flakePos, 3));
+    const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: "#ffffff", size: 0.18, transparent: true, opacity: 0.85, depthWrite: false }));
+    flakes.name = "v55-snow";
+    flakes.frustumCulled = false;
+    root.add(flakes);
+    root.userData.flakes = flakes;
+
+    AREAS.forEach(([name, x, z]) => {
+      if (name === "Weather Watch") return;
+      const sign = plaque(name);
+      sign.position.set(x + 1.6, 0.85, z + 2.4);
+      root.add(sign);
+    });
+
+    const gate = crystalArch();
+    gate.position.set(0, 0, -46);
+    gate.name = "v55-return-gate";
+    root.add(gate);
+    const dock = add(root, new THREE.CylinderGeometry(1.1, 1.1, 3.6, 10), "#d9c4a4", 2.4, 0.3, -38, 0.7, 0.12, 1);
+    dock.name = "v55-dock";
+    const parkedBoat = dockSwan();
+    parkedBoat.position.set(0, 0.15, -38);
+    parkedBoat.name = "v55-dock-swan";
+    parkedBoat.visible = false;
+    root.add(parkedBoat);
+
+    const cabin = buildCabin();
+    cabin.position.set(18, 0.7, -8);
+    root.add(cabin);
+
+    const sky = skyDome("#1d5ec4", "#b7dcff");
+    sky.name = "v55-sky";
+    PE.scene.add(sky);
+    const next = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.08, 6, 18), new THREE.MeshBasicMaterial({ color: "#ffe08a" }));
+    next.rotation.x = Math.PI / 2;
+    next.position.y = 0.2;
+    next.name = "v55-next";
+    root.add(next);
+    root.userData.sky = sky;
+    for (let i = 0; i < 4; i++) {
+      col(15.8, -9.3 + i * 0.75, 0.48, "wall");
+      col(20.2, -9.3 + i * 0.75, 0.48, "wall");
+    }
+    for (let i = -2; i <= 2; i++) col(18 + i * 0.55, -9.7, 0.48, "wall");
+    root.userData.cols = cols;
+    root.traverse((o) => { if (o.raycast) o.raycast = function () {}; });
+    return root;
+  }
+
+  function frozenPath(pts, half, color) {
+    const pos = [];
+    const idx = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      let dx = b[0] - a[0], dz = b[1] - a[1];
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len; dz /= len;
+      pos.push(pts[i][0] - dz * half, 0.18, pts[i][1] + dx * half);
+      pos.push(pts[i][0] + dz * half, 0.18, pts[i][1] - dx * half);
+      if (i) {
+        const n = i * 2;
+        idx.push(n - 2, n, n - 1, n - 1, n, n + 1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: color || "#d5eef8" }));
+  }
+  function mergeTree() {
+    const parts = [
+      { geo: new THREE.CylinderGeometry(0.18, 0.28, 1.3, 6), color: "#6b4632", y: 0.65, s: 1 },
+      { geo: new THREE.ConeGeometry(1.15, 1.5, 7), color: "#1f6b45", y: 1.45, s: 1 },
+      { geo: new THREE.ConeGeometry(0.85, 1.25, 7), color: "#2f8a52", y: 2.15, s: 0.9 },
+      { geo: new THREE.ConeGeometry(0.5, 0.9, 6), color: "#f4fbff", y: 2.7, s: 0.7 }
+    ];
+    let count = 0;
+    parts.forEach((p) => { count += p.geo.attributes.position.count; });
+    const pos = new Float32Array(count * 3);
+    const colr = new Float32Array(count * 3);
+    const tint = new THREE.Color();
+    const v = new THREE.Vector3();
+    let o = 0;
+    parts.forEach((p) => {
+      tint.set(p.color);
+      const arr = p.geo.attributes.position;
+      for (let i = 0; i < arr.count; i++) {
+        v.fromBufferAttribute(arr, i);
+        pos[o] = v.x * p.s;
+        pos[o + 1] = v.y * p.s + p.y;
+        pos[o + 2] = v.z * p.s;
+        colr[o] = tint.r;
+        colr[o + 1] = tint.g;
+        colr[o + 2] = tint.b;
+        o += 3;
+      }
+      p.geo.dispose();
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(colr, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function sculpt(parts) {
+    const sources = parts.map((p) => ({ p, src: p.geo.index ? p.geo.toNonIndexed() : p.geo }));
+    let count = 0;
+    sources.forEach((s) => { count += s.src.attributes.position.count; });
+    const pos = new Float32Array(count * 3);
+    const colr = new Float32Array(count * 3);
+    const tint = new THREE.Color();
+    const v = new THREE.Vector3();
+    let o = 0;
+    sources.forEach(({ p, src }) => {
+      tint.set(p.color);
+      const arr = src.attributes.position;
+      const sx = p.sx || 1, sy = p.sy || 1, sz = p.sz || 1;
+      for (let i = 0; i < arr.count; i++) {
+        v.fromBufferAttribute(arr, i);
+        pos[o] = v.x * sx + (p.x || 0);
+        pos[o + 1] = v.y * sy + (p.y || 0);
+        pos[o + 2] = v.z * sz + (p.z || 0);
+        colr[o] = tint.r;
+        colr[o + 1] = tint.g;
+        colr[o + 2] = tint.b;
+        o += 3;
+      }
+      if (src !== p.geo) src.dispose();
+      p.geo.dispose();
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(colr, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function foxGeo() {
+    const ear = () => new THREE.ConeGeometry(0.07, 0.22, 12);
+    return sculpt([
+      { geo: new THREE.SphereGeometry(0.36, 32, 24), color: "#e07a32", y: 0.46, sx: 0.95, sy: 0.7, sz: 1.25 },
+      { geo: new THREE.SphereGeometry(0.22, 20, 14), color: "#fff4e4", y: 0.38, z: 0.12, sx: 0.72, sy: 0.45, sz: 0.9 },
+      { geo: new THREE.SphereGeometry(0.22, 28, 20), color: "#e07a32", y: 0.74, z: 0.46 },
+      { geo: new THREE.SphereGeometry(0.11, 16, 12), color: "#f6d2a8", y: 0.66, z: 0.64, sx: 0.8, sy: 0.62, sz: 1.25 },
+      { geo: new THREE.SphereGeometry(0.04, 12, 10), color: "#241c18", y: 0.68, z: 0.76 },
+      { geo: ear(), color: "#e07a32", x: -0.1, y: 0.98, z: 0.4 },
+      { geo: ear(), color: "#e07a32", x: 0.1, y: 0.98, z: 0.4 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: -0.08, y: 0.8, z: 0.62 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: 0.08, y: 0.8, z: 0.62 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 12), color: "#4a2e1e", x: -0.16, y: 0.16, z: 0.28 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 12), color: "#4a2e1e", x: 0.16, y: 0.16, z: 0.28 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 12), color: "#4a2e1e", x: -0.16, y: 0.16, z: -0.22 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 12), color: "#4a2e1e", x: 0.16, y: 0.16, z: -0.22 },
+      { geo: new THREE.SphereGeometry(0.14, 18, 14), color: "#e07a32", y: 0.52, z: -0.62, sx: 0.55, sy: 0.55, sz: 1.35 },
+      { geo: new THREE.SphereGeometry(0.09, 14, 12), color: "#fff4e4", y: 0.58, z: -0.95 }
+    ]);
+  }
+  function penguinGeo() {
+    return sculpt([
+      { geo: new THREE.SphereGeometry(0.34, 32, 24), color: "#f7fbff", y: 0.52, z: 0.04, sx: 0.82, sy: 1.2, sz: 0.72 },
+      { geo: new THREE.SphereGeometry(0.33, 28, 20), color: "#1c242c", y: 0.54, z: -0.1, sx: 0.92, sy: 1.18, sz: 0.58 },
+      { geo: new THREE.SphereGeometry(0.2, 20, 16), color: "#f7fbff", y: 0.96, z: 0.06 },
+      { geo: new THREE.SphereGeometry(0.18, 18, 14), color: "#1c242c", y: 0.98, z: -0.06, sx: 0.95, sy: 0.9, sz: 0.55 },
+      { geo: new THREE.SphereGeometry(0.08, 14, 12), color: "#f08a2a", y: 0.9, z: 0.22, sx: 0.7, sy: 0.5, sz: 1.35 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: -0.07, y: 1.04, z: 0.18 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: 0.07, y: 1.04, z: 0.18 },
+      { geo: new THREE.SphereGeometry(0.11, 14, 12), color: "#24303a", x: -0.3, y: 0.58, sx: 0.32, sy: 0.75, sz: 0.9 },
+      { geo: new THREE.SphereGeometry(0.11, 14, 12), color: "#24303a", x: 0.3, y: 0.58, sx: 0.32, sy: 0.75, sz: 0.9 },
+      { geo: new THREE.SphereGeometry(0.09, 14, 10), color: "#f08a2a", x: -0.1, y: 0.06, z: 0.1, sx: 1.15, sy: 0.38, sz: 1.45 },
+      { geo: new THREE.SphereGeometry(0.09, 14, 10), color: "#f08a2a", x: 0.1, y: 0.06, z: 0.1, sx: 1.15, sy: 0.38, sz: 1.45 }
+    ]);
+  }
+  function bearGeo() {
+    return sculpt([
+      { geo: new THREE.SphereGeometry(0.5, 32, 24), color: "#f7fafc", y: 0.6, sx: 1.05, sy: 0.82, sz: 1.28 },
+      { geo: new THREE.SphereGeometry(0.32, 20, 14), color: "#ffffff", y: 0.44, z: 0.08, sx: 0.75, sy: 0.5, sz: 0.95 },
+      { geo: new THREE.SphereGeometry(0.3, 28, 20), color: "#f7fafc", y: 1.0, z: 0.52 },
+      { geo: new THREE.SphereGeometry(0.1, 14, 12), color: "#ffffff", x: -0.14, y: 1.24, z: 0.46 },
+      { geo: new THREE.SphereGeometry(0.1, 14, 12), color: "#ffffff", x: 0.14, y: 1.24, z: 0.46 },
+      { geo: new THREE.SphereGeometry(0.09, 14, 12), color: "#f4f7fb", y: 0.92, z: 0.74, sx: 0.85, sy: 0.6, sz: 1.15 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", y: 0.94, z: 0.84 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: -0.09, y: 1.08, z: 0.74 },
+      { geo: new THREE.SphereGeometry(0.045, 12, 10), color: "#241c18", x: 0.09, y: 1.08, z: 0.74 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 12), color: "#e7eef5", x: -0.22, y: 0.2, z: 0.32 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 12), color: "#e7eef5", x: 0.22, y: 0.2, z: 0.32 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 12), color: "#e7eef5", x: -0.22, y: 0.2, z: -0.28 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 12), color: "#e7eef5", x: 0.22, y: 0.2, z: -0.28 }
+    ]);
+  }
+  function addHerds(root, dummy) {
+    const herds = [
+      { name: "v55-fox", geo: foxGeo(), items: [{ x: 7.3, z: 21.5, yaw: 3.14, s: 1.45 }, { x: 8.9, z: 22.4, yaw: 2.95, s: 1.3 }] },
+      { name: "v55-penguin", geo: penguinGeo(), items: [{ x: -7.6, z: -27.4, yaw: -0.7, s: 1.35 }, { x: -8.8, z: -28.2, yaw: -0.95, s: 1.22 }, { x: -9.6, z: -26.8, yaw: -0.55, s: 1.28 }] },
+      { name: "v55-bear", geo: bearGeo(), items: [{ x: -24.4, z: 16.2, yaw: 1.83, s: 1.45 }, { x: -22.8, z: 17.2, yaw: 2.16, s: 1.25 }] }
+    ];
+    const built = herds.map((h) => {
+      const mesh = new THREE.InstancedMesh(h.geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false }), h.items.length);
+      mesh.name = h.name;
+      h.items.forEach((a, i) => {
+        dummy.position.set(a.x, 0, a.z);
+        dummy.rotation.set(0, a.yaw, 0);
+        dummy.scale.set(a.s, a.s, a.s);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      });
+      root.add(mesh);
+      return { mesh, items: h.items, kind: h.name };
+    });
+    root.userData.herds = built;
+  }
+  function bobHerds(root) {
+    const herds = root && root.userData.herds;
+    if (!herds) return;
+    const t = (typeof performance !== "undefined" ? performance.now() : Date.now()) * 0.001;
+    const dummy = new THREE.Object3D();
+    herds.forEach((h) => {
+      h.items.forEach((a, i) => {
+        const bob = Math.sin(t * 2.4 + i * 1.3) * 0.045;
+        const wag = Math.sin(t * 3.2 + i) * 0.18;
+        const waddle = h.kind === "v55-penguin" ? Math.sin(t * 4 + i) * 0.14 : 0;
+        dummy.position.set(a.x, bob, a.z);
+        dummy.rotation.set(waddle * 0.4, a.yaw + wag, waddle);
+        dummy.scale.set(a.s, a.s, a.s);
+        dummy.updateMatrix();
+        h.mesh.setMatrixAt(i, dummy.matrix);
+      });
+      h.mesh.instanceMatrix.needsUpdate = true;
+    });
+  }
+  function plaque(text) {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.5, 6), "#6b4632", -0.7, 0.75, 0);
+    add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.5, 6), "#6b4632", 0.7, 0.75, 0);
+    const board = signBoard(text);
+    board.position.set(0, 1.55, 0);
+    g.add(board);
+    return g;
+  }
+  function signBoard(text) {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#c49a62";
+    g.fillRect(0, 0, 512, 256);
+    g.fillStyle = "#f3e2c4";
+    g.fillRect(18, 18, 476, 220);
+    g.strokeStyle = "#6b4632";
+    g.lineWidth = 10;
+    g.strokeRect(18, 18, 476, 220);
+    g.fillStyle = "#3a2a22";
+    g.font = "700 54px Trebuchet MS, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    const words = String(text).split(/\s+/);
+    const lines = [];
+    let line = "";
+    words.forEach((w) => {
+      const next = line ? line + " " + w : w;
+      if (g.measureText(next).width > 420 && line) { lines.push(line); line = w; }
+      else line = next;
+    });
+    if (line) lines.push(line);
+    const top = 128 - (lines.length - 1) * 32;
+    lines.forEach((ln, i) => g.fillText(ln, 256, top + i * 64));
+    const tex = new THREE.CanvasTexture(c);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.05), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    mesh.userData.tex = tex;
+    return mesh;
+  }
+  function crystalArch() {
+    const g = new THREE.Group();
+    const plaza = new THREE.Mesh(new THREE.CircleGeometry(7.2, 28), snowMat());
+    plaza.rotation.x = -Math.PI / 2;
+    plaza.position.y = 0.05;
+    g.add(plaza);
+    const glow = new THREE.MeshLambertMaterial({ color: "#b7f6ff", emissive: "#7ee7ff", emissiveIntensity: 0.55, transparent: true, opacity: 0.72 });
+    const left = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.55, 4.4, 6), glow);
+    left.position.set(-2.3, 2.2, 0);
+    const right = left.clone();
+    right.position.x = 2.3;
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.28, 10, 24, Math.PI), glow);
+    crown.position.y = 4.15;
+    crown.rotation.z = Math.PI;
+    g.add(left, right, crown);
+    [-1.15, -0.85, 0.85, 1.15].forEach((a, i) => {
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.16 + (i % 2) * 0.05, 0.9 + (i % 2) * 0.25, 5), glow);
+      spire.position.set(Math.sin(a) * 2.15, 4.35, 0);
+      g.add(spire);
+    });
+    const portal = new THREE.Mesh(new THREE.CircleGeometry(1.7, 24), new THREE.MeshBasicMaterial({ color: "#d7fff2", transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+    portal.position.y = 2.3;
+    portal.name = "v55-swirl";
+    g.add(portal);
+    const bits = new Float32Array(80 * 3);
+    for (let i = 0; i < 80; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.4 + Math.random() * 1.3;
+      bits[i * 3] = Math.cos(a) * r;
+      bits[i * 3 + 1] = 1.2 + Math.random() * 2.4;
+      bits[i * 3 + 2] = Math.sin(a) * 0.25;
+    }
+    const spark = new THREE.BufferGeometry();
+    spark.setAttribute("position", new THREE.BufferAttribute(bits, 3));
+    g.add(new THREE.Points(spark, new THREE.PointsMaterial({ color: "#ffffff", size: 0.08, transparent: true, opacity: 0.9, depthWrite: false })));
+    [-3.6, 3.6].forEach((x) => {
+      const post = add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.8, 6), "#6b4632", x, 0.9, 2.4);
+      post.position.set(x, 0.9, 2.4);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: "#fff1b0" }));
+      lamp.position.set(x, 1.9, 2.4);
+      g.add(lamp);
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.14, 8, 28), new THREE.MeshBasicMaterial({ color: "#b7fff0" }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.22;
+    ring.name = "v55-gate-ring";
+    g.add(ring);
+    const board = gateSign("Aurora Gate", "Frostmere");
+    board.position.set(5.2, 0, 1.2);
+    board.rotation.y = -0.7;
+    g.add(board);
+    return g;
+  }
+  function skyDome(top, bot) {
+    const c = document.createElement("canvas");
+    c.width = 32; c.height = 64;
+    const g = c.getContext("2d");
+    const grad = g.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0, top);
+    grad.addColorStop(1, bot);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 32, 64);
+    g.fillStyle = "rgba(255,255,255,0.85)";
+    g.beginPath();
+    g.ellipse(10, 16, 6, 3, 0, 0, 7);
+    g.ellipse(20, 22, 5, 2.5, 0, 0, 7);
+    g.fill();
+    const tex = new THREE.CanvasTexture(c);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(90, 16, 12), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false }));
+    mesh.frustumCulled = false;
+    mesh.userData.tex = tex;
+    return mesh;
+  }
+  function buildCabin() {
+    const g = new THREE.Group();
+    g.name = "v55-cabin";
+    const shell = new THREE.Group();
+    shell.name = "v55-cabin-out";
+    const logs = woodMat();
+    for (let i = 0; i < 5; i++) {
+      const y = 0.35 + i * 0.42;
+      [[-2.3, 0, 1], [2.3, 0, 1], [0, -1.7, 0]].forEach(([x, z, along]) => {
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, along ? 3.6 : 4.4, 8), logs);
+        log.rotation.z = along ? Math.PI / 2 : 0;
+        log.rotation.x = along ? 0 : Math.PI / 2;
+        log.position.set(x, y, z);
+        shell.add(log);
+      });
+    }
+    const roofL = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 2.6), mat("#8d5a3a"));
+    roofL.position.set(0, 2.7, -0.7);
+    roofL.rotation.x = 0.45;
+    const roofR = roofL.clone();
+    roofR.position.z = 0.7;
+    roofR.rotation.x = -0.45;
+    shell.add(roofL, roofR);
+    add(shell, new THREE.BoxGeometry(0.7, 0.9, 0.7), "#6b4632", 1.4, 3.15, -0.2);
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.7), new THREE.MeshBasicMaterial({ color: "#d7f4ff", transparent: true, opacity: 0.8 }));
+    win.position.set(0, 1.3, 1.72);
+    shell.add(win);
+    const sock = add(shell, new THREE.ConeGeometry(0.16, 0.7, 6), "#ff8fb8", 2.4, 2.5, 0.4);
+    sock.rotation.z = -1.15;
+    sock.name = "v55-windsock";
+    g.add(shell);
+    const inside = new THREE.Group();
+    inside.name = "v55-cabin-in";
+    inside.visible = false;
+    const planks = new THREE.MeshBasicMaterial({ color: "#b86a32", map: loadTex("wood.jpg", 3, 2) });
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(5, 0.12, 4), planks);
+    floor.position.y = -0.02;
+    floor.name = "v55-floor";
+    inside.add(floor);
+    const rugC = document.createElement("canvas");
+    rugC.width = 256; rugC.height = 256;
+    const rg = rugC.getContext("2d");
+    rg.fillStyle = "#8d3b3b";
+    rg.fillRect(0, 0, 256, 256);
+    rg.strokeStyle = "#f2d3a2";
+    rg.lineWidth = 14;
+    rg.strokeRect(18, 18, 220, 220);
+    rg.strokeRect(40, 40, 176, 176);
+    const rug = new THREE.Mesh(new THREE.CircleGeometry(1.7, 20), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(rugC) }));
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.y = 0.06;
+    rug.name = "v55-rug";
+    inside.add(rug);
+    const boards = new THREE.MeshLambertMaterial({ color: "#c49a6a", map: loadTex("wood.jpg", 2, 2) });
+    [[new THREE.BoxGeometry(4.6, 2.4, 0.12), 0, 1.3, -1.75], [new THREE.BoxGeometry(0.12, 2.4, 3.6), -2.25, 1.3, 0], [new THREE.BoxGeometry(0.12, 2.4, 3.6), 2.25, 1.3, 0]].forEach(([geo, x, y, z]) => {
+      const wall = new THREE.Mesh(geo, boards);
+      wall.position.set(x, y, z);
+      inside.add(wall);
+    });
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.28), boards);
+    shelf.position.set(1.45, 1.72, -1.55);
+    const book = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.14), mat("#2a4a6a"));
+    book.position.set(1.15, 1.88, -1.52);
+    inside.add(shelf, book);
+    const ceil = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.1, 3.6), mat("#e7d3b0"));
+    ceil.position.y = 2.45;
+    inside.add(ceil);
+    add(inside, new THREE.BoxGeometry(1.3, 1.15, 0.4), "#5c4638", -1.4, 0.62, -1.5);
+    const fireMat = new THREE.MeshLambertMaterial({ color: "#ffd27a", emissive: "#ff6a1a", emissiveIntensity: 1.4 });
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 8), fireMat);
+    flame.position.set(-1.4, 1.15, -1.28);
+    const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 6), new THREE.MeshBasicMaterial({ color: "#fff1c2" }));
+    flame2.position.set(-1.28, 1.22, -1.22);
+    inside.add(flame, flame2);
+    const fireLight = new THREE.PointLight("#ffb060", 2.4, 7, 2);
+    fireLight.position.set(-1.4, 1.45, -1.05);
+    inside.add(fireLight);
+    const desk = add(inside, new THREE.BoxGeometry(1.6, 0.12, 0.7), "#a67c52", 1.15, 0.85, -1.35);
+    desk.name = "v55-desk";
+    add(inside, new THREE.BoxGeometry(0.12, 0.7, 0.12), "#a67c52", 0.55, 0.4, -1.35);
+    add(inside, new THREE.BoxGeometry(0.12, 0.7, 0.12), "#a67c52", 1.75, 0.4, -1.35);
+    const thermo = add(inside, new THREE.CylinderGeometry(0.05, 0.05, 0.55, 8), "#e23b3b", 0.7, 1.25, -1.45);
+    thermo.name = "v55-thermometer";
+    const baro = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 12), mat("#f7f1e4"));
+    baro.rotation.x = Math.PI / 2;
+    baro.position.set(1.15, 1.35, -1.48);
+    inside.add(baro);
+    add(inside, new THREE.CylinderGeometry(0.05, 0.05, 0.4, 8), "#9fd4f2", 1.55, 1.15, -1.4);
+    const vane = add(inside, new THREE.BoxGeometry(0.45, 0.05, 0.08), "#e7e2d4", 1.7, 1.7, -1.4);
+    vane.name = "v55-vane";
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.55), new THREE.MeshBasicMaterial({ color: "#fff4c8", transparent: true, opacity: 0.85 }));
+    glass.position.set(-0.2, 1.55, -1.68);
+    inside.add(glass);
+    const label = signBoard("Weather Watch");
+    label.position.set(-1.15, 2.05, -1.66);
+    label.scale.set(0.55, 0.38, 0.55);
+    inside.add(label);
+    const aurora = buildAurora();
+    aurora.position.set(-1.25, 0, -0.55);
+    aurora.rotation.y = 0.4;
+    inside.add(aurora);
+    g.add(inside);
+    return g;
+  }
+  function dockSwan() {
+    const g = new THREE.Group();
+    const white = new THREE.MeshLambertMaterial({ color: "#f7fbff" });
+    const hull = new THREE.Mesh(new THREE.LatheGeometry([
+      new THREE.Vector2(0.05, 0), new THREE.Vector2(0.5, 0.15), new THREE.Vector2(0.7, 0.4)
+    ], 12), white);
+    hull.scale.set(1.2, 0.7, 1.6);
+    hull.position.y = 0.2;
+    g.add(hull);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), white);
+    head.position.set(0, 1.3, 0.9);
+    g.add(head);
+    return g;
+  }
+  function gateSign(title, sub) {
+    const c = document.createElement("canvas");
+    c.width = 1024; c.height = 512;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#1d4e89";
+    ctx.fillRect(0, 0, 1024, 512);
+    ctx.fillStyle = "#e7f6ff";
+    ctx.fillRect(28, 28, 968, 456);
+    ctx.strokeStyle = "#1d4e89";
+    ctx.lineWidth = 18;
+    ctx.strokeRect(48, 48, 928, 416);
+    ctx.fillStyle = "#16324f";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "800 132px Trebuchet MS, sans-serif";
+    ctx.fillText(title, 512, 210);
+    ctx.font = "700 84px Trebuchet MS, sans-serif";
+    ctx.fillText(sub, 512, 340);
+    const tex = new THREE.CanvasTexture(c);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    board.position.y = 2.85;
+    board.userData.tex = tex;
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.1, 0.12, 2.8, 8), "#5c3a24", -1.5, 1.4, 0);
+    add(g, new THREE.CylinderGeometry(0.1, 0.12, 2.8, 8), "#5c3a24", 1.5, 1.4, 0);
+    g.add(board);
+    return g;
+  }
+  function recolorAurora(mesh) {
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const onlyInk = mats.length > 0 && mats.every((m) => m && m.color && m.color.getHexString() === "4a2a3c");
+    if (onlyInk) { mesh.visible = false; return; }
+    const next = mats.map((m) => {
+      if (!m) return m;
+      const c = m.clone();
+      if (!c.color) return c;
+      const hex = c.color.getHexString();
+      const r = c.color.r, g = c.color.g, b = c.color.b;
+      const blonde = r > 0.72 && g > 0.45 && g < 0.92 && b < 0.55 && r > b + 0.2;
+      if (hex === "4a2a3c" || hex === "ffdcc6" || (r > 0.9 && g > 0.75 && b > 0.65)) return c;
+      const pink = r > 0.8 && b > 0.45 && r - g > 0.18;
+      if (pink || hex === "ff5fa2" || hex === "ff3f8e") c.color.set("#7ec4ee");
+      else if (hex === "fff5f8" || hex === "fffafc" || hex === "ffffff") c.color.set("#f3fbff");
+      else if (blonde) c.color.set("#f4f1e4");
+      return c;
+    });
+    mesh.material = Array.isArray(mesh.material) ? next : next[0];
+  }
+  function buildAurora() {
+    const src = PE.princess;
+    const g = new THREE.Group();
+    g.name = "v55-aurora";
+    if (src) {
+      const body = src.clone(true);
+      body.traverse((o) => { if (o.isMesh) recolorAurora(o); });
+      body.position.set(0, 0, 0);
+      body.rotation.set(0, 0, 0);
+      body.scale.copy(src.scale);
+      const tiara = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.02, 6, 14), new THREE.MeshLambertMaterial({ color: "#e7f6ff", emissive: "#9fd4f2", emissiveIntensity: 0.45 }));
+      tiara.position.set(0, 1.58, 0.02);
+      tiara.rotation.x = Math.PI / 2;
+      body.add(tiara);
+      const flake = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), new THREE.MeshBasicMaterial({ color: "#ffffff" }));
+      flake.position.set(0, 1.72, 0.03);
+      body.add(flake);
+      g.add(body);
+    }
+    return g;
+  }
+
+
+  function gateNote(text) {
+    let el = document.getElementById("v55-note");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "v55-note";
+      el.style.cssText = "position:fixed;left:50%;bottom:108px;transform:translateX(-50%);z-index:30;background:#fffaf2;border:4px solid #7eb6f2;border-radius:16px;padding:10px 16px;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c;display:none;text-align:center;max-width:92vw";
+      document.body.appendChild(el);
+    }
+    el.style.display = text ? "block" : "none";
+    el.textContent = text || "";
+  }
+  function refreshGateNote() {
+    if (mode !== "home" || !nearHomeGate() || gateOpen()) {
+      const el = document.getElementById("v55-note");
+      if (el && /Unlock Frostmere/.test(el.textContent || "")) gateNote("");
+      return;
+    }
+    gateNote(coins() < GATE_PRICE ? "Unlock Frostmere: 40 coins. Not enough coins." : "Unlock Frostmere: 40 coins");
+  }
+  function payGate() {
+    if (gateOpen()) return true;
+    const have = coins();
+    if (have < GATE_PRICE) {
+      gateNote("Unlock Frostmere: 40 coins. Not enough coins.");
+      return false;
+    }
+    PE.state().score = have - GATE_PRICE;
+    const v = ensure();
+    v.gate = 1;
+    persist();
+    hud();
+    gateNote("");
+    return true;
+  }
+  let holdSpawn = 0;
+  let homeHold = null;
+  function endBoats() {
+    if (PE.v54 && PE.v54.riding && PE.v54.riding() && PE.v54.stop) PE.v54.stop();
+    if (PE.care && PE.care.boat && PE.care.boat.on && PE.care.boat.on() && PE.care.boat.stop) PE.care.boat.stop();
+    ["care-prompt", "swan-exit", "v54-note"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = "none";
+    });
+  }
+  function adoptObstacles() {
+    const list = PE.obstacles;
+    const cols = world && world.userData.cols;
+    if (!list || !cols) return;
+    if (!list._v55home) list._v55home = list.slice();
+    list.length = 0;
+    cols.forEach((c) => list.push(c));
+  }
+  function releaseObstacles() {
+    const list = PE.obstacles;
+    if (!list || !list._v55home) return;
+    list.length = 0;
+    list._v55home.forEach((c) => list.push(c));
+    delete list._v55home;
+  }
+  function channelSpot() {
+    holdSpawn = 10;
+    endBoats();
+    if (PE.princess) PE.princess.position.set(0, 0.62, -38);
+    const boat = world && world.getObjectByName("v55-dock-swan");
+    if (boat) boat.visible = true;
+  }
+  function enter(byBoat, restore) {
+    if (mode === "frostmere" || busy) return false;
+    if (!restore && !payGate()) return false;
+    hud();
+    busy = true;
+    endBoats();
+    fade(true, () => {
+      endBoats();
+      releaseCastle();
+      parkHome();
+      world = buildFrost();
+      PE.scene.add(world);
+      adoptObstacles();
+      PE.scene.fog = new THREE.Fog("#d7ecff", 38, 86);
+      PE.scene.background = new THREE.Color("#5aa6ea");
+      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
+      mode = "frostmere";
+      interior = false;
+      talk = 0;
+      const v = ensure();
+      v.world = "frostmere";
+      v.boat = byBoat ? 1 : 0;
+      v.pos = byBoat ? { x: 0, y: 0.62, z: -38 } : { x: 0, y: 0, z: -40 };
+      const p = PE.princess;
+      if (p) {
+        p.position.set(v.pos.x, v.pos.y, v.pos.z);
+        p.rotation.y = byBoat ? Math.PI : 0;
+      }
+      const dog = biscuit();
+      if (dog) dog.position.set(v.pos.x + 0.8, 0, v.pos.z + 0.4);
+      if (byBoat) channelSpot();
+      persist();
+      camLock = null;
+      fade(false, () => { busy = false; });
+    });
+    return true;
+  }
+  function leave(byBoat, fountain) {
+    if (mode !== "frostmere" || busy) return;
+    busy = true;
+    endBoats();
+    fade(true, () => {
+      endBoats();
+      interior = false;
+      talk = 0;
+      releaseObstacles();
+      if (world) {
+        const sky = world.userData.sky;
+        disposeTree(world);
+        disposeTree(sky);
+        world = null;
+      }
+      restoreHome();
+      mode = "home";
+      const v = ensure();
+      v.world = "home";
+      v.boat = 0;
+      const spot = fountain ? { x: 6.1, z: 5.9 } : { x: GATE.x + 4, z: GATE.z + 3 };
+      const y = groundAt(spot.x, spot.z);
+      v.pos = { x: spot.x, y: y, z: spot.z };
+      if (PE.princess) PE.princess.position.set(spot.x, y, spot.z);
+      homeHold = { x: spot.x, y: y, z: spot.z, n: 20 };
+      const dog = biscuit();
+      if (dog) dog.position.set(spot.x + 0.8, y, spot.z + 0.6);
+      if (byBoat && PE.v54.start) PE.v54.start(0.08);
+      const exit = document.getElementById("castle-exit-btn");
+      if (exit) exit.classList.remove("show");
+      persist();
+      camLock = null;
+      fade(false, () => { busy = false; });
+    });
+  }
+  function fade(on, done) {
+    let el = document.getElementById("v55-fade");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "v55-fade";
+      el.style.cssText = "position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .45s ease;background:radial-gradient(circle at 50% 40%, rgba(180,255,220,.2), rgba(40,80,160,.82) 55%, #071428 100%)";
+      document.body.appendChild(el);
+    }
+    el.style.opacity = on ? "1" : "0";
+    setTimeout(done, on ? 480 : 460);
+  }
+
+  function nearHomeGate() {
+    if (!PE.princess || mode !== "home") return false;
+    return Math.hypot(PE.princess.position.x - GATE.x, PE.princess.position.z - GATE.z) < 5.2;
+  }
+  function nearReturn() {
+    if (!PE.princess || mode !== "frostmere" || interior) return false;
+    return Math.hypot(PE.princess.position.x, PE.princess.position.z + 46) < 4.2;
+  }
+  function auroraAt() {
+    const a = world && world.getObjectByName("v55-aurora");
+    if (!a) return null;
+    const v = new THREE.Vector3();
+    a.getWorldPosition(v);
+    return v;
+  }
+  function nearAurora() {
+    if (!interior || !PE.princess) return false;
+    const a = auroraAt();
+    if (!a) return false;
+    return Math.hypot(PE.princess.position.x - a.x, PE.princess.position.z - a.z) < 2.1;
+  }
+  function nearDoor() {
+    if (!interior || !PE.princess) return false;
+    return Math.hypot(PE.princess.position.x - 18, PE.princess.position.z + 6.35) < 1.55;
+  }
+  function nextSpot() {
+    const v = bag();
+    const found = (v && v.found) || {};
+    return QUEST.find((s) => !found[s.id]) || null;
+  }
+  function nearSpot() {
+    if (mode !== "frostmere" || interior || !PE.princess) return null;
+    const p = PE.princess.position;
+    let best = null;
+    let bestD = 3.1;
+    QUEST.forEach((s) => {
+      const d = Math.hypot(p.x - s.x, p.z - s.z);
+      if (d < bestD) { bestD = d; best = s; }
+    });
+    return best;
+  }
+  function claimSpot(spot) {
+    const v = ensure();
+    if (!v.found) v.found = {};
+    const fresh = !v.found[spot.id];
+    v.found[spot.id] = 1;
+    let pay = 0;
+    const earned = Object.keys(v.found).length;
+    if (fresh && earned <= QUEST.length) {
+      pay = 1;
+      PE.state().score = coins() + pay;
+      hud();
+    }
+    persist();
+    gateNote(spot.line + (pay ? " +1 coin" : ""));
+    return { ok: true, spot: spot.id, pay, score: coins() };
+  }
+  function tryUse() {
+    if (busy || lesson) return false;
+    if (mode === "home" && nearHomeGate()) {
+      const riding = PE.v54.riding && PE.v54.riding();
+      if (riding && !(PE.v54.bag && PE.v54.bag().frost)) return false;
+      return enter(!!riding);
+    }
+    if (mode === "frostmere" && nearReturn() && !interior) {
+      leave(false);
+      return true;
+    }
+    if (mode === "frostmere" && interior && nearAurora()) {
+      if (!talk) {
+        talk = 1;
+        showTalk("Hello, Amara. The sky is thick with snow today. Want to read it with me?");
+        return true;
+      }
+      hideTalk();
+      openLesson();
+      return true;
+    }
+    if (mode === "frostmere" && interior && nearDoor()) {
+      setInterior(false);
+      return true;
+    }
+    if (mode === "frostmere" && !interior && PE.princess) {
+      const d = Math.hypot(PE.princess.position.x - 18, PE.princess.position.z + 8);
+      if (d < 3.2) { setInterior(true); return true; }
+      const spot = nearSpot();
+      if (spot) { claimSpot(spot); return true; }
+    }
+    return false;
+  }
+  function showTalk(text) {
+    let el = document.getElementById("v55-talk");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "v55-talk";
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add("show");
+  }
+  function hideTalk() {
+    const el = document.getElementById("v55-talk");
+    if (el) el.classList.remove("show");
+  }
+  function setInterior(on) {
+    interior = on;
+    talk = 0;
+    hideTalk();
+    if (!world) return;
+    const cabin = world.getObjectByName("v55-cabin");
+    if (!cabin) return;
+    const out = cabin.getObjectByName("v55-cabin-out");
+    const inn = cabin.getObjectByName("v55-cabin-in");
+    if (out) out.visible = !on;
+    if (inn) inn.visible = on;
+    if (PE.princess) {
+      if (on) PE.princess.position.set(18.8, 0.7, -7.5);
+      else PE.princess.position.set(18, 0.7, -5.6);
+    }
+  }
+
+  function poll() {
+    if (PE.camera) PE.camera.userData.v51hold = mode === "frostmere";
+    if (mode === "frostmere") {
+      releaseCastle();
+      tintFrost(true);
+      const flakes = world && world.userData.flakes;
+      if (flakes) {
+        const arr = flakes.geometry.attributes.position;
+        for (let i = 0; i < arr.count; i++) {
+          let y = arr.getY(i) - 0.045;
+          if (y < 0.3) y = 16;
+          arr.setY(i, y);
+        }
+        arr.needsUpdate = true;
+      }
+    } else tintFrost(false);
+    if (homeHold && mode === "home" && PE.princess) {
+      PE.princess.position.set(homeHold.x, homeHold.y, homeHold.z);
+      homeHold.n -= 1;
+      if (homeHold.n <= 0) homeHold = null;
+    }
+    if (busy) return;
+    if (mode === "home" && PE.v54.riding && PE.v54.riding()) {
+      const pose = PE.v54.pose();
+      const open = PE.v54.bag && PE.v54.bag().frost;
+      if (pose && open && Math.hypot(pose.x - GATE.x, pose.z - GATE.z) < 6) enter(true);
+    }
+    if (mode === "frostmere" && PE.princess) {
+      endBoats();
+      if (holdSpawn > 0) {
+        holdSpawn -= 1;
+        PE.princess.position.set(0, 0.62, -38);
+      }
+      const p = PE.princess.position;
+      const r = Math.hypot(p.x, p.z);
+      if (!interior && r > 50) {
+        p.x *= 50 / r;
+        p.z *= 50 / r;
+      }
+      pushFrost(p);
+      const v = bag();
+      if (v && v.world === "frostmere") v.pos = { x: p.x, y: p.y, z: p.z };
+      fadePines();
+      bobHerds(world);
+      const mark = world && world.getObjectByName("v55-next");
+      const nxt = nextSpot();
+      if (mark && nxt) mark.position.set(nxt.x, 0.25, nxt.z);
+      const quest = document.getElementById("v55-quest");
+      if (quest) {
+        quest.style.display = "block";
+        quest.textContent = nxt ? "Next: " + nxt.name : "You visited every spot.";
+      }
+    }
+    refreshGateNote();
+    hushWorlds();
+    const extra = document.getElementById("v55-e");
+    if (extra) extra.style.display = "none";
+    const act = document.getElementById("act");
+    const hint = document.getElementById("act-hint");
+    const label = actionLabel();
+    if (act && hint) {
+      if (label) {
+        act.classList.add("ready");
+        act.classList.remove("idle");
+        hint.textContent = label;
+      }
+    }
+    const exit = document.getElementById("castle-exit-btn");
+    if (exit) {
+      if (mode === "frostmere") {
+        exit.classList.add("show");
+        exit.dataset.v55on = "1";
+      } else if (exit.dataset.v55on === "1") {
+        exit.classList.remove("show");
+        exit.dataset.v55on = "";
+      }
+    }
+  }
+  function hushWorlds() {
+    const bar = document.getElementById("prompt");
+    const care = document.getElementById("care-prompt");
+    if (mode === "frostmere") {
+      if (bar && !bar.classList.contains("hidden")) bar.classList.add("hidden");
+      if (bar) bar.style.pointerEvents = "none";
+      if (care) care.style.display = "none";
+    } else if (bar) bar.style.pointerEvents = "";
+  }
+  function actionLabel() {
+    if (lesson) return "";
+    if (mode === "home" && nearHomeGate()) return "Press E to unlock";
+    if (mode === "frostmere" && interior && nearAurora()) return talk ? "Press E to start the lesson" : "Press E to talk";
+    if (mode === "frostmere" && interior && nearDoor()) return "Press E to step outside";
+    if (mode === "frostmere" && !interior && PE.princess && Math.hypot(PE.princess.position.x - 18, PE.princess.position.z + 8) < 3.2) return "Press E to go inside";
+    if (mode === "frostmere" && nearReturn()) return "Press E to go home";
+    const spot = nearSpot();
+    if (spot) return spot.prompt;
+    return "";
+  }
+  function pushFrost(p) {
+    const cols = world && world.userData.cols;
+    if (!cols || interior) return;
+    for (let n = 0; n < 3; n++) {
+      cols.forEach((c) => {
+        const dx = p.x - c.x;
+        const dz = p.z - c.z;
+        const d = Math.hypot(dx, dz);
+        const need = c.r + 0.45;
+        if (d < need) {
+          const k = d > 0.001 ? d : 1;
+          p.x = c.x + (dx / k) * need;
+          p.z = c.z + (dz / k) * need;
+        }
+      });
+    }
+  }
+  function fadePines() {
+    const mesh = world && world.userData.pineMesh;
+    const pines = world && world.userData.pines;
+    if (!mesh || !pines || !PE.camera || !PE.princess) return;
+    const cam = PE.camera.position;
+    const p = PE.princess.position;
+    const high = cam.y > 16;
+    const dummy = new THREE.Object3D();
+    pines.forEach((tree, i) => {
+      let s = tree[2];
+      let hide = false;
+      if (!high && !interior) {
+        const ax = cam.x, az = cam.z, bx = p.x, bz = p.z;
+        const abx = bx - ax, abz = bz - az;
+        const ab2 = abx * abx + abz * abz || 1;
+        let t = ((tree[0] - ax) * abx + (tree[1] - az) * abz) / ab2;
+        t = Math.max(0, Math.min(1, t));
+        const cx = ax + abx * t, cz = az + abz * t;
+        const along = Math.hypot(tree[0] - cx, tree[1] - cz);
+        const nearCam = Math.hypot(tree[0] - ax, tree[1] - az);
+        const reach = 1.6 + tree[2] * 1.4;
+        if ((along < reach && t < 0.97) || nearCam < 14) hide = true;
+      }
+      dummy.position.set(tree[0], hide ? -40 : 0, tree[1]);
+      dummy.scale.set(hide ? 1 : s, hide ? 1 : s, hide ? 1 : s);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    fadeClose(PE.princess, cam);
+    fadeClose(world && world.getObjectByName("v55-aurora"), cam);
+  }
+  function fadeClose(root, cam) {
+    if (!root || !cam || cam.y > 12) {
+      if (root) root.visible = true;
+      return;
+    }
+    const w = new THREE.Vector3();
+    root.getWorldPosition(w);
+    root.visible = cam.distanceTo(w) > 0.6;
+  }
+
+  function frameCam() {
+    if (mode !== "frostmere" || !PE.camera) return;
+    if (PE.camera.userData.v55fov && camLock !== "talk" && String(camLock || "").indexOf("cabin") !== 0) {
+      if (PE.camera.fov !== PE.camera.userData.v55fov) {
+        PE.camera.fov = PE.camera.userData.v55fov;
+        PE.camera.updateProjectionMatrix();
+      }
+    }
+    releaseCastle();
+    if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#5aa6ea");
+    if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
+    if (camLock === "hold") {
+      if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+      return;
+    }
+    if (camLock === "ground") {
+      PE.camera.position.set(-2, 2.8, 4);
+      PE.camera.lookAt(-8, 1.3, -20);
+      if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+      return;
+    }
+    if (camLock === "aerial" || camLock === "map") {
+      PE.camera.position.set(0, 48, 30);
+      PE.camera.lookAt(0, 0, 0);
+      if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+      return;
+    }
+    if (camLock === "gate") {
+      PE.camera.position.set(0, 2.15, -36);
+      PE.camera.lookAt(0, 1.7, -46);
+      if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+      return;
+    }
+    if (camLock === "pair") {
+      const aurora = world && world.getObjectByName("v55-aurora");
+      if (aurora) {
+        aurora.position.set(-16.6, -0.7, -1.6);
+        aurora.rotation.y = 0;
+      }
+      if (PE.princess) {
+        PE.princess.position.set(-0.9, 0, -9.6);
+        PE.princess.rotation.y = 0;
+      }
+      PE.camera.position.set(-0.2, 1.55, -6.2);
+      PE.camera.lookAt(-0.3, 1.2, -9.6);
+      if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+      return;
+    }
+    if (camLock === "cabin" || camLock === "cabin-s" || camLock === "cabin-n" || camLock === "cabin-e" || camLock === "cabin-w") {
+      const face = {
+        cabin: [18.0, 2.55, -6.28, 17.9, 1.85, -8.85],
+        "cabin-s": [18.0, 2.55, -6.28, 17.9, 1.85, -8.85],
+        "cabin-n": [16.42, 2.02, -6.72, 18.45, 1.22, -8.45],
+        "cabin-e": [19.65, 2.5, -7.2, 17.3, 1.6, -8.5],
+        "cabin-w": [16.4, 2.5, -7.15, 18.5, 1.6, -8.55]
+      }[camLock];
+      if (!PE.camera.userData.v55fov) PE.camera.userData.v55fov = PE.camera.fov;
+      PE.camera.fov = 72;
+      PE.camera.updateProjectionMatrix();
+      if (PE.princess) {
+        const north = camLock === "cabin-n";
+        PE.princess.position.set(north ? 18.7 : 17.55, 0.7, north ? -8.45 : -8.15);
+        PE.princess.rotation.y = north ? -1.1 : 0.35;
+      }
+      const aurora = world && world.getObjectByName("v55-aurora");
+      if (aurora) {
+        const north = camLock === "cabin-n";
+        aurora.position.set(north ? 0.15 : -1.45, 0, north ? -0.15 : -0.85);
+        aurora.rotation.y = north ? -0.8 : -0.35;
+      }
+      PE.camera.position.set(face[0], face[1], face[2]);
+      PE.camera.lookAt(face[3], face[4], face[5]);
+      PE.camera.position.set(face[0], face[1], face[2]);
+      if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+      fadePines();
+      return;
+    }
+    if (camLock === "talk") {
+      if (PE.princess) {
+        PE.princess.position.set(18.65, 0.7, -8.75);
+        PE.princess.rotation.y = 0.2;
+      }
+      const aurora = world && world.getObjectByName("v55-aurora");
+      if (aurora) {
+        aurora.position.set(-1.7, 0, -0.95);
+        aurora.rotation.y = -0.15;
+      }
+      if (!PE.camera.userData.v55fov) PE.camera.userData.v55fov = PE.camera.fov;
+      PE.camera.fov = 78;
+      PE.camera.updateProjectionMatrix();
+      PE.camera.position.set(17.3, 2.05, -6.28);
+      PE.camera.lookAt(17.55, 1.72, -8.9);
+      if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+      fadePines();
+      return;
+    }
+    if (camLock === "fox" || camLock === "basin" || camLock === "penguin" || camLock === "bear") {
+      const spot = {
+        fox: [4.2, 1.55, 17.4, 8.0, 0.55, 21.8, 11.4, 0.35, 24.6],
+        basin: [3.2, 1.9, 5.6, 0.2, 0.4, -0.4, 4.6, 0.35, 6.2],
+        penguin: [-11.2, 1.45, -25.2, -8.2, 0.5, -27.6, -12.4, 0.35, -23.4],
+        bear: [-19.2, 1.7, 14.8, -23.8, 0.6, 16.4, -17.6, 0.35, 14.2]
+      }[camLock];
+      if (PE.princess) PE.princess.position.set(spot[6], spot[7], spot[8]);
+      PE.camera.position.set(spot[0], spot[1], spot[2]);
+      PE.camera.lookAt(spot[3], spot[4], spot[5]);
+      if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+      fadePines();
+      return;
+    }
+    if (interior && !camLock) {
+      const p = PE.princess.position;
+      const x = Math.max(16.4, Math.min(19.6, p.x));
+      const z = Math.max(-9.2, Math.min(-6.5, -6.45));
+      PE.camera.position.set(x, p.y + 1.35, z);
+      PE.camera.lookAt(p.x, p.y + 1.05, p.z);
+      if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+      return;
+    }
+    if (!PE.princess) return;
+    const p = PE.princess.position;
+    const yaw = PE.princess.rotation.y || 0;
+    const back = interior ? 3.2 : 6.2;
+    const lift = interior ? 1.8 : 3.3;
+    PE.camera.position.set(p.x - Math.sin(yaw) * back, p.y + lift, p.z - Math.cos(yaw) * back);
+    PE.camera.lookAt(p.x, p.y + 1.1, p.z);
+    if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+  }
+
+  function hookRender() {
+    const renderer = PE.renderer;
+    if (!renderer || renderer._v55) return;
+    const prev = renderer.render.bind(renderer);
+    const raw = renderer._v54raw || prev;
+    if (renderer._v54raw && !renderer._v55fade) {
+      const draw = renderer._v54raw;
+      renderer._v54raw = function (scene, camera) {
+        const aurora = world && world.getObjectByName("v55-aurora");
+        if (aurora && camera) aurora.visible = camera.position.y < 18;
+        if (mode !== "frostmere" && PE.v51fade) PE.v51fade();
+        return draw(scene, camera);
+      };
+      renderer._v55fade = 1;
+    }
+    renderer.render = function (scene, camera) {
+      if (mode === "frostmere") {
+        frameCam();
+        if (PE.scene.fog && PE.scene.fog.color) {
+          PE.scene.fog.color.set("#d7ecff");
+          const high = camLock === "aerial" || camLock === "map" || PE.camera.position.y > 18;
+          PE.scene.fog.near = high ? 42 : 62;
+          PE.scene.fog.far = high ? 118 : 160;
+        }
+        return raw(scene, camera);
+      }
+      const shot = PE.camera && PE.camera.userData.v55shot;
+      if (shot) {
+        const castle = PE.v3 && PE.v3.castle;
+        if (castle) castle.inCastle = false;
+        const lawn = PE.scene.getObjectByName("v54-world");
+        const arch = PE.scene.getObjectByName("v55-home-gate");
+        if (lawn) lawn.visible = true;
+        if (arch) arch.visible = true;
+        if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#5aa6ea");
+        if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
+        if (PE.scene.fog && PE.scene.fog.color) {
+          PE.scene.fog.color.set("#9ec8f5");
+          PE.scene.fog.near = 70;
+          PE.scene.fog.far = 220;
+        }
+        PE.camera.userData.v51hold = true;
+        PE.camera.position.set(shot[0], shot[1], shot[2]);
+        PE.camera.lookAt(shot[3], shot[4], shot[5]);
+        PE.camera.userData.v51hold = false;
+      }
+      const out = prev(scene, camera);
+      if (PE.v51fade) PE.v51fade();
+      return out;
+    };
+    renderer._v55 = 1;
+  }
+
+  function lessonDue() {
+    const v = bag();
+    if (!v || !v.lessonClears) return "full";
+    if (v.lessonDay === today()) return "none";
+    return "tiny";
+  }
+  function openLesson() {
+    if (lesson || mode !== "frostmere" || !interior) return { ok: false };
+    lesson = { i: 0, misses: 0, first: [1, 1, 1], phase: "ask", due: lessonDue(), note: "" };
+    lesson.shown = mix(QS[0]);
+    lesson.practice = mix(PRACTICE[0]);
+    showLesson();
+    return { ok: true, total: 3 };
+  }
+  function showLesson() {
+    const el = document.getElementById("v55-lesson");
+    if (!el || !lesson) return;
+    el.classList.add("show");
+    const q = lesson.phase === "practice" || lesson.phase === "teach" ? lesson.practice : lesson.shown;
+    const teach = QS[lesson.i].teach;
+    if (lesson.phase === "teach") {
+      el.innerHTML = `<header><h2>Let's learn it</h2><button id="v55-next" type="button">Next</button></header><p>${teach}</p><p>Practice next. It pays 0 coins.</p>`;
+    } else if (lesson.phase === "practice") {
+      el.innerHTML = `<header><h2>Try one like it</h2></header><p>This practice does not change your coins.</p>` + (lesson.note ? `<p class="fb">${lesson.note}</p>` : "") + `<p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-p="${i}" type="button">${c}</button>`).join("");
+    } else {
+      el.innerHTML = `<header><h2>Weather Watch</h2><span>${lesson.i + 1} of 3</span></header><p>Aurora Snow reads the sky with you.</p><p>${lesson.shown.prompt}</p>` + lesson.shown.choices.map((c, i) => `<button data-q="${i}" type="button">${c}</button>`).join("");
+    }
+  }
+  function answerLesson(choice, practice) {
+    if (!lesson) return { ok: false };
+    if (practice || lesson.phase === "practice") {
+      const right = choice === lesson.practice.answer;
+      lesson.note = right ? "Yes! That's the one." : "Not quite. Read the clue and try again.";
+      if (right) {
+        lesson.phase = "ask";
+        lesson.note = "";
+      }
+      showLesson();
+      return { ok: true, practice: true, pay: 0, right, score: coins(), feedback: right ? "yes" : "no" };
+    }
+    const right = choice === lesson.shown.answer;
+    if (!right) {
+      lesson.misses += 1;
+      lesson.first[lesson.i] = 0;
+      lesson.phase = "teach";
+      showLesson();
+      return { ok: true, right: false, tutorial: true, score: coins() };
+    }
+    let pay = lesson.first[lesson.i] ? 8 : 4;
+    if (lesson.due !== "full") pay = 0;
+    if (pay) PE.state().score = coins() + pay;
+    hud();
+    lesson.i += 1;
+    if (lesson.i >= 3) return finishLesson(pay);
+    lesson.phase = "ask";
+    lesson.shown = mix(QS[lesson.i]);
+    lesson.practice = mix(PRACTICE[lesson.i]);
+    showLesson();
+    persist();
+    return { ok: true, right: true, pay, score: coins() };
+  }
+  function finishLesson(lastPay) {
+    const v = ensure();
+    let bonus = 0;
+    if (lesson.due === "full" && lesson.first.every((n) => n === 1)) bonus = 4;
+    if (lesson.due === "tiny") bonus = 2;
+    if (bonus) PE.state().score = coins() + bonus;
+    v.passport.frostmere = 1;
+    v.lessonClears = (v.lessonClears || 0) + 1;
+    v.lessonDay = today();
+    hud();
+    persist();
+    const score = coins();
+    lesson = null;
+    talk = 0;
+    const el = document.getElementById("v55-lesson");
+    if (el) el.classList.remove("show");
+    return { ok: true, done: true, pay: lastPay, bonus, stamp: 1, score };
+  }
+
+  function css() {
+    if (document.getElementById("v55-css")) return;
+    const s = document.createElement("style");
+    s.id = "v55-css";
+    s.textContent = [
+      "#v55-map{position:fixed;inset:0;z-index:40;background:rgba(40,28,16,.35);display:none;align-items:center;justify-content:center}",
+      "#v55-map.show{display:flex}",
+      "#v55-map .sheet{width:min(720px,92vw);height:min(560px,86vh);background:#f3e2c2;border:8px solid #8d5a34;border-radius:18px;box-shadow:0 12px 0 rgba(0,0,0,.15);padding:12px 14px;display:flex;flex-direction:column;color:#3a2a22;font-family:Trebuchet MS,sans-serif}",
+      "#v55-map header{display:flex;justify-content:space-between;align-items:center}",
+      "#v55-map nav{display:flex;gap:8px;margin:8px 0}",
+      "#v55-map nav button,#v55-map .sky,#v55-lesson button{border:3px solid #8d5a34;background:#fff8ec;border-radius:12px;padding:8px 12px;font-weight:700;min-height:48px;font-size:18px}",
+      "#v55-map nav button.on{background:#d7f6ff}",
+      "#v55-map .body{flex:1;overflow:auto;background:rgba(255,255,255,.35);border-radius:12px;padding:8px}",
+      "#v55-map .pin{display:inline-block;margin:4px;padding:4px 8px;border-radius:10px;background:#fff}",
+      "#v55-map .area{display:block;width:100%;text-align:left;margin:4px 0}",
+      "#v55-map .area.on{background:#d7f6ff}",
+      "#v55-lesson{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(560px,94vw);max-height:42vh;overflow:auto;background:#fff;border:5px solid #7eb6f2;border-radius:16px;padding:12px;z-index:45;display:none;font-size:18px}",
+      "#v55-lesson.show{display:block}",
+      "#v55-lesson p{margin:8px 0}",
+      "#v55-lesson .fb{font-weight:700}",
+      "#v55-talk{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);max-width:min(480px,92vw);background:#fff;border:4px solid #7eb6f2;border-radius:16px;padding:12px 14px;z-index:44;display:none;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c}",
+      "#v55-talk.show{display:block}",
+      "#v55-quest{position:fixed;left:16px;top:78px;z-index:16;background:#fffaf2;border:3px solid #7eb6f2;border-radius:12px;padding:8px 12px;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c;display:none}",
+      "#v55-e{display:none!important}"
+    ].join("");
+    document.head.appendChild(s);
+    const map = document.createElement("div");
+    map.id = "v55-map";
+    map.innerHTML = `<div class="sheet"><header><h2>Kingdom map</h2><button id="v55-map-x" type="button">Close</button></header><nav><button data-tab="home" type="button">Home</button><button data-tab="frost" type="button">Frostmere</button><button data-tab="kings" type="button">Kingdoms</button></nav><div class="body" id="v55-map-body"></div><button class="sky" id="v55-sky" type="button">Look from the sky</button></div>`;
+    document.body.appendChild(map);
+    const lessonEl = document.createElement("div");
+    lessonEl.id = "v55-lesson";
+    document.body.appendChild(lessonEl);
+    const e = document.createElement("button");
+    e.id = "v55-e";
+    e.type = "button";
+    e.textContent = "E";
+    document.body.appendChild(e);
+    const quest = document.createElement("div");
+    quest.id = "v55-quest";
+    document.body.appendChild(quest);
+    const exit = document.getElementById("castle-exit-btn");
+    if (exit && !exit._v55) {
+      exit.addEventListener("click", (ev) => {
+        if (mode !== "frostmere") return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        leave(false, true);
+      }, true);
+      exit._v55 = 1;
+    }
+    map.addEventListener("click", (ev) => {
+      const t = ev.target;
+      if (t.id === "v55-map-x") { map.classList.remove("show"); return; }
+      if (t.dataset.tab) drawMap(t.dataset.tab);
+      if (t.dataset.area) {
+        map.querySelectorAll(".area").forEach((b) => b.classList.toggle("on", b === t));
+      }
+      if (t.id === "v55-sky") skyLook();
+    });
+    lessonEl.addEventListener("click", (ev) => {
+      const t = ev.target;
+      if (t.id === "v55-next" && lesson) { lesson.phase = "practice"; showLesson(); }
+      if (t.dataset.q != null) answerLesson(+t.dataset.q, false);
+      if (t.dataset.p != null) answerLesson(+t.dataset.p, true);
+    });
+    const zoom = document.getElementById("zoom");
+    if (zoom) zoom.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); openMap(); }, true);
+  }
+  let mapTab = "home";
+  function openMap(tab) {
+    css();
+    mapTab = tab || (mode === "frostmere" ? "frost" : "home");
+    document.getElementById("v55-map").classList.add("show");
+    drawMap(mapTab);
+  }
+  let mapMark = null;
+  function drawMap(tab) {
+    mapTab = tab;
+    const body = document.getElementById("v55-map-body");
+    if (!body) return;
+    const v = bag();
+    const stamp = v && v.passport && v.passport.frostmere;
+    body.innerHTML = "";
+    const canvas = document.createElement("canvas");
+    canvas.width = 860;
+    canvas.height = 560;
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.cursor = "pointer";
+    body.appendChild(canvas);
+    const g = canvas.getContext("2d");
+    const spots = tab === "frost" ? AREAS : tab === "home" ? [["Castle", 0, 8], ["Aurora Gate", -46, -52], ["Swan dock", 0, 11], ["Frost Lock", -23, -29], ["Cove Lock", 8, 46]] : NEIGHBORS.map((name, i) => [name, Math.cos(i / 7 * Math.PI * 2) * 30, Math.sin(i / 7 * Math.PI * 2) * 22]);
+    function project(x, z) {
+      return [430 + x * 5.4, 290 + z * 4.6];
+    }
+    g.fillStyle = "#e7c98a";
+    g.fillRect(0, 0, 860, 560);
+    g.fillStyle = "#f4e2bc";
+    g.fillRect(18, 18, 824, 524);
+    g.strokeStyle = "#8d5a34";
+    g.lineWidth = 8;
+    g.strokeRect(18, 18, 824, 524);
+    if (tab !== "kings") {
+      g.strokeStyle = "#7eb6e8";
+      g.lineWidth = 10;
+      g.beginPath();
+      [[0, -48], [2, -20], [0, 0], [-4, 20], [2, 48]].forEach((p, i) => {
+        const [px, py] = project(p[0], p[1]);
+        if (i) g.lineTo(px, py); else g.moveTo(px, py);
+      });
+      g.stroke();
+      g.fillStyle = "#d7ecff";
+      const pond = project(-6, -18);
+      g.beginPath();
+      g.ellipse(pond[0], pond[1], 36, 24, 0, 0, 7);
+      g.fill();
+    } else {
+      spots.forEach(([name, x, z]) => {
+        const [px, py] = project(x, z);
+        g.fillStyle = name === "Frostmere" && stamp ? "#d7f6ff" : "#efe2c4";
+        g.beginPath();
+        g.ellipse(px, py, 54, 36, 0, 0, 7);
+        g.fill();
+        g.strokeStyle = "#8d5a34";
+        g.lineWidth = 3;
+        g.stroke();
+      });
+    }
+    g.font = "700 22px Trebuchet MS, sans-serif";
+    g.textAlign = "center";
+    spots.forEach(([name, x, z]) => {
+      const [px, py] = project(x, z);
+      const on = mapMark === name;
+      g.fillStyle = on ? "#1d6ea8" : "#3a2a22";
+      g.beginPath();
+      g.arc(px, py, on ? 11 : 7, 0, 7);
+      g.fill();
+      g.fillStyle = "#3a2a22";
+      const label = name === "Frostmere" && stamp ? name + " stamp" : name;
+      g.fillText(label, px, py - 16);
+    });
+    const here = (tab === "frost" && mode === "frostmere") || (tab === "home" && mode === "home");
+    canvas.dataset.pin = here ? "1" : "0";
+    const sheet = document.getElementById("v55-map");
+    if (sheet) sheet.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+    if (PE.princess && here) {
+      const [px, py] = project(PE.princess.position.x, PE.princess.position.z);
+      g.fillStyle = "#e23b3b";
+      g.beginPath();
+      g.moveTo(px, py - 14);
+      g.lineTo(px + 8, py + 8);
+      g.lineTo(px - 8, py + 8);
+      g.fill();
+      g.fillText("You", px, py + 24);
+    }
+    const note = document.createElement("p");
+    note.textContent = mapMark ? mapMark + " is marked." : "Tap the painted map to mark a place.";
+    body.appendChild(note);
+    canvas.addEventListener("click", (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (ev.clientX - rect.left) * (canvas.width / rect.width);
+      const y = (ev.clientY - rect.top) * (canvas.height / rect.height);
+      let best = null;
+      let bestD = 36;
+      spots.forEach(([name, wx, wz]) => {
+        const [px, py] = project(wx, wz);
+        const d = Math.hypot(px - x, py - y);
+        if (d < bestD) { bestD = d; best = name; }
+      });
+      mapMark = best;
+      drawMap(tab);
+    });
+  }
+  function skyLook() {
+    document.getElementById("v55-map").classList.remove("show");
+    if (mode === "frostmere") {
+      camLock = "map";
+      PE.camera.position.set(0, 46, 28);
+      PE.camera.lookAt(0, 0, 0);
+      return;
+    }
+    if (PE.v54.look) PE.v54.look("aerial");
+  }
+
+  function homeGateMesh() {
+    let gate = PE.scene.getObjectByName("v55-home-gate");
+    if (!gate) {
+      gate = crystalArch();
+      gate.name = "v55-home-gate";
+      const host = PE.scene.getObjectByName("v54-world") || PE.scene;
+      host.add(gate);
+    }
+    gate.position.set(GATE.x, groundAt(GATE.x, GATE.z), GATE.z);
+    if (!gate.getObjectByName("v55-home-grass")) {
+      const grass = new THREE.Mesh(new THREE.CircleGeometry(22, 28), new THREE.MeshLambertMaterial({ color: "#7cba62" }));
+      grass.rotation.x = -Math.PI / 2;
+      grass.position.y = 0.12;
+      grass.name = "v55-home-grass";
+      gate.add(grass);
+      const pathMat = new THREE.MeshLambertMaterial({ color: "#d7c07a" });
+      const len = Math.hypot(GATE.x, GATE.z) || 1;
+      const ux = -GATE.x / len, uz = -GATE.z / len;
+      for (let i = 1; i <= 7; i++) {
+        const d = 1.6 + i * 2.2;
+        const pad = new THREE.Mesh(new THREE.CircleGeometry(1.55, 16), pathMat);
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.set(ux * d, 0.2, uz * d);
+        gate.add(pad);
+      }
+      [[9.2, 2.2], [-8.6, 4.2], [6.2, -8.4], [-9.4, -5.2], [13.2, -1.2], [-13.4, 1.4]].forEach(([x, z]) => {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 6), new THREE.MeshLambertMaterial({ color: "#6b4632" }));
+        trunk.position.set(x, 0.55, z);
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.8, 7), new THREE.MeshLambertMaterial({ color: "#2f7a3e" }));
+        crown.position.set(x, 2.2, z);
+        gate.add(trunk, crown);
+      });
+    }
+    if (!gate.userData.cleared) {
+      gate.userData.cleared = 1;
+      const origin = new THREE.Vector3();
+      gate.getWorldPosition(origin);
+      const mat4 = new THREE.Matrix4();
+      const p = new THREE.Vector3();
+      const q = new THREE.Quaternion();
+      const s = new THREE.Vector3();
+      PE.scene.traverse((o) => {
+        let up = o;
+        while (up) { if (up === gate) return; up = up.parent; }
+        if (o.isInstancedMesh && o.name !== "v55-pines") {
+          for (let i = 0; i < o.count; i++) {
+            o.getMatrixAt(i, mat4);
+            mat4.decompose(p, q, s);
+            const world = p.clone();
+            o.localToWorld(world);
+            if (Math.hypot(world.x - origin.x, world.z - origin.z) < 6 && Math.abs(world.y - origin.y) < 10) {
+              p.x += 9;
+              p.z += 5;
+              mat4.compose(p, q, s);
+              o.setMatrixAt(i, mat4);
+              o.instanceMatrix.needsUpdate = true;
+            }
+          }
+        }
+        if (o.isMesh && o.geometry && o.geometry.type === "ConeGeometry") {
+          const params = o.geometry.parameters || {};
+          if ((params.height || 0) > 1.2 && (params.height || 0) < 8) {
+            o.getWorldPosition(p);
+            if (Math.hypot(p.x - origin.x, p.z - origin.z) < 5.5) o.position.x += 9;
+          }
+        }
+      });
+    }
+  }
+
+  css();
+  homeGateMesh();
+  hookRender();
+  window.addEventListener("keydown", (ev) => {
+    if (mode !== "frostmere") return;
+    if (ev.key === "x" || ev.key === "X") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      leave(false, true);
+      return;
+    }
+    if (ev.key === "e" || ev.key === "E" || ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.key === "e" || ev.key === "E") tryUse();
+    }
+  }, true);
+  document.addEventListener("click", (ev) => {
+    if (mode !== "frostmere") return;
+    const hit = ev.target && ev.target.closest && ev.target.closest("#prompt, #care-prompt");
+    if (!hit) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  }, true);
+  const homeBar = document.getElementById("prompt");
+  if (homeBar) {
+    new MutationObserver(() => { if (mode === "frostmere") hushWorlds(); }).observe(homeBar, { attributes: true, attributeFilter: ["class"] });
+  }
+  requestAnimationFrame(function loop() {
+    if (mode === "home") homeGateMesh();
+    const quest = document.getElementById("v55-quest");
+    if (quest && mode !== "frostmere") quest.style.display = "none";
+    poll();
+    requestAnimationFrame(loop);
+  });
+
+  function tintFrost(on) {
+    if (!PE.scene) return;
+    PE.scene.traverse((o) => {
+      if (!o.isLight || !o.color || !o.color.getHex) return;
+      if (o.userData.v55hex == null) o.userData.v55hex = o.color.getHex();
+      if (on) o.color.set(o.isHemisphereLight ? "#d7ecff" : "#eaf6ff");
+      else o.color.setHex(o.userData.v55hex);
+    });
+  }
+  if (PE.snapCamera && !PE.snapCamera._v55hall) {
+    const origSnap = PE.snapCamera.bind(PE);
+    const wrapped = function () {
+      const c = PE.v3 && PE.v3.castle;
+      const p = PE.princess;
+      if (c && c.IC && p && p.position) {
+        const dx = p.position.x - c.IC.x;
+        const dz = p.position.z - c.IC.z;
+        if (Math.abs(dx) < 22 && Math.abs(dz) < 22 && c.enterCastle && !c.inCastle) c.enterCastle();
+      }
+      const out = origSnap();
+      if (c && c.IC && p && p.position && c.inCastle) {
+        const dx = p.position.x - c.IC.x;
+        const dz = p.position.z - c.IC.z;
+        if (Math.abs(dx) < 1.25 && dz > 0.2 && dz < 3.4) {
+          PE.camera.position.set(c.IC.x, Math.max(p.position.y, 0) + 7.05, c.IC.z + 12.6);
+          PE.camera.lookAt(c.IC.x, p.position.y + 1.35, c.IC.z + 1.2);
+        }
+      }
+      return out;
+    };
+    wrapped._v55hall = 1;
+    PE.snapCamera = wrapped;
+  }
+  const saved = bag();
+  if (saved && saved.world === "frostmere") enter(!!saved.boat, true);
+
+  PE.v55 = {
+    world: () => mode,
+    gate: () => {
+      const mesh = PE.scene.getObjectByName("v55-home-gate");
+      return { x: GATE.x, z: GATE.z, y: mesh ? mesh.position.y : groundAt(GATE.x, GATE.z) };
+    },
+    price: () => GATE_PRICE,
+    unlocked: gateOpen,
+    prompt: () => {
+      refreshGateNote();
+      const el = document.getElementById("v55-note");
+      return el && el.style.display !== "none" ? el.textContent : "";
+    },
+    areas: () => AREAS.map((a) => a[0]),
+    spots: () => QUEST.map((s) => ({ id: s.id, name: s.name, x: s.x, z: s.z })),
+    neighbors: () => NEIGHBORS.slice(),
+    bag: () => bag(),
+    enter: () => enter(false),
+    sail: () => enter(true),
+    leave: (fountain) => leave(false, !!fountain),
+    colliders: () => (world && world.userData.cols ? world.userData.cols.map((c) => Object.assign({}, c)) : []),
+    talk: () => talk,
+    key: () => (lesson ? (lesson.phase === "practice" ? lesson.practice.answer : lesson.shown.answer) : null),
+    sampleKeys: (n) => {
+      const out = [];
+      const count = n || 12;
+      for (let i = 0; i < count; i++) out.push(mix(QS[0]).answer);
+      return out;
+    },
+    tab: () => mapTab,
+    atGate: nearHomeGate,
+    atReturn: nearReturn,
+    use: tryUse,
+    cabin: (on) => setInterior(!!on),
+    inside: () => interior,
+    lesson: () => lesson,
+    openLesson,
+    answer: (choice) => answerLesson(choice, false),
+    fact: () => "JetStream: a cloud turns gray when it thickens and blocks sunlight, and runoff from rain or melting snow feeds rivers.",
+    map: openMap,
+    sky: skyLook,
+    look: (name) => {
+      camLock = name;
+      if (name === "cabin" || name === "cabin-s" || name === "cabin-n" || name === "cabin-e" || name === "cabin-w" || name === "talk") setInterior(true);
+      else if (name === "ground" || name === "aerial" || name === "map" || name === "gate" || name === "pair" || name === "fox" || name === "basin" || name === "penguin" || name === "bear") setInterior(name === "pair");
+      frameCam();
+      if (PE.renderer && PE.renderer._v54raw) PE.renderer._v54raw(PE.scene, PE.camera);
+    },
+    release: () => { camLock = null; if (PE.v54.release) PE.v54.release(); },
+    parked: () => !!parked,
+    frostLoaded: () => !!world,
+    homeLoaded: () => !parked
+  };
+})();

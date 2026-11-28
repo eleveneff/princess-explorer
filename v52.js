@@ -110,7 +110,14 @@
   }
 
   function inCastle(PE) {
-    return !!(PE.v3 && PE.v3.castle && PE.v3.castle.inCastle);
+    const c = PE.v3 && PE.v3.castle;
+    if (!c || !c.inCastle) return false;
+    if (c.IC && PE.princess) {
+      const dx = PE.princess.position.x - c.IC.x;
+      const dz = PE.princess.position.z - c.IC.z;
+      if (Math.hypot(dx, dz) > 45) return false;
+    }
+    return true;
   }
   function onBoat(PE) {
     return !!(PE.care && PE.care.boat && PE.care.boat.on && PE.care.boat.on());
@@ -1032,10 +1039,6 @@
     return Math.sin((age / 240) * Math.PI) * 0.085;
   }
   function stairStep(PE) {
-    if (window.PE_V53) {
-      lastTread = -1;
-      return;
-    }
     const castle = PE.v3 && PE.v3.castle;
     if (!castle || !castle.inCastle || castle.sitting) {
       lastTread = -1;
@@ -1052,6 +1055,7 @@
       if (!muted(PE)) stepSound();
     }
     lastTread = tread;
+    if (window.PE_V53) return;
     if (tread >= 0) p.y = floorLift(lx, lz) + bounceHeight();
   }
 

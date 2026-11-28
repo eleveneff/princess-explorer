@@ -1,0 +1,48 @@
+# Shared builder lessons (Captain Adventure + Princess Explorer)
+## Process
+- Never merge or publish without John's explicit approval. Draft PRs only.
+- Screenshot at the player's eye height as well as from the aerial view. A lush aerial can hide a bare ground camera.
+- Critically review every shot at full size against real reference photos before reporting.
+- Keep a NEXT.md handoff updated as you go, so nothing is lost if work is interrupted.
+- After a merge, verify Pages built at the merge sha and compare the live sha256 with a cache-busted curl.
+- Heavy test or screenshot sweeps run one game at a time.
+## Game rules
+- Problem sets have at least 3 questions, with a teach-it plus a practice question (0 coins) after a miss.
+- No coin inflation; a 3-in-a-row gate before a mini-game pays 20 total. Saves are preserved; new fields are optional.
+- Controls: W forward, Z back, A left, S right, D unused, arrows work, plus the on-screen E button.
+## Graphics
+- Use a blue gradient sky dome or background outdoors. The beige horizon came from the renderer clear color.
+- Characters and animals are rounded, natural and N64-style. No stray box primitives: they read as glitches.
+- Carved monuments must be relief-carved INTO the rock, not stuck-on spheres or a pale panel.
+- Landmark silhouettes must match the real thing. Keep foreground props off facades and camera paths.
+- Arched bridges: rise about 1/6 of span, a visible deck with thickness, rails and abutments. Raise the abutments for clearance rather than steepening the arch.
+- Thin hero props (a swan boat) vanish behind banks. Give them a big silhouette and frame them from the side.
+- Labels: in-character plaques on posts, never floating text blocking a landmark.
+- Budget: ~380–400 outdoor draw calls via instancing; cut far trees first, never the hero, camera or gates.
+- Interiors may differ from exterior scale (like the castle); dispose unused scenes when swapping worlds.
+## From the American Beginnings RPG Tutor
+- AI art drifts modern. Check period details and base historical faces on real portraits; otherwise use generic figures.
+- Label legends as tradition; keep factual order straight on cards.
+## Visual quality loop and reference library
+- Every round: gather 2–3 real reference photos or concept art for each hero object, render at eye height and from the aerial view, compare side by side, fix the biggest gap, re-render, and repeat until it reads right. Then report.
+- Free assets (prefer CC0; vendor them into the repo, never hotlink; compress; credit them in CREDITS.md): Poly Haven (polyhaven.com) for sky images, textures and models; ambientCG (ambientcg.com) for snow, ice, stone, grass and wood textures; Kenney (kenney.nl/assets) and Quaternius (quaternius.com) for low-poly trees, animals (penguins, foxes, bears) and props; Smithsonian Open Access 3D (3d.si.edu) for CC0 scans as shape references; NASA 3D Resources (science.nasa.gov/3d-resources) for Starfall later; three.js examples (threejs.org/examples) for water, sky and instancing techniques.
+- Keep it tablet-friendly: textures 512–1024 px, low-poly, outdoor draw calls ≤380–400.
+Characters stay rounded, natural and N64-style in our own style, so use the CC0 models mainly for animals, trees and props.
+- Facts: use NOAA (noaa.gov) and National Weather Service JetStream (weather.gov/jetstream) to check Weather Watch's weather and earth-science facts, and the Library of Congress (loc.gov) for public-domain images (check each rights statement).
+- Sound (vendor and credit, keep files small, add a mute toggle): Kenney audio (CC0), Freesound (freesound.org, CC0 filter) and OpenGameArt (check each license).
+- Performance: the three.js manual (threejs.org/manual) and Discover three.js (discoverthreejs.com). Use InstancedMesh, merged geometry, atlases, dispose(), renderer.info draw-call counts, and a capped pixel ratio on tablets.
+## After Frostmere round 1 (2026-11-28)
+- If the castle stay-inside flag is still set, the next world is hidden and the canvas clears to the beige room color. Leave the castle, and do not let it grab the princess again, for the whole visit.
+- The fade that clears the camera's view of the princess also hides a boat she is sitting in. Skip that ride mesh.
+- A swan hull reads from the side as a tube with wings and a neck. A large sphere in the same place was faded out and never read as a boat.
+- The Aurora Gate costs 40 coins once, saved on the visit. A short purse keeps the unlock line and adds “Not enough coins,” and the score never goes below 0. Frost Lock stays 20.
+- Warm sun on an untextured Lambert disc turns snow beige. A CC0 snow map plus a cool light keeps it blue-white. A bridge reads as an arch when the deck is flat and the soffit curves, with rise about 1/6 of the span.
+- A second princess has to be the same sculpt as the home princess, recolored, or she reads as a doll. Gate letters need a 1024 px high-contrast board faced at the path. From the air, plant pines in groves and do not drop dark shadow discs; they read as black dots.
+- From the air, empty snow still reads as unfinished. Fill it with larger instanced groves, drifts, snow-capped rocks, and one pale ice path. Put the cabin floor on a warm unlit wood map with a rug, and keep the snow outside the walls.
+- The fencing math gate will not open while the welcome panel is up or she is inside the castle. The test has to close that panel. A mesh on the camera ray has to be faded after the camera has finished moving, including a floor or the big skirt when the hit is up at her head.
+- The home Aurora Gate has to sit on the sampled ground, or the arch is buried in the hill. While Frostmere is up, swap out the home obstacle list and stop both boats, or she keeps the moat controller and spawns in the basin. The weather lesson is a visit, so Press E talks to Aurora. Pay it once a day. One E button, and Exit to Fountain has to leave the kingdom.
+- A cabin camera at skirt height, aimed at the floor, fills the frame with legs. Keep it near head height, widen the indoor view, stand both characters on the far side of the small room, and look at their faces so the rug and the wood walls stay in the shot. Hide a mesh that comes within about 0.6 m of the lens. A named outdoor spot needs an open circle or the frame is a pine trunk; fade trunks between the camera and the player, and do not sit the lens inside a canopy. Penguin shore needs a blue-grey ice edge and a patch of water or it reads as a white wall. From the air, height shading plus a wider river reads as a kingdom, and the extra meshes still have to stay under 280 draw calls. Spikes in the middle of the home gate read as a tree in the portal; keep them on the side posts.
+- Home prompts follow her coordinates. Frostmere reuses numbers that sit on the tennis court, so while Frostmere is up the home prompt has to stay hidden and E must not open a home station. At home, Frostmere is unloaded, so its prompts stay off.
+- Gluing indexed sphere parts together by their raw vertices turns an animal into shards. Turn each part into plain triangles first. Scaling a pine instance down near zero stretches it into a screen-filling polygon; move that tree underground instead.
+- The home Aurora Gate stands on the rim. A walking camera in the valley looks up at the tan peaks. Put the camera on the grass at the crest, with the path on that same pad, or the arch floats in a beige sky. Move the rim cones out past the approach. A camera inside a peak mesh clears to the beige room color.
+- Animal parts need high segment counts and smooth normals. A near-zero pine scale stretches into a green slash; drop those trees instead, and keep the left side of Fox Run clear of pines.

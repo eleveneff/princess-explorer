@@ -24,6 +24,7 @@
     raiseInterior(PE, THREE, castle);
     hookInterior(PE, THREE, castle);
     hookGarden(PE, THREE);
+    PE.v51fade = () => fadeView(PE, THREE);
     window.__GAME_VERSION__ = "v5.1";
     try { PE.version = "v5.1"; } catch (e) { /* version may be a getter */ }
   }
@@ -347,8 +348,52 @@
     return { box, size };
   }
 
+  function ridePiece(mesh) {
+    let p = mesh;
+    while (p) {
+      if (p.name === "v54-ride-swan" || p.name === "v55-dock-swan") return true;
+      p = p.parent;
+    }
+    return false;
+  }
+
+  const viewStore = new Map();
+  function fadeView(PE, THREE) {
+    const cam = PE.camera;
+    const actor = PE.princess;
+    if (!cam || !actor || !PE.scene) return;
+    const head = new THREE.Vector3(actor.position.x, actor.position.y + 1.25, actor.position.z);
+    const dir = head.clone().sub(cam.position);
+    const dist = dir.length();
+    const fade = new Map();
+    if (dist > 0.45) {
+      const meshes = [];
+      PE.scene.traverse((o) => {
+        if (!o.isMesh || !o.visible) return;
+        if (o.userData.v51fade && o.userData.v51fade.raycast) o.raycast = o.userData.v51fade.raycast;
+        meshes.push(o);
+      });
+      const feet = new THREE.Vector3(actor.position.x, actor.position.y + 0.15, actor.position.z);
+      [head, feet].forEach((aim) => {
+        const step = aim.clone().sub(cam.position);
+        const reach = step.length();
+        if (reach < 0.45) return;
+        step.multiplyScalar(1 / reach);
+        const ray = new THREE.Raycaster(cam.position, step, 0.02, Math.max(0.2, reach - 0.15));
+        ray.intersectObjects(meshes, false).forEach((h) => {
+          if (isActor(h.object, actor) || ridePiece(h.object)) return;
+          const { size } = meshBox(h.object, THREE);
+          if (h.object.userData && h.object.userData.v51floor && h.point.y < actor.position.y + 0.8) return;
+          if (size.x > 120 && size.z > 120 && h.point.y < actor.position.y + 0.6) return;
+          fade.set(h.object, 0);
+        });
+      });
+    }
+    applyFade(fade, viewStore);
+  }
+
   function skipMesh(mesh, THREE, actor) {
-    if (!mesh.isMesh || isActor(mesh, actor) || mesh.userData.v51floor) return true;
+    if (!mesh.isMesh || isActor(mesh, actor) || mesh.userData.v51floor || ridePiece(mesh)) return true;
     const { box, size } = meshBox(mesh, THREE);
     if (box.isEmpty()) return true;
     if (size.x > 80 || size.y > 80 || size.z > 80) return true;
@@ -457,7 +502,7 @@
     const ab = feet.clone().sub(cam.position);
     const len2 = ab.lengthSq() || 1;
     meshes.forEach((mesh) => {
-      if (!mesh.visible || mesh.userData.v51floor || mesh.userData.v51stair || isActor(mesh, actor)) return;
+      if (!mesh.visible || mesh.userData.v51floor || mesh.userData.v51stair || isActor(mesh, actor) || ridePiece(mesh)) return;
       box.setFromObject(mesh);
       if (box.isEmpty()) return;
       box.getSize(size);
@@ -483,7 +528,7 @@
     const box = new THREE.Box3();
     const size = new THREE.Vector3();
     meshes.forEach((mesh) => {
-      if (!mesh.visible || mesh.userData.v51floor || mesh.userData.v51stair || isActor(mesh, actor)) return;
+      if (!mesh.visible || mesh.userData.v51floor || mesh.userData.v51stair || isActor(mesh, actor) || ridePiece(mesh)) return;
       box.setFromObject(mesh);
       if (box.isEmpty() || !box.intersectsBox(body)) return;
       box.getSize(size);
@@ -645,6 +690,7 @@
       fade.clear();
       clearSight(THREE, cam, head, PE.scene, PE.princess, store, fade);
       orig(head.x, head.y, head.z);
+      fadeView(PE, THREE);
     };
   }
 
