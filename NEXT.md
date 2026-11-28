@@ -9,7 +9,8 @@ Read `docs/LESSONS.md` before the next round and append one dated line per new l
 - `docs/plan-frostmere.md` is the plan. `docs/LESSONS.md` is the shared builder file.
 - `v55.js` is Frostmere: Aurora Gate both ways. The gate costs 40 coins once (saved; later trips are free). Frost Lock is still 20 once. Home unloads while Frostmere is up. Maps, Weather Watch, Aurora Snow, the snowflake passport, and optional `state.v55`.
 - Weather Watch was checked against NOAA JetStream (cloud color and the hydrologic cycle). No new sound this round.
-- Home polish in `v54.js`: bridge rise is 1/6 of the span, hedge boxes are gone, the swan is a side-view hull with wings and a neck. `v51.js` no longer fades that boat.
+- Home polish in `v54.js`: the bridge deck is flat, the soffit rises 1/6 of the span, and the swan is a lathed hull with wings, a neck, and a seat. `v51.js` no longer fades that boat.
+- Frostmere ground uses vendored ambientCG snow and ice. The gate is a crystal arch on a plaza. The cabin has a roof, logs, and instruments. The map is a painted canvas.
 
 ## Not built yet
 

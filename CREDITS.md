@@ -1,5 +1,7 @@
 # Credits
 
+Textures vendored in `assets/frost/` are CC0 from ambientCG (ambientcg.com): Snow010A, Ice001, Wood049, and Rock035. They are 512 px JPEGs. No hotlinking.
+
 Reference photos used to check this round. They are not drawn in the game.
 
 - Swan boats: “Ryde boating lake, with pedal-powered swans” by Peter Facey, geograph.org.uk, via Wikimedia Commons.

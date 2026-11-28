@@ -1480,7 +1480,7 @@
         panoFrom = null;
         panoAngle = angle;
       }
-      const goal = new THREE.Vector3(ic.x + (angle ? 4.6 : 4.5), y + (phone ? 1.9 : 1.45), ic.z + (angle ? 15.4 : 15.05));
+      const goal = new THREE.Vector3(ic.x + (angle ? 4.6 : 4.5), y + (phone ? 2.35 : 2.2), ic.z + (angle ? 15.4 : 15.05));
       const look = new THREE.Vector3(ic.x + (angle ? -3.2 : 0.2), y + (angle ? 0.55 : 0.95), ic.z + (angle ? 32 : 38));
       if (!panoFrom) {
         panoFrom = cam.position.clone();
@@ -1489,7 +1489,8 @@
       const e = Math.min(1, (performance.now() - panoAt) / 1000);
       const s = e * e * (3 - 2 * e);
       const locked = !!(window.PE_V53 && window.PE_V53.lock);
-      cam.position.lerpVectors(panoFrom, goal, locked ? 1 : Math.max(s, 0.15));
+      const jump = panoFrom.distanceTo(goal) > 2.2;
+      cam.position.lerpVectors(panoFrom, goal, locked || jump ? 1 : Math.max(s, 0.15));
       cam.lookAt(look);
       const dome = panorama && panorama.getObjectByName("v53-sky");
       if (dome) {
@@ -1790,6 +1791,9 @@
     bag();
     hideOld(c.castleIn.group);
     build(PE, THREE, c.castleIn.group);
+    c.castleIn.group.traverse((o) => {
+      if (o.userData && o.userData.castleCeil) o.position.y += 0.25;
+    });
     hookCamera(PE, THREE, c);
     hookEnter(c, PE);
     hookStay(c, PE);

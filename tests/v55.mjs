@@ -115,6 +115,9 @@ check("Frostmere stays inside the draw budgets", calls.ground <= 380 && calls.ae
 await fresh.evaluate(() => window.PrincessExplorer.v55.look("ground"));
 await wait(200);
 await fresh.screenshot({ path: path.join(shot, "0-frost-ground.png") });
+await fresh.evaluate(() => window.PrincessExplorer.v55.look("aerial"));
+await wait(250);
+await fresh.screenshot({ path: path.join(shot, "0-frost-aerial.png") });
 await fresh.evaluate(() => window.PrincessExplorer.v55.map("frost"));
 await fresh.screenshot({ path: path.join(shot, "0-frost-map.png") });
 await fresh.evaluate(() => {

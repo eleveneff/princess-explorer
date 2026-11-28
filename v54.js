@@ -228,7 +228,7 @@
     frost.s.lock = "frost";
     cove.s.lock = "cove";
 
-    const archWood = new THREE.MeshLambertMaterial({ color: "#8d5a34" });
+    const archWood = new THREE.MeshLambertMaterial({ color: "#c4b49a" });
     const archStone = new THREE.MeshLambertMaterial({ color: "#c4b49a" });
     const woodPos = [];
     const woodIdx = [];
@@ -258,8 +258,9 @@
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
         const lx = -across + t * span;
-        const top = endTop + Math.sin(t * Math.PI) * rise;
-        const ring = [at(lx, -half, top), at(lx, half, top), at(lx, half, top - thick), at(lx, -half, top - thick)];
+        const top = centerTop;
+        const soffit = (under - rise) + Math.sin(t * Math.PI) * rise;
+        const ring = [at(lx, -half, top), at(lx, half, top), at(lx, half, soffit), at(lx, -half, soffit)];
         if (prev) {
           woodQuad(prev[0], prev[1], ring[0], ring[1]);
           woodQuad(prev[1], prev[2], ring[1], ring[2]);
@@ -281,10 +282,10 @@
         railR = nextR;
         if (i === 0 || i === steps) {
           const sign = i === 0 ? -1 : 1;
-          const foot = lx + sign * 0.15;
-          const outer = lx + sign * 0.95;
-          const y0 = 0;
-          const y1 = top + 0.04;
+          const foot = lx + sign * 0.05;
+          const outer = lx + sign * 2.6;
+          const y0 = 0.02;
+          const y1 = top + 0.02;
           const box = [
             stonePush(s.x + s.nx * foot + s.tx * -(half + 0.35), y0, s.z + s.nz * foot + s.tz * -(half + 0.35)),
             stonePush(s.x + s.nx * foot + s.tx * (half + 0.35), y0, s.z + s.nz * foot + s.tz * (half + 0.35)),
@@ -344,7 +345,7 @@
     coveSand.name = "v54-cove";
     root.add(coveSand);
     const frostSign = signBoard("Aurora Gate\nFrostmere");
-    frostSign.position.set(-40, 1.6, -48);
+    frostSign.position.set(-32, 1.5, -42);
     root.add(frostSign);
     const coveSign = signBoard("Coral Cove\nA later kingdom");
     coveSign.position.set(10, 1.6, 58);
@@ -1087,55 +1088,54 @@
   function buildRideSwan() {
     const g = new THREE.Group();
     g.name = "v54-ride-swan";
-    const white = new THREE.MeshBasicMaterial({ color: "#fffefb" });
-    const gold = new THREE.MeshBasicMaterial({ color: "#f08a2a" });
-    const dark = new THREE.MeshBasicMaterial({ color: "#1a1a1a" });
-    const hullCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.58, -1.7),
-      new THREE.Vector3(0, 0.66, -0.5),
-      new THREE.Vector3(0, 0.68, 0.45),
-      new THREE.Vector3(0, 0.58, 1.45)
-    ]);
-    const body = new THREE.Mesh(new THREE.TubeGeometry(hullCurve, 20, 0.46, 12, false), white);
-    body.name = "v54-swan-hull";
-    g.add(body);
-    const wingL = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.42, 0.7, -0.1),
-      new THREE.Vector3(-0.62, 1.55, 0.15),
-      new THREE.Vector3(-0.28, 2.25, 0.3)
-    ]), 10, 0.2, 7, false), white);
-    const wingR = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.42, 0.7, -0.1),
-      new THREE.Vector3(0.62, 1.55, 0.15),
-      new THREE.Vector3(0.28, 2.25, 0.3)
-    ]), 10, 0.2, 7, false), white);
-    g.add(wingL, wingR);
+    const white = new THREE.MeshLambertMaterial({ color: "#f7fbff" });
+    const gold = new THREE.MeshLambertMaterial({ color: "#f08a2a" });
+    const dark = new THREE.MeshLambertMaterial({ color: "#1a1a1a" });
+    const seatMat = new THREE.MeshLambertMaterial({ color: "#f2c9d6" });
+    const profile = [
+      [0.05, 0.02], [0.55, 0.08], [0.92, 0.22], [1.05, 0.4], [0.95, 0.55], [0.55, 0.66], [0.22, 0.7]
+    ].map(([x, y]) => new THREE.Vector2(x, y));
+    const hull = new THREE.Mesh(new THREE.LatheGeometry(profile, 20), white);
+    hull.scale.set(1.05, 0.85, 1.7);
+    hull.position.set(0, 0.02, -0.05);
+    hull.name = "v54-swan-hull";
+    g.add(hull);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.55), seatMat);
+    seat.position.set(0, 0.78, -0.05);
+    g.add(seat);
+    function feather(side) {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), white);
+      f.scale.set(0.28, 1.15, 0.72);
+      f.position.set(side * 0.72, 1.15, 0.05);
+      f.rotation.z = side * -0.55;
+      f.rotation.x = 0.25;
+      return f;
+    }
+    g.add(feather(-1), feather(1));
     const neckCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.95, 1.05),
-      new THREE.Vector3(0, 1.05, 1.45),
-      new THREE.Vector3(0, 1.5, 1.55),
-      new THREE.Vector3(0, 1.95, 1.2),
-      new THREE.Vector3(0, 2.2, 1.45)
+      new THREE.Vector3(0, 0.7, 0.85),
+      new THREE.Vector3(0, 0.85, 1.35),
+      new THREE.Vector3(0, 1.35, 1.55),
+      new THREE.Vector3(0, 1.85, 1.15),
+      new THREE.Vector3(0, 2.15, 1.4)
     ]);
-    const neck = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 24, 0.13, 8, false), white);
-    g.add(neck);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), white);
-    head.position.set(0, 2.28, 1.55);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 28, 0.11, 8, false), white));
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), white);
+    head.position.set(0, 2.22, 1.48);
     g.add(head);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.38, 8), gold);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.36, 8), gold);
     beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, 2.2, 1.88);
+    beak.position.set(0, 2.16, 1.78);
     g.add(beak);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), dark);
-    eye.position.set(0.12, 2.36, 1.66);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), dark);
+    eye.position.set(0.1, 2.28, 1.58);
     const eyeL = eye.clone();
-    eyeL.position.x = -0.12;
+    eyeL.position.x = -0.1;
     g.add(eye, eyeL);
-    g.scale.set(1.2, 1.2, 1.2);
+    g.scale.set(1.15, 1.15, 1.15);
     g.renderOrder = 8;
-    g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
     g.visible = false;
-    g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     rideSwan = g;
     root.add(g);
   }
