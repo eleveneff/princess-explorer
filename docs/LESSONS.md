@@ -46,3 +46,9 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Gluing indexed sphere parts together by their raw vertices turns an animal into shards. Turn each part into plain triangles first. Scaling a pine instance down near zero stretches it into a screen-filling polygon; move that tree underground instead.
 - The home Aurora Gate stands on the rim. A walking camera in the valley looks up at the tan peaks. Put the camera on the grass at the crest, with the path on that same pad, or the arch floats in a beige sky. Move the rim cones out past the approach. A camera inside a peak mesh clears to the beige room color.
 - Animal parts need high segment counts and smooth normals. A near-zero pine scale stretches into a green slash; drop those trees instead, and keep the left side of Fox Run clear of pines.
+
+## Frostmere, carried into the swan ride (2026-11-28)
+- Indoor cameras sit near head height with a wider view. Stand both people on the far side of a small room and aim at their faces, so the frame holds full heads, the rug, and the walls. A skirt-height camera aimed at the floor fills the shot with legs.
+- Anything between the camera and the player fades or is dropped, including pines. Do not scale an occluder near zero: that stretches into a slash. Never fade the swan she is sitting in.
+- Home prompts follow her coordinates. While Frostmere is loaded, hide home station prompts and do not let E open a home station. At home, Frostmere is unloaded, so its prompts stay off.
+- Animals are smooth-shaded rounded sculpts, high segment counts, no flat shading, and they face the camera so eyes, beak or snout, and the back color all read. Low-poly facets read as blocks.
