@@ -244,7 +244,7 @@
       const s = sampleAt(u);
       const span = 7.4;
       const across = span / 2;
-      const rise = span / 5;
+      const rise = span / 6;
       const thick = 0.3;
       const under = 2.86;
       const centerTop = under + thick;
@@ -343,7 +343,7 @@
     coveSand.position.set(2, 0.21, 62);
     coveSand.name = "v54-cove";
     root.add(coveSand);
-    const frostSign = signBoard("Frostmere\nA later kingdom");
+    const frostSign = signBoard("Aurora Gate\nFrostmere");
     frostSign.position.set(-40, 1.6, -48);
     root.add(frostSign);
     const coveSign = signBoard("Coral Cove\nA later kingdom");
@@ -410,7 +410,7 @@
 
   function plantLawn() {
     const spots = [];
-    const groves = [[-36, -8], [-18, 28], [28, -24], [40, 22], [-42, 18], [8, -36], [22, 36], [-8, -28], [-12, 4], [-4, -6], [6, 8], [-16, 14], [12, -4], [-8, 16]];
+    const groves = [[-36, -8], [-18, 28], [28, -24], [40, 22], [-42, 18], [8, -36], [22, 36], [-8, -28], [-12, 4], [-4, -6], [6, 8], [-16, 14], [12, -4], [-8, 16], [-22, 10], [14, 6], [4, -16], [-6, 20]];
     groves.forEach((g, gi) => {
       const n = 6 + (gi % 3);
       for (let k = 0; k < n; k++) {
@@ -722,13 +722,13 @@
   function applyPose(pose) {
     if (!PE.princess || !pose) return;
     const bob = Math.sin(performance.now() / 500) * 0.03;
-    PE.princess.position.set(pose.x, 1.15 + bob, pose.z);
+      PE.princess.position.set(pose.x, 0.95 + bob, pose.z);
     PE.princess.rotation.y = pose.yaw;
     const boat = PE.scene.getObjectByName("care-swan-boat");
     if (boat) boat.visible = false;
     if (rideSwan) {
       rideSwan.visible = true;
-      rideSwan.position.set(pose.x, 0.9 + bob, pose.z);
+      rideSwan.position.set(pose.x, 0.16 + bob, pose.z);
       rideSwan.rotation.y = pose.yaw;
     }
     const onSouth = Math.hypot(pose.x - MOAT.x, pose.z - MOAT.z) < 13 && pose.z > 5 && Math.abs(pose.x) < 3.2;
@@ -966,7 +966,6 @@
     beach.rotation.x = -Math.PI / 2;
     beach.position.set(8, 0.15, 68);
     root.add(sea, beach);
-    const hedgeSpots = [];
     const wallSpots = [];
     Object.keys(SPREAD).forEach((id) => {
       const p = SPREAD[id];
@@ -977,20 +976,10 @@
         const x = ax + (p[0] - ax) * t;
         const z = az + (p[1] - az) * t;
         const yaw = Math.atan2(p[0] - ax, p[1] - az);
-        if (i % 2) hedgeSpots.push([x + Math.cos(yaw) * 1.3, z - Math.sin(yaw) * 1.3, yaw]);
-        else wallSpots.push([x - Math.cos(yaw) * 1.3, z + Math.sin(yaw) * 1.3, yaw]);
+        wallSpots.push([x + Math.cos(yaw) * 1.6, z - Math.sin(yaw) * 1.6, yaw]);
       }
     });
-    [[-16, 8], [-10, 6], [-4, 4], [2, 2], [8, 0]].forEach((p, i) => hedgeSpots.push([p[0], p[1], 0.4 + i * 0.05]));
-    const hedge = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.85, 0.4), new THREE.MeshLambertMaterial({ color: "#3f7a32" }), hedgeSpots.length);
-    const wall = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.6, 0.32), new THREE.MeshLambertMaterial({ color: "#c4b49a" }), Math.max(1, wallSpots.length));
-    hedgeSpots.forEach((p, i) => {
-      dummy.position.set(p[0], 0.42, p[1]);
-      dummy.rotation.set(0, p[2], 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      hedge.setMatrixAt(i, dummy.matrix);
-    });
+    const wall = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.55, 0.32), new THREE.MeshLambertMaterial({ color: "#c4b49a" }), Math.max(1, wallSpots.length));
     wallSpots.forEach((p, i) => {
       dummy.position.set(p[0], 0.32, p[1]);
       dummy.rotation.set(0, p[2], 0);
@@ -1009,9 +998,8 @@
     });
     mounds.name = "v54-mounds";
     root.add(mounds);
-    hedge.name = "v54-hedges";
     wall.name = "v54-walls";
-    root.add(hedge, wall);
+    root.add(wall);
   }
   function cullFar() {
     if (!PE.scene || PE.scene.userData.v54cull) return;
@@ -1103,22 +1091,24 @@
     const gold = new THREE.MeshBasicMaterial({ color: "#f08a2a" });
     const dark = new THREE.MeshBasicMaterial({ color: "#1a1a1a" });
     const hullCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.72, -1.6),
-      new THREE.Vector3(0, 0.78, -0.4),
-      new THREE.Vector3(0, 0.78, 0.6),
-      new THREE.Vector3(0, 0.7, 1.5)
+      new THREE.Vector3(0, 0.58, -1.7),
+      new THREE.Vector3(0, 0.66, -0.5),
+      new THREE.Vector3(0, 0.68, 0.45),
+      new THREE.Vector3(0, 0.58, 1.45)
     ]);
-    const body = new THREE.Mesh(new THREE.TubeGeometry(hullCurve, 12, 0.72, 10, false), white);
+    const body = new THREE.Mesh(new THREE.TubeGeometry(hullCurve, 20, 0.46, 12, false), white);
+    body.name = "v54-swan-hull";
     g.add(body);
-    const wingL = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 8), white);
-    wingL.scale.set(0.42, 1.35, 1.35);
-    wingL.position.set(-1.15, 1.35, 0.1);
-    wingL.rotation.z = 0.55;
-    wingL.rotation.y = 0.2;
-    const wingR = wingL.clone();
-    wingR.position.x = 1.15;
-    wingR.rotation.z = -0.5;
-    wingR.rotation.y = -0.25;
+    const wingL = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.42, 0.7, -0.1),
+      new THREE.Vector3(-0.62, 1.55, 0.15),
+      new THREE.Vector3(-0.28, 2.25, 0.3)
+    ]), 10, 0.2, 7, false), white);
+    const wingR = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.42, 0.7, -0.1),
+      new THREE.Vector3(0.62, 1.55, 0.15),
+      new THREE.Vector3(0.28, 2.25, 0.3)
+    ]), 10, 0.2, 7, false), white);
     g.add(wingL, wingR);
     const neckCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0.95, 1.05),
@@ -1235,11 +1225,15 @@
       cam.position.set(6, 46, 34);
       cam.lookAt(2, 0, 4);
     } else if (name === "bridge" && river) {
-      const pose = poseOf(0.42, 0);
+      const pose = poseOf(0.33, 0);
       applyPose(pose);
-      const s = sampleAt(0.42);
-      cam.position.set(pose.x - 5.5, 2.4, pose.z + 7.5);
-      cam.lookAt(pose.x, 1.15, pose.z);
+      const s = sampleAt(0.33);
+      cam.position.set(pose.x + s.nx * 8, 2.4, pose.z + s.nz * 8);
+      cam.lookAt(pose.x, 1.05, pose.z);
+    } else if (name === "span") {
+      const s = sampleAt(0.5);
+      cam.position.set(s.x + s.tx * 9, 1.6, s.z + s.tz * 9);
+      cam.lookAt(s.x, 1.5, s.z);
     } else if (name === "station") {
       const p = SPREAD.stable;
       cam.position.set(p[0] + 6, 3.2, p[1] + 6);
@@ -1247,6 +1241,9 @@
     } else if (name === "castle") {
       cam.position.set(4, 5.5, 12);
       cam.lookAt(0, 4.5, 0);
+    } else if (name === "gate") {
+      cam.position.set(-38, 2.5, -44);
+      cam.lookAt(-46, 1.8, -52);
     } else if (name === "landscape") {
       cam.position.set(-16, 2.15, 9);
       cam.lookAt(8, 1.7, -4);

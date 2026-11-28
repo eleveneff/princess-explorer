@@ -347,8 +347,17 @@
     return { box, size };
   }
 
+  function ridePiece(mesh) {
+    let p = mesh;
+    while (p) {
+      if (p.name === "v54-ride-swan" || p.name === "v55-dock-swan") return true;
+      p = p.parent;
+    }
+    return false;
+  }
+
   function skipMesh(mesh, THREE, actor) {
-    if (!mesh.isMesh || isActor(mesh, actor) || mesh.userData.v51floor) return true;
+    if (!mesh.isMesh || isActor(mesh, actor) || mesh.userData.v51floor || ridePiece(mesh)) return true;
     const { box, size } = meshBox(mesh, THREE);
     if (box.isEmpty()) return true;
     if (size.x > 80 || size.y > 80 || size.z > 80) return true;
@@ -457,7 +466,7 @@
     const ab = feet.clone().sub(cam.position);
     const len2 = ab.lengthSq() || 1;
     meshes.forEach((mesh) => {
-      if (!mesh.visible || mesh.userData.v51floor || mesh.userData.v51stair || isActor(mesh, actor)) return;
+      if (!mesh.visible || mesh.userData.v51floor || mesh.userData.v51stair || isActor(mesh, actor) || ridePiece(mesh)) return;
       box.setFromObject(mesh);
       if (box.isEmpty()) return;
       box.getSize(size);
@@ -483,7 +492,7 @@
     const box = new THREE.Box3();
     const size = new THREE.Vector3();
     meshes.forEach((mesh) => {
-      if (!mesh.visible || mesh.userData.v51floor || mesh.userData.v51stair || isActor(mesh, actor)) return;
+      if (!mesh.visible || mesh.userData.v51floor || mesh.userData.v51stair || isActor(mesh, actor) || ridePiece(mesh)) return;
       box.setFromObject(mesh);
       if (box.isEmpty() || !box.intersectsBox(body)) return;
       box.getSize(size);

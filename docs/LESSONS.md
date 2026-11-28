@@ -1,0 +1,37 @@
+# Shared builder lessons (Captain Adventure + Princess Explorer)
+## Process
+- Never merge or publish without John's explicit approval. Draft PRs only.
+- Screenshot at the player's eye height as well as from the aerial view. A lush aerial can hide a bare ground camera.
+- Critically review every shot at full size against real reference photos before reporting.
+- Keep a NEXT.md handoff updated as you go, so nothing is lost if work is interrupted.
+- After a merge, verify Pages built at the merge sha and compare the live sha256 with a cache-busted curl.
+- Heavy test or screenshot sweeps run one game at a time.
+## Game rules
+- Problem sets have at least 3 questions, with a teach-it plus a practice question (0 coins) after a miss.
+- No coin inflation; a 3-in-a-row gate before a mini-game pays 20 total. Saves are preserved; new fields are optional.
+- Controls: W forward, Z back, A left, S right, D unused, arrows work, plus the on-screen E button.
+## Graphics
+- Use a blue gradient sky dome or background outdoors. The beige horizon came from the renderer clear color.
+- Characters and animals are rounded, natural and N64-style. No stray box primitives: they read as glitches.
+- Carved monuments must be relief-carved INTO the rock, not stuck-on spheres or a pale panel.
+- Landmark silhouettes must match the real thing. Keep foreground props off facades and camera paths.
+- Arched bridges: rise about 1/6 of span, a visible deck with thickness, rails and abutments. Raise the abutments for clearance rather than steepening the arch.
+- Thin hero props (a swan boat) vanish behind banks. Give them a big silhouette and frame them from the side.
+- Labels: in-character plaques on posts, never floating text blocking a landmark.
+- Budget: ~380–400 outdoor draw calls via instancing; cut far trees first, never the hero, camera or gates.
+- Interiors may differ from exterior scale (like the castle); dispose unused scenes when swapping worlds.
+## From the American Beginnings RPG Tutor
+- AI art drifts modern. Check period details and base historical faces on real portraits; otherwise use generic figures.
+- Label legends as tradition; keep factual order straight on cards.
+## Visual quality loop and reference library
+- Every round: gather 2–3 real reference photos or concept art for each hero object, render at eye height and from the aerial view, compare side by side, fix the biggest gap, re-render, and repeat until it reads right. Then report.
+- Free assets (prefer CC0; vendor them into the repo, never hotlink; compress; credit them in CREDITS.md): Poly Haven (polyhaven.com) for sky images, textures and models; ambientCG (ambientcg.com) for snow, ice, stone, grass and wood textures; Kenney (kenney.nl/assets) and Quaternius (quaternius.com) for low-poly trees, animals (penguins, foxes, bears) and props; Smithsonian Open Access 3D (3d.si.edu) for CC0 scans as shape references; NASA 3D Resources (science.nasa.gov/3d-resources) for Starfall later; three.js examples (threejs.org/examples) for water, sky and instancing techniques.
+- Keep it tablet-friendly: textures 512–1024 px, low-poly, outdoor draw calls ≤380–400.
+Characters stay rounded, natural and N64-style in our own style, so use the CC0 models mainly for animals, trees and props.
+- Facts: use NOAA (noaa.gov) and National Weather Service JetStream (weather.gov/jetstream) to check Weather Watch's weather and earth-science facts, and the Library of Congress (loc.gov) for public-domain images (check each rights statement).
+- Sound (vendor and credit, keep files small, add a mute toggle): Kenney audio (CC0), Freesound (freesound.org, CC0 filter) and OpenGameArt (check each license).
+- Performance: the three.js manual (threejs.org/manual) and Discover three.js (discoverthreejs.com). Use InstancedMesh, merged geometry, atlases, dispose(), renderer.info draw-call counts, and a capped pixel ratio on tablets.
+## After Frostmere round 1 (2026-11-28)
+- If the castle stay-inside flag is still set, the next world is hidden and the canvas clears to the beige room color. Leave the castle, and do not let it grab the princess again, for the whole visit.
+- The fade that clears the camera's view of the princess also hides a boat she is sitting in. Skip that ride mesh.
+- A swan hull reads from the side as a tube with wings and a neck. A large sphere in the same place was faded out and never read as a boat.

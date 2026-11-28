@@ -1,55 +1,40 @@
-# NEXT — Princess Explorer v4.5
+# NEXT — Frostmere round 1
 
-Branch `cursor/castle-grounds-additions-85e7`. Do not merge. Do not publish.
+Branch `cursor/frostmere-round-1-ff01`. Draft PR only. Do not merge.
 
-Game version: **v4.5**.
+Read `docs/LESSONS.md` before the next round and append one dated line per new lesson.
 
-## What this round adds
+## This round
 
-- Royal quest map: ten short chapters through the gate, castle rooms, the garden island, and a practice question. Progress is saved. The little checks do not pay coins.
-- Castle care: confirm-before-charge, a fresh coin and prerequisite check, no second charge, hidden until bought, saved. Twelve additions are on that list.
-- Castle grounds radius 15 → 19.5 (×1.30). Interior rooms stay the same size. Paths now start at the new edge. A saved position on the old lawn (farther than the moat, inside the old 15) is scaled once by 1.30. Coins, stars, items, and other fields stay.
-- Each addition has its own ring and its own silhouette, spaced around the lawn. Standing on a ring, the gameplay camera turns to face that build. The prompt says "Press E to visit the …". Name plaques are large cream boards with dark text.
-- Hall signs are small plaques above the doorways. The welcome toast sits on the left, clear of those plaques and of the Sir Biscuit prompt.
-- Castle Gate and Castle Challenge are small solid signs on posts. A roof that crosses the princess fades.
-- Prompt and Exit are 56px and do not overlap at 1280×720, 390×844, or 844×390.
-- Grown-ups page (12 × 8 = 96): weak kinds, recent answers, wardrobe / gate / build spending.
-- Weekly review repeats missed question kinds and pays nothing.
+- `docs/plan-frostmere.md` is the plan. `docs/LESSONS.md` is the shared builder file.
+- `v55.js` is Frostmere: Aurora Gate both ways (on foot and by swan, no charge), home unloaded while Frostmere is up, maps, Weather Watch, Aurora Snow, the snowflake passport, and optional `state.v55`.
+- Weather Watch was checked against NOAA JetStream (cloud color and the hydrologic cycle). No new sound this round.
+- Home polish in `v54.js`: bridge rise is 1/6 of the span, hedge boxes are gone, the swan is a side-view hull with wings and a neck. `v51.js` no longer fades that boat.
 
-## Additions
+## Not built yet
 
-| Piece | Coins | Needs |
-| --- | ---: | --- |
-| Royal Garden Terrace | 40 | — |
-| Pony Stable | 50 | — |
-| Art Studio Tower | 45 | — |
-| Secret Library Nook | 35 | — |
-| Tea Party Pavilion | 30 | Terrace |
-| Rose Maze | 35 | Terrace |
-| Fencing and Jiu Jitsu Training Hall | 50 | — |
-| Royal Tennis Court | 40 | — |
-| Star Observatory | 45 | — |
-| Moat Swan Boats | 30 | — |
-| Grand Ballroom Chandelier and Stage | 35 | — |
-| Corgi Castle for Sir Biscuit | 25 | — |
-
-Their activities do not pay coins. The 3-in-a-row gate still pays 20. Castle entry is still 10 or 3 in a row. An outfit change is still 1 coin, and trying on is free.
+- Round 2 skating at Mirror Rink.
+- Round 3 sledding and animals.
+- Round 4 aurora, Daily Three facts, tablet pass.
+- New sound (Kenney, Freesound CC0, OpenGameArt), with a mute toggle.
 
 ## Checks
 
-`node tests/v45.mjs` — **21 passed, 0 failed**.
-`node tests/castle-polish.mjs` — **20 passed, 0 failed**.
-No page errors. Only this agent was running, so the SwiftShader passes were serial.
+Frostmere draw calls: ground 176, aerial 176, cabin 182. Budgets are 380, 280, and 310. Home river suite reported 389 draw calls.
 
-Hall entry, same camera `(400, 4.2, 9)`, median of three on this machine (not a phone):
+| Suite | Result |
+| --- | --- |
+| v55 | 14 passed, 0 failed |
+| v54 | 14 passed, 0 failed |
+| v53 | 39 passed, 0 failed |
+| v47 | 20 passed, 0 failed |
+| v47-qc | 11 passed, 0 failed |
+| v46 | 11 passed, 0 failed |
+| v45 | 29 passed, 0 failed |
+| garden | 22 passed, 0 failed |
+| garden-e | 8 passed, 0 failed |
+| castle-polish | 17 passed, 3 failed (pre-existing: entry camera, ceiling gap, mini-game) |
+| v51-camera | 6 passed, 2 failed (pre-existing: princess ray in rooms and the garden mini-game) |
+| v52 | 9 passed, 4 failed (pre-existing: drawbridge ray, gate ray, swan camera, silent stair) |
 
-- v4.4 baseline: **5** (3.75, 5, 5)
-- v4.5 after the silhouette pass: **5** (4, 5, 6)
-
-Same camera as v4.4. SwiftShader on this machine jumps between samples. This is not a phone measurement.
-
-## Nits
-
-- A castle tower can still fill one side of the outdoor shot when the princess stands in a gap between walls. The fade hides a roof that actually crosses the view of her.
-- Hedge walls push the princess out. The path through the roses stays open.
-- Castle-gate coins in the grown-up page count only payments after this update. Wardrobe spend still includes older saves.
+Headless SwiftShader tablet fps stays very low (v54 reported 1 fps at 4× throttle). That is the software renderer, not a phone.
