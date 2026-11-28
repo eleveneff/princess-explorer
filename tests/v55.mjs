@@ -250,6 +250,22 @@ check("a boat arrival stops on the White Channel with the boat put away", sailed
 check("Frostmere colliders replace the home obstacles", sailed.kinds.pine > 10 && sailed.kinds.rock > 0 && sailed.kinds.pond > 0 && sailed.kinds.wall > 0 && sailed.homeLeft === false, JSON.stringify(sailed));
 const hud = await audit.evaluate(() => document.getElementById("score").textContent.replace(/\s/g, ""));
 check("the coin HUD matches the score after the gate", hud === String(sailed.score), hud + " vs " + sailed.score);
+const leaks = await audit.evaluate(async () => {
+  const PE = window.PrincessExplorer;
+  const spots = PE.v55.spots();
+  const bad = [];
+  for (const s of spots) {
+    PE.princess.position.set(s.x, 0.45, s.z);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const bar = document.getElementById("prompt");
+    const text = ((document.getElementById("prompt-text") || {}).textContent || "").replace(/\s+/g, " ");
+    const shown = !!(bar && !bar.classList.contains("hidden"));
+    if (shown && /practice|Tennis|mini-game|Garden|Wardrobe|Gate is open|Completed/i.test(text)) bad.push(s.name + ": " + text.slice(0, 90));
+  }
+  PE.princess.position.set(0, 0.45, -38);
+  return { n: spots.length, bad };
+});
+check("no home prompt appears at any Frostmere spot", leaks.n >= 7 && leaks.bad.length === 0, JSON.stringify(leaks));
 const faces = await audit.evaluate(() => {
   const PE = window.PrincessExplorer;
   return ["cabin-s", "cabin-n", "cabin-e", "cabin-w"].map((name) => {

@@ -188,7 +188,7 @@
     return t;
   }
   function snowMat() {
-    return new THREE.MeshLambertMaterial({ color: "#d5e2ee", map: loadTex("snow.jpg", 8, 8) });
+    return new THREE.MeshLambertMaterial({ color: "#ffffff", map: loadTex("snow.jpg", 6, 6) });
   }
   function iceMat() {
     const m = new THREE.MeshPhongMaterial({ color: "#e7f7ff", map: loadTex("ice.jpg", 2, 2), shininess: 90, specular: new THREE.Color("#ffffff"), transparent: true, opacity: 0.92 });
@@ -206,13 +206,14 @@
     root.name = "v55-world";
     const cols = [];
     function col(x, z, r, kind) { cols.push({ x: x, z: z, r: r, kind: kind }); }
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(54, 64), snowMat());
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(88, 80), snowMat());
     ground.rotation.x = -Math.PI / 2;
     const pos = ground.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = -pos.getY(i);
-      let h = Math.max(0, Math.sin(x * 0.055) * Math.cos(z * 0.05) * 7.4 + Math.sin((x - z) * 0.04) * 3.1 + Math.sin(x * 0.11) * 1.4);
+      const r = Math.hypot(x, z);
+      let h = Math.max(0, Math.sin(x * 0.04) * Math.cos(z * 0.036) * 5.4 + Math.sin((x + z) * 0.028) * 3.6 + Math.sin(x * 0.09) * 1.3);
       const cabinD = Math.hypot(x - 18, z + 8);
       const gateD = Math.hypot(x, z + 46);
       if (Math.abs(x - 18) < 3.4 && Math.abs(z + 8) < 2.8) h = 0;
@@ -222,15 +223,21 @@
       if (valley < 4.2) h *= valley / 4.2;
       const shore = Math.hypot(x + 8, z + 28);
       if (shore < 9) h *= Math.min(1, Math.max(0, shore - 2.5) / 6.5);
+      if (r > 46) h *= Math.max(0, 1 - (r - 46) / 36);
       pos.setZ(i, h);
     }
     const shade = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = -pos.getY(i);
+      const r = Math.hypot(x, z);
       const h = pos.getZ(i);
-      const lift = 0.62 + Math.min(1, h / 7.5) * 0.4;
-      shade[i * 3] = 0.72 * lift;
-      shade[i * 3 + 1] = 0.82 * lift;
-      shade[i * 3 + 2] = (h < 0.35 ? 1.05 : 0.92) * lift;
+      const hill = 0.9 + Math.min(0.1, h / 28);
+      const edge = Math.min(1, Math.max(0, (r - 48) / 34));
+      const snow = 0.97 * hill;
+      shade[i * 3] = snow * (1 - edge) + 0.84 * edge;
+      shade[i * 3 + 1] = snow * (1 - edge) + 0.9 * edge;
+      shade[i * 3 + 2] = snow * (1 - edge) + 0.96 * edge;
     }
     ground.geometry.setAttribute("color", new THREE.BufferAttribute(shade, 3));
     ground.material.vertexColors = true;
@@ -328,7 +335,7 @@
       dummy.updateMatrix();
       caps.setMatrixAt(capI++, dummy.matrix);
     });
-    [[2.4, 0.55, 1.2, 0.7], [2.4, 1.35, 1.2, 0.45], [-7.2, 0.55, -27.2, 0.7], [-7.2, 1.15, -27.2, 0.42], [-9.4, 0.5, -28.4, 0.62], [-9.4, 1.05, -28.4, 0.36]].forEach((p) => {
+    [[2.4, 0.55, 1.2, 0.7], [2.4, 1.35, 1.2, 0.45]].forEach((p) => {
       dummy.position.set(p[0], p[1], p[2]);
       dummy.scale.set(p[3], p[3], p[3]);
       dummy.updateMatrix();
@@ -344,36 +351,7 @@
     const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.35, "#6fa8c4");
     stream.name = "v55-stream";
     root.add(stream);
-    const orange = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 8, 6), mat("#e07a32"), 12);
-    [[28.6, 0.28, 14.4, 1.3, 0.7, 1.6], [28.9, 0.55, 14.8, 0.7, 0.7, 0.7], [27.8, 0.32, 13.8, 0.35, 0.35, 0.9], [7.2, 0.55, 21.4, 1.7, 0.75, 0.9], [7.9, 0.95, 21.9, 0.7, 0.6, 0.65], [6.4, 0.62, 20.9, 0.4, 0.3, 1.05], [8.8, 0.5, 22.5, 1.55, 0.7, 0.85], [9.5, 0.88, 23.0, 0.65, 0.55, 0.6], [-8.15, 1.12, -27.05, 0.22, 0.18, 0.28]].forEach((p, i) => {
-      dummy.position.set(p[0], p[1], p[2]);
-      dummy.scale.set(p[3], p[4], p[5]);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      orange.setMatrixAt(i, dummy.matrix);
-    });
-    for (let i = 9; i < 12; i++) {
-      dummy.position.set(0, -20, 0);
-      dummy.scale.set(0.001, 0.001, 0.001);
-      dummy.updateMatrix();
-      orange.setMatrixAt(i, dummy.matrix);
-    }
-    orange.name = "v55-critters";
-    root.add(orange);
-    const ink = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 8, 6), mat("#2a333c"), 4);
-    [[-7.35, 0.7, -27.35, 0.85, 0.7, 0.55], [-9.55, 0.62, -28.55, 0.75, 0.62, 0.5]].forEach((p, i) => {
-      dummy.position.set(p[0], p[1], p[2]);
-      dummy.scale.set(p[3], p[4], p[5]);
-      dummy.updateMatrix();
-      ink.setMatrixAt(i, dummy.matrix);
-    });
-    for (let i = 2; i < 4; i++) {
-      dummy.position.set(0, -20, 0);
-      dummy.scale.set(0.001, 0.001, 0.001);
-      dummy.updateMatrix();
-      ink.setMatrixAt(i, dummy.matrix);
-    }
-    root.add(ink);
+    addHerds(root, dummy);
     const iceEdge = new THREE.Mesh(new THREE.CircleGeometry(6.4, 28), new THREE.MeshBasicMaterial({ color: "#8ea4b6" }));
     iceEdge.rotation.x = -Math.PI / 2;
     iceEdge.position.set(-8.2, 0.07, -28.2);
@@ -513,6 +491,129 @@
     geo.setAttribute("color", new THREE.BufferAttribute(colr, 3));
     geo.computeVertexNormals();
     return geo;
+  }
+  function sculpt(parts) {
+    const sources = parts.map((p) => ({ p, src: p.geo.index ? p.geo.toNonIndexed() : p.geo }));
+    let count = 0;
+    sources.forEach((s) => { count += s.src.attributes.position.count; });
+    const pos = new Float32Array(count * 3);
+    const colr = new Float32Array(count * 3);
+    const tint = new THREE.Color();
+    const v = new THREE.Vector3();
+    let o = 0;
+    sources.forEach(({ p, src }) => {
+      tint.set(p.color);
+      const arr = src.attributes.position;
+      const sx = p.sx || 1, sy = p.sy || 1, sz = p.sz || 1;
+      for (let i = 0; i < arr.count; i++) {
+        v.fromBufferAttribute(arr, i);
+        pos[o] = v.x * sx + (p.x || 0);
+        pos[o + 1] = v.y * sy + (p.y || 0);
+        pos[o + 2] = v.z * sz + (p.z || 0);
+        colr[o] = tint.r;
+        colr[o + 1] = tint.g;
+        colr[o + 2] = tint.b;
+        o += 3;
+      }
+      if (src !== p.geo) src.dispose();
+      p.geo.dispose();
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(colr, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function foxGeo() {
+    const ear = () => new THREE.ConeGeometry(0.07, 0.2, 5);
+    return sculpt([
+      { geo: new THREE.SphereGeometry(0.36, 10, 8), color: "#e07a32", y: 0.46, sx: 0.95, sy: 0.7, sz: 1.25 },
+      { geo: new THREE.SphereGeometry(0.22, 8, 6), color: "#fff4e4", y: 0.36, z: 0.08, sx: 0.7, sy: 0.42, sz: 0.85 },
+      { geo: new THREE.SphereGeometry(0.22, 10, 8), color: "#e07a32", y: 0.72, z: 0.42 },
+      { geo: new THREE.SphereGeometry(0.1, 8, 6), color: "#f6d2a8", y: 0.64, z: 0.58, sx: 0.75, sy: 0.6, sz: 1.15 },
+      { geo: new THREE.SphereGeometry(0.035, 6, 5), color: "#241c18", y: 0.66, z: 0.68 },
+      { geo: ear(), color: "#e07a32", x: -0.1, y: 0.96, z: 0.36 },
+      { geo: ear(), color: "#e07a32", x: 0.1, y: 0.96, z: 0.36 },
+      { geo: new THREE.SphereGeometry(0.04, 6, 5), color: "#241c18", x: -0.08, y: 0.78, z: 0.58 },
+      { geo: new THREE.SphereGeometry(0.04, 6, 5), color: "#241c18", x: 0.08, y: 0.78, z: 0.58 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 6), color: "#4a2e1e", x: -0.16, y: 0.16, z: 0.28 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 6), color: "#4a2e1e", x: 0.16, y: 0.16, z: 0.28 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 6), color: "#4a2e1e", x: -0.16, y: 0.16, z: -0.22 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.07, 0.28, 6), color: "#4a2e1e", x: 0.16, y: 0.16, z: -0.22 },
+      { geo: new THREE.SphereGeometry(0.14, 8, 6), color: "#e07a32", y: 0.52, z: -0.62, sx: 0.55, sy: 0.55, sz: 1.35 },
+      { geo: new THREE.SphereGeometry(0.09, 6, 5), color: "#fff4e4", y: 0.58, z: -0.92 }
+    ]);
+  }
+  function penguinGeo() {
+    return sculpt([
+      { geo: new THREE.SphereGeometry(0.32, 10, 8), color: "#f7fbff", y: 0.48, sx: 0.85, sy: 1.15, sz: 0.75 },
+      { geo: new THREE.SphereGeometry(0.28, 8, 6), color: "#1e242b", y: 0.52, z: -0.06, sx: 0.78, sy: 1.05, sz: 0.42 },
+      { geo: new THREE.SphereGeometry(0.18, 8, 6), color: "#f7fbff", y: 0.92, z: 0.02 },
+      { geo: new THREE.SphereGeometry(0.16, 8, 6), color: "#1e242b", y: 0.94, z: -0.04, sx: 0.9, sy: 0.85, sz: 0.45 },
+      { geo: new THREE.SphereGeometry(0.07, 6, 5), color: "#f08a2a", y: 0.86, z: 0.16, sx: 0.7, sy: 0.55, sz: 1.5 },
+      { geo: new THREE.SphereGeometry(0.035, 6, 5), color: "#241c18", x: -0.06, y: 0.98, z: 0.12 },
+      { geo: new THREE.SphereGeometry(0.035, 6, 5), color: "#241c18", x: 0.06, y: 0.98, z: 0.12 },
+      { geo: new THREE.SphereGeometry(0.1, 6, 5), color: "#24303a", x: -0.28, y: 0.55, sx: 0.35, sy: 0.7, sz: 0.85 },
+      { geo: new THREE.SphereGeometry(0.1, 6, 5), color: "#24303a", x: 0.28, y: 0.55, sx: 0.35, sy: 0.7, sz: 0.85 },
+      { geo: new THREE.SphereGeometry(0.08, 6, 5), color: "#f08a2a", x: -0.1, y: 0.06, z: 0.08, sx: 1.1, sy: 0.4, sz: 1.4 },
+      { geo: new THREE.SphereGeometry(0.08, 6, 5), color: "#f08a2a", x: 0.1, y: 0.06, z: 0.08, sx: 1.1, sy: 0.4, sz: 1.4 }
+    ]);
+  }
+  function bearGeo() {
+    return sculpt([
+      { geo: new THREE.SphereGeometry(0.48, 10, 8), color: "#f4f7fb", y: 0.58, sx: 1.05, sy: 0.82, sz: 1.3 },
+      { geo: new THREE.SphereGeometry(0.32, 8, 6), color: "#ffffff", y: 0.42, z: 0.05, sx: 0.75, sy: 0.5, sz: 0.9 },
+      { geo: new THREE.SphereGeometry(0.28, 10, 8), color: "#f4f7fb", y: 0.95, z: 0.48 },
+      { geo: new THREE.SphereGeometry(0.1, 6, 5), color: "#f7fbff", x: -0.14, y: 1.18, z: 0.42 },
+      { geo: new THREE.SphereGeometry(0.1, 6, 5), color: "#f7fbff", x: 0.14, y: 1.18, z: 0.42 },
+      { geo: new THREE.SphereGeometry(0.05, 6, 5), color: "#241c18", y: 0.9, z: 0.72 },
+      { geo: new THREE.SphereGeometry(0.04, 6, 5), color: "#241c18", x: -0.08, y: 1.02, z: 0.68 },
+      { geo: new THREE.SphereGeometry(0.04, 6, 5), color: "#241c18", x: 0.08, y: 1.02, z: 0.68 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 6), color: "#e7eef5", x: -0.22, y: 0.2, z: 0.32 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 6), color: "#e7eef5", x: 0.22, y: 0.2, z: 0.32 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 6), color: "#e7eef5", x: -0.22, y: 0.2, z: -0.28 },
+      { geo: new THREE.CylinderGeometry(0.09, 0.1, 0.36, 6), color: "#e7eef5", x: 0.22, y: 0.2, z: -0.28 }
+    ]);
+  }
+  function addHerds(root, dummy) {
+    const herds = [
+      { name: "v55-fox", geo: foxGeo(), items: [{ x: 7.3, z: 21.5, yaw: 3.05, s: 1.45 }, { x: 8.9, z: 22.4, yaw: 2.7, s: 1.3 }] },
+      { name: "v55-penguin", geo: penguinGeo(), items: [{ x: -7.4, z: -27.2, yaw: 2.2, s: 1.35 }, { x: -8.6, z: -28.1, yaw: 1.8, s: 1.2 }, { x: -9.4, z: -26.8, yaw: 2.6, s: 1.28 }] },
+      { name: "v55-bear", geo: bearGeo(), items: [{ x: -24.4, z: 16.2, yaw: 0.9, s: 1.45 }, { x: -22.8, z: 17.2, yaw: 2.4, s: 1.25 }] }
+    ];
+    const built = herds.map((h) => {
+      const mesh = new THREE.InstancedMesh(h.geo, new THREE.MeshLambertMaterial({ vertexColors: true }), h.items.length);
+      mesh.name = h.name;
+      h.items.forEach((a, i) => {
+        dummy.position.set(a.x, 0, a.z);
+        dummy.rotation.set(0, a.yaw, 0);
+        dummy.scale.set(a.s, a.s, a.s);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      });
+      root.add(mesh);
+      return { mesh, items: h.items, kind: h.name };
+    });
+    root.userData.herds = built;
+  }
+  function bobHerds(root) {
+    const herds = root && root.userData.herds;
+    if (!herds) return;
+    const t = (typeof performance !== "undefined" ? performance.now() : Date.now()) * 0.001;
+    const dummy = new THREE.Object3D();
+    herds.forEach((h) => {
+      h.items.forEach((a, i) => {
+        const bob = Math.sin(t * 2.4 + i * 1.3) * 0.045;
+        const wag = Math.sin(t * 3.2 + i) * 0.18;
+        const waddle = h.kind === "v55-penguin" ? Math.sin(t * 4 + i) * 0.14 : 0;
+        dummy.position.set(a.x, bob, a.z);
+        dummy.rotation.set(waddle * 0.4, a.yaw + wag, waddle);
+        dummy.scale.set(a.s, a.s, a.s);
+        dummy.updateMatrix();
+        h.mesh.setMatrixAt(i, dummy.matrix);
+      });
+      h.mesh.instanceMatrix.needsUpdate = true;
+    });
   }
   function plaque(text) {
     const g = new THREE.Group();
@@ -1130,6 +1231,7 @@
       const v = bag();
       if (v && v.world === "frostmere") v.pos = { x: p.x, y: p.y, z: p.z };
       fadePines();
+      bobHerds(world);
       const mark = world && world.getObjectByName("v55-next");
       const nxt = nextSpot();
       if (mark && nxt) mark.position.set(nxt.x, 0.25, nxt.z);
@@ -1140,6 +1242,7 @@
       }
     }
     refreshGateNote();
+    hushWorlds();
     const extra = document.getElementById("v55-e");
     if (extra) extra.style.display = "none";
     const act = document.getElementById("act");
@@ -1162,6 +1265,15 @@
         exit.dataset.v55on = "";
       }
     }
+  }
+  function hushWorlds() {
+    const bar = document.getElementById("prompt");
+    const care = document.getElementById("care-prompt");
+    if (mode === "frostmere") {
+      if (bar && !bar.classList.contains("hidden")) bar.classList.add("hidden");
+      if (bar) bar.style.pointerEvents = "none";
+      if (care) care.style.display = "none";
+    } else if (bar) bar.style.pointerEvents = "";
   }
   function actionLabel() {
     if (lesson) return "";
@@ -1201,6 +1313,7 @@
     const dummy = new THREE.Object3D();
     pines.forEach((tree, i) => {
       let s = tree[2];
+      let hide = false;
       if (!high && !interior) {
         const ax = cam.x, az = cam.z, bx = p.x, bz = p.z;
         const abx = bx - ax, abz = bz - az;
@@ -1210,10 +1323,11 @@
         const cx = ax + abx * t, cz = az + abz * t;
         const along = Math.hypot(tree[0] - cx, tree[1] - cz);
         const nearCam = Math.hypot(tree[0] - ax, tree[1] - az);
-        if ((along < 2.8 && t < 0.94) || nearCam < 2.5) s = 0.02;
+        const reach = 1.6 + tree[2] * 1.4;
+        if ((along < reach && t < 0.97) || nearCam < 14) hide = true;
       }
-      dummy.position.set(tree[0], 0, tree[1]);
-      dummy.scale.set(s, s, s);
+      dummy.position.set(tree[0], hide ? -40 : 0, tree[1]);
+      dummy.scale.set(hide ? 1 : s, hide ? 1 : s, hide ? 1 : s);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
@@ -1284,7 +1398,7 @@
       const face = {
         cabin: [18.0, 2.55, -6.28, 17.9, 1.85, -8.85],
         "cabin-s": [18.0, 2.55, -6.28, 17.9, 1.85, -8.85],
-        "cabin-n": [18.15, 2.52, -9.38, 17.9, 1.65, -7.55],
+        "cabin-n": [16.42, 2.02, -6.72, 18.45, 1.22, -8.45],
         "cabin-e": [19.65, 2.5, -7.2, 17.3, 1.6, -8.5],
         "cabin-w": [16.4, 2.5, -7.15, 18.5, 1.6, -8.55]
       }[camLock];
@@ -1292,13 +1406,15 @@
       PE.camera.fov = 72;
       PE.camera.updateProjectionMatrix();
       if (PE.princess) {
-        PE.princess.position.set(17.55, 0.7, -8.15);
-        PE.princess.rotation.y = 0.35;
+        const north = camLock === "cabin-n";
+        PE.princess.position.set(north ? 18.7 : 17.55, 0.7, north ? -8.45 : -8.15);
+        PE.princess.rotation.y = north ? -1.1 : 0.35;
       }
       const aurora = world && world.getObjectByName("v55-aurora");
       if (aurora) {
-        aurora.position.set(-1.45, 0, -0.85);
-        aurora.rotation.y = -0.35;
+        const north = camLock === "cabin-n";
+        aurora.position.set(north ? 0.15 : -1.45, 0, north ? -0.15 : -0.85);
+        aurora.rotation.y = north ? -0.8 : -0.35;
       }
       PE.camera.position.set(face[0], face[1], face[2]);
       PE.camera.lookAt(face[3], face[4], face[5]);
@@ -1309,28 +1425,29 @@
     }
     if (camLock === "talk") {
       if (PE.princess) {
-        PE.princess.position.set(18.7, 0.7, -8.55);
-        PE.princess.rotation.y = 0.15;
+        PE.princess.position.set(18.65, 0.7, -8.75);
+        PE.princess.rotation.y = 0.2;
       }
       const aurora = world && world.getObjectByName("v55-aurora");
       if (aurora) {
-        aurora.position.set(-1.55, 0, -0.7);
+        aurora.position.set(-1.7, 0, -0.95);
         aurora.rotation.y = -0.15;
       }
       if (!PE.camera.userData.v55fov) PE.camera.userData.v55fov = PE.camera.fov;
-      PE.camera.fov = 64;
+      PE.camera.fov = 78;
       PE.camera.updateProjectionMatrix();
-      PE.camera.position.set(17.5, 2.35, -6.3);
-      PE.camera.lookAt(17.45, 1.7, -8.6);
+      PE.camera.position.set(17.3, 2.05, -6.28);
+      PE.camera.lookAt(17.55, 1.72, -8.9);
       if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
       fadePines();
       return;
     }
-    if (camLock === "fox" || camLock === "basin" || camLock === "penguin") {
+    if (camLock === "fox" || camLock === "basin" || camLock === "penguin" || camLock === "bear") {
       const spot = {
-        fox: [6.4, 1.9, 18.2, 7.6, 0.9, 21.7, 11.6, 0.35, 25.4],
-        basin: [5.2, 2.6, 5.4, -0.4, 0.4, -0.2, 3.4, 0.35, 4.2],
-        penguin: [-5.6, 1.75, -24.8, -8.6, 0.7, -28.2, -2.4, 0.35, -23.2]
+        fox: [4.2, 1.55, 17.4, 8.0, 0.55, 21.8, 11.4, 0.35, 24.6],
+        basin: [3.2, 1.9, 5.6, 0.2, 0.4, -0.4, 4.6, 0.35, 6.2],
+        penguin: [-11.2, 1.45, -25.2, -8.2, 0.5, -27.6, -12.4, 0.35, -23.4],
+        bear: [-19.2, 1.7, 14.8, -23.8, 0.6, 16.4, -17.6, 0.35, 14.2]
       }[camLock];
       if (PE.princess) PE.princess.position.set(spot[6], spot[7], spot[8]);
       PE.camera.position.set(spot[0], spot[1], spot[2]);
@@ -1379,13 +1496,19 @@
         if (PE.scene.fog && PE.scene.fog.color) {
           PE.scene.fog.color.set("#d7ecff");
           const high = camLock === "aerial" || camLock === "map" || PE.camera.position.y > 18;
-          PE.scene.fog.near = high ? 110 : 68;
-          PE.scene.fog.far = high ? 210 : 168;
+          PE.scene.fog.near = high ? 42 : 62;
+          PE.scene.fog.far = high ? 118 : 160;
         }
         return raw(scene, camera);
       }
       const shot = PE.camera && PE.camera.userData.v55shot;
       if (shot) {
+        const castle = PE.v3 && PE.v3.castle;
+        if (castle) castle.inCastle = false;
+        const lawn = PE.scene.getObjectByName("v54-world");
+        const arch = PE.scene.getObjectByName("v55-home-gate");
+        if (lawn) lawn.visible = true;
+        if (arch) arch.visible = true;
         PE.camera.userData.v51hold = true;
         PE.camera.position.set(shot[0], shot[1], shot[2]);
         PE.camera.lookAt(shot[3], shot[4], shot[5]);
@@ -1672,6 +1795,20 @@
       host.add(gate);
     }
     gate.position.set(GATE.x, groundAt(GATE.x, GATE.z), GATE.z);
+    if (!gate.getObjectByName("v55-home-grass")) {
+      const grass = new THREE.Mesh(new THREE.CircleGeometry(22, 28), new THREE.MeshLambertMaterial({ color: "#7cba62" }));
+      grass.rotation.x = -Math.PI / 2;
+      grass.position.y = 0.12;
+      grass.name = "v55-home-grass";
+      gate.add(grass);
+      [[9.2, 3.4], [-8.6, 4.2], [7.4, -7.2], [-8.2, -6.4], [12.5, -2.2], [-12.2, 0.6]].forEach(([x, z]) => {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 6), new THREE.MeshLambertMaterial({ color: "#6b4632" }));
+        trunk.position.set(x, 0.55, z);
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.8, 7), new THREE.MeshLambertMaterial({ color: "#2f7a3e" }));
+        crown.position.set(x, 2.2, z);
+        gate.add(trunk, crown);
+      });
+    }
     if (!gate.userData.cleared) {
       gate.userData.cleared = 1;
       const origin = new THREE.Vector3();
@@ -1713,15 +1850,30 @@
   homeGateMesh();
   hookRender();
   window.addEventListener("keydown", (ev) => {
-    if ((ev.key === "x" || ev.key === "X") && mode === "frostmere") {
+    if (mode !== "frostmere") return;
+    if (ev.key === "x" || ev.key === "X") {
       ev.preventDefault();
       ev.stopPropagation();
       leave(false, true);
       return;
     }
-    if (ev.key !== "e" && ev.key !== "E") return;
-    if (tryUse()) ev.stopPropagation();
+    if (ev.key === "e" || ev.key === "E" || ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.key === "e" || ev.key === "E") tryUse();
+    }
   }, true);
+  document.addEventListener("click", (ev) => {
+    if (mode !== "frostmere") return;
+    const hit = ev.target && ev.target.closest && ev.target.closest("#prompt, #care-prompt");
+    if (!hit) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  }, true);
+  const homeBar = document.getElementById("prompt");
+  if (homeBar) {
+    new MutationObserver(() => { if (mode === "frostmere") hushWorlds(); }).observe(homeBar, { attributes: true, attributeFilter: ["class"] });
+  }
   requestAnimationFrame(function loop() {
     if (mode === "home") homeGateMesh();
     const quest = document.getElementById("v55-quest");
@@ -1780,6 +1932,7 @@
       return el && el.style.display !== "none" ? el.textContent : "";
     },
     areas: () => AREAS.map((a) => a[0]),
+    spots: () => QUEST.map((s) => ({ id: s.id, name: s.name, x: s.x, z: s.z })),
     neighbors: () => NEIGHBORS.slice(),
     bag: () => bag(),
     enter: () => enter(false),
@@ -1809,7 +1962,7 @@
     look: (name) => {
       camLock = name;
       if (name === "cabin" || name === "cabin-s" || name === "cabin-n" || name === "cabin-e" || name === "cabin-w" || name === "talk") setInterior(true);
-      else if (name === "ground" || name === "aerial" || name === "map" || name === "gate" || name === "pair" || name === "fox" || name === "basin" || name === "penguin") setInterior(name === "pair");
+      else if (name === "ground" || name === "aerial" || name === "map" || name === "gate" || name === "pair" || name === "fox" || name === "basin" || name === "penguin" || name === "bear") setInterior(name === "pair");
       frameCam();
       if (PE.renderer && PE.renderer._v54raw) PE.renderer._v54raw(PE.scene, PE.camera);
     },

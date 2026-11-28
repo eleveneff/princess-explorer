@@ -21,7 +21,7 @@ Read `docs/LESSONS.md` before the next round and append one dated line per new l
 
 ## Checks
 
-Frostmere draw calls: ground 276, aerial 276, cabin 307. Budgets are 380, 280, and 310. Home river suite reported 389 draw calls.
+Frostmere draw calls: ground 276, aerial 276, cabin 305. Budgets are 380, 280, and 310. Home river suite reported 389 draw calls. Home prompts stay hidden in Frostmere, and Frostmere prompts stay off at home. Foxes, penguins, and polar bears are one instanced sculpt each.
 
 | Suite | Result |
 | --- | --- |
