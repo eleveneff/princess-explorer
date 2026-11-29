@@ -60,10 +60,12 @@ A chain is 3 to 5 quests. Each quest has a place, a proof step, and a line in th
 | Step | Proof | Pay |
 | --- | --- | --- |
 | 1. Chart the ocean | She taps the ocean that touches the cove on the map table | 0 |
-| 2. Name the continents | She places three continent shapes; the order is checked | 0 |
-| 3. Voyage order | She puts three voyage cards in the order the passage gives | 0 |
-| 4. Teach a friend | She answers the teach-it aloud, then one practice question | 0 on the practice |
-| 5. Passport stamp | The map house writes one Kingdom Passport line | 0 |
+| 2. Measure the voyage | She uses the map scale to find how far the harbor is | 0 |
+| 3. Compass to the pools | She follows north, east, south, or west from the dock to the tide pools | 0 |
+| 4. Read the tide chart | She reads the chart and names the hour of low tide | 0 |
+| 5. Passport stamp | The map house writes one Kingdom Passport line after she teaches a friend | 0 |
+
+Naming the continents and putting the voyage cards in order stay in the map house as reading. They are not extra lines on the log and they do not pay. Skip-counting shells and place-value depths are sets in that same house. A fraction fits inside the shell set. None of them is a new coin source.
 
 The final quest, Master Explorer, opens when those five are done. It builds a shell shrine on the sand. There is no crown. It does not pay coins. Daily Three may reuse cove facts later.
 
@@ -96,6 +98,40 @@ The first explorers in the story packed water, then checked the map, then left t
 1. What did they do first? They packed water.
 2. What is the order? Water, then map, then harbor.
 3. What can you tell? She used the story’s order, so the cards match the voyage. A wrong order would not match the passage.
+
+## Sample math sets
+
+Map and ocean math sits beside the geography reading. A set has at least 3 questions. A miss opens teach-it, then one practice question that pays 0. The first clear of the day, reading or math, uses the usual lesson pay (+8, +4, +4). A second set the same day pays 0. Repeats pay 0.
+
+### The map scale
+
+The map key says 1 inch stands for 4 miles. The line from the harbor to the cove is 3 inches.
+
+1. How many miles is the voyage? 3 times 4 is 12 miles.
+2. She has sailed 1 inch of that line. How many miles is that? 4 miles.
+3. The tide pools are 2 inches past the cove. How many miles past the cove? 8 miles.
+
+Teach-it: multiply the inches by the miles in one inch. Practice, 0 coins: 1 inch stands for 5 miles, and the dock is 2 inches away. How many miles? 10.
+
+### The tide chart
+
+| Time | Tide |
+| --- | --- |
+| 6 am | High |
+| 12 pm | Low |
+| 6 pm | High |
+
+1. When is low tide? 12 pm.
+2. How many hours from the morning high tide to low tide? 6 hours.
+3. She can walk the pools only at low tide. Which time does she choose? 12 pm.
+
+Teach-it: find the row that says Low, and count the hours between the times. Practice, 0 coins: the chart says low tide at 3 pm. What time does she go? 3 pm.
+
+The other sets in the house, each with at least 3 questions and the same teach-it rule:
+
+- Compass. The pools are east of the dock and the lighthouse is north. She names the way she faces, the way she walks, and the way back. Practice: the shell garden is south. Which way does she walk? South.
+- Shells, by groups. 3 groups of 5 shells is 15. The skip count is 5, 10, 15, 20. Four groups is 20. Half of 8 shells are pink, so 4 are pink. Practice: 2 groups of 5. How many? 10.
+- Depths, place value. 2 tens and 6 ones is 26 feet. The tens digit is 2. 40 + 5 is 45 feet. Practice: 3 tens and 1 one. How many? 31.
 
 ## Prices
 
