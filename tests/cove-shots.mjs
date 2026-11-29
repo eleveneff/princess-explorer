@@ -27,7 +27,7 @@ const browser = await puppeteer.launch({
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-dev-shm-usage"]
 });
 const page = await browser.newPage();
-await page.setViewport({ width: 640, height: 360, deviceScaleFactor: 1 });
+await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
 await page.goto("http://127.0.0.1:8844/index.html?quiet=1", { waitUntil: "networkidle0", timeout: 90000 });
 await page.waitForFunction(() => window.PrincessExplorer && window.PrincessExplorer.v56);
 await page.evaluate(() => {
@@ -55,6 +55,7 @@ async function glSnap(name, fn) {
 }
 await glSnap("coral-arrival.png", () => window.PrincessExplorer.v56.look("arrival"));
 await glSnap("coral-lagoon-wide.png", () => window.PrincessExplorer.v56.look("aerial"));
+await glSnap("coral-maphouse-exterior.png", () => window.PrincessExplorer.v56.look("exterior"));
 await glSnap("coral-aerial.png", () => {
   window.PrincessExplorer.v56.look("map");
   window.PrincessExplorer.v56.map();
@@ -91,7 +92,7 @@ await glSnap("coral-shrine.png", () => {
   if (shrine) shrine.visible = true;
   PE.v56.look("shrine");
 });
-await page.setViewport({ width: 390, height: 360, deviceScaleFactor: 1 });
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
 await glSnap("coral-phone.png", () => {
   ["v56-log", "v56-card", "v56-lesson", "v56-map"].forEach((id) => {
     const el = document.getElementById(id);

@@ -1,0 +1,19 @@
+{
+  "cove": {
+    "fpsMin": 50,
+    "varianceMin": 12,
+    "cull": 72,
+    "viewport": { "width": 1280, "height": 720 },
+    "phone": { "width": 390, "height": 844 },
+    "cameras": {
+      "follow": { "maxDraws": 400 },
+      "arrival": { "maxDraws": 400 },
+      "aerial": { "maxDraws": 279 },
+      "lesson": { "maxDraws": 309 },
+      "phone": { "maxDraws": 400 },
+      "exterior": { "maxDraws": 400 },
+      "compass": { "maxDraws": 400 },
+      "shrine": { "maxDraws": 400 }
+    }
+  }
+}

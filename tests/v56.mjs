@@ -10,6 +10,7 @@ import path from "path";
 const require = createRequire(import.meta.url);
 const puppeteer = require("/tmp/pe-tools/node_modules/puppeteer-core");
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const budgets = JSON.parse(fs.readFileSync(new URL("./budgets.json", import.meta.url), "utf8")).cove;
 const failures = [];
 function check(name, ok, detail = "") {
   failures.push({ name, ok: !!ok, detail });
@@ -88,7 +89,7 @@ const inside = await fresh.evaluate(() => {
   return { world: PE.v56.world(), score: PE.state().score, calls: PE.renderer.info.render.calls };
 });
 check("the gate spends 40 once and loads the lagoon", opened.used === true && inside.world === "cove" && inside.score === 40, JSON.stringify(inside));
-check("the lagoon frame stays within 400 draw calls", inside.calls <= 400, String(inside.calls));
+check("the lagoon frame stays within its draw budget", inside.calls <= budgets.cameras.follow.maxDraws, String(inside.calls));
 
 await fresh.evaluate(() => window.PrincessExplorer.v56.leave(false));
 await wait(1000);
@@ -197,8 +198,8 @@ const room = await fresh.evaluate(() => {
   PE.renderer.render(PE.scene, PE.camera);
   return { room: calls, gap: +best.toFixed(2), aerial: PE.renderer.info.render.calls };
 });
-check("the map house stays under 310 draw calls", room.room < 310, String(room.room));
-check("the aerial map stays under 280 draw calls", room.aerial < 280, String(room.aerial));
+check("the map house stays within its draw budget", room.room <= budgets.cameras.lesson.maxDraws, String(room.room));
+check("the aerial map stays within its draw budget", room.aerial <= budgets.cameras.aerial.maxDraws, String(room.aerial));
 check("the lesson camera stays 0.6 m off the nearest mesh", room.gap >= 0.6, String(room.gap));
 
 const old = await boot({ score: 90, hat: "hat-sun", v45: { care: { owned: { terrace: 1, swans: 1 } } }, v54: { frost: 1, cove: 1 } });

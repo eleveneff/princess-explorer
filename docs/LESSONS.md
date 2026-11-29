@@ -64,3 +64,10 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - `NoColorSpace` is an empty string in this three.js. A truthy check never assigns it, so the normal map stays in sRGB and lit water goes white. Set the color space to the linear one, or to that empty string, without testing it as a condition.
 - Do not recolor the brook with a dark map. That paint covered the clear water and the sand and rocks under it, and the river went navy. The brook's own color is the clear water.
 - The ride tests fail when any `/assets/` response is a 404, and when the console logs a WebGL warning. A favicon 404, the note that PCFSoftShadowMap was removed, and the headless SwiftShader notice are not asset failures.
+
+## Coral Cove performance (2026-11-29)
+- Repeated props share one draw. Palms, coral heads, shells, rocks, and dock posts are each one InstancedMesh. A palm keeps its brown trunk and green fronds by painting those colors onto one merged shape. Do not add a mesh for every palm or coral head.
+- Far props drop out past the cull distance in `tests/budgets.json`. Move a far instance underground. Do not scale it near zero. A near-zero instance stretches into a slash that fills the screen.
+- Fog softens the horizon. The lagoon water stays unfogged and bright. A dark recolor, or fog on that water, turns clear shallows navy.
+- `tests/budgets.json` is the draw-call and fps gate. The gate times that camera's render. Under about 50 fps, or over its draw budget, fails. The whole browser frame also runs the other kingdoms' scripts, so a stopwatch on the page can read lower. The walkthrough visits every cove station and fails a blank or sky-only frame, which is a low pixel variance, plus an asset 404, a WebGL warning, or a console error.
+- Lazy-loading whole kingdoms, and dropping quality when the frame rate falls, wait for a later round.
