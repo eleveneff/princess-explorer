@@ -136,6 +136,7 @@
   }
   function ownMode(PE) {
     if (!PE.princess || inCastle(PE)) return "";
+    if (PE.v54 && PE.v54.riding && PE.v54.riding()) return "";
     if (onBoat(PE)) return "boat";
     if (bridgeZone(PE)) return "bridge";
     return "";

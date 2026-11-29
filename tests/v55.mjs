@@ -227,7 +227,7 @@ await audit.evaluate(() => {
   if (PE.care.act) PE.care.act("swans");
   PE.v55.sail();
 });
-await wait(1200);
+await audit.waitForFunction(() => window.PrincessExplorer.v55.world() === "frostmere", { timeout: 8000 });
 const sailed = await audit.evaluate(() => {
   const PE = window.PrincessExplorer;
   const p = PE.princess.position;

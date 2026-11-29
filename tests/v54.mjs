@@ -21,7 +21,8 @@ const server = http.createServer((req, res) => {
   const full = path.join(root, decodeURIComponent(file));
   if (!full.startsWith(root) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { res.writeHead(404); res.end("no"); return; }
   const ext = path.extname(full);
-  res.writeHead(200, { "content-type": ext === ".js" ? "text/javascript" : "text/html" });
+  const type = ext === ".js" ? "text/javascript" : ext === ".jpg" ? "image/jpeg" : ext === ".png" ? "image/png" : "text/html";
+  res.writeHead(200, { "content-type": type });
   fs.createReadStream(full).pipe(res);
 });
 await new Promise((r) => server.listen(8810, "127.0.0.1", r));
@@ -31,11 +32,23 @@ const browser = await puppeteer.launch({
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-dev-shm-usage"],
 });
 
+function watchAssets(page, bag) {
+  page.on("response", (r) => {
+    const url = r.url();
+    if (r.status() >= 400 && /\/assets\//.test(url)) bag.push(r.status() + " " + url);
+  });
+  page.on("console", (m) => {
+    const text = m.text();
+    const gl = /WebGL/i.test(text) && !/PCFSoftShadowMap|swiftshader|apple-mobile/i.test(text);
+    if ((m.type() === "warning" || m.type() === "error") && gl) bag.push(m.type() + ": " + text);
+  });
+}
 async function boot(save) {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message || e)));
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|404|Failed to load resource/i.test(m.text())) errors.push(m.text()); });
+  watchAssets(page, errors);
   page._errors = errors;
   if (save) await page.evaluateOnNewDocument((payload) => localStorage.setItem("princess-explorer-save-v1", JSON.stringify(payload)), save);
   await page.setViewport({ width: 1280, height: 720 });
@@ -159,6 +172,63 @@ const paid = await fresh.evaluate(() => {
 check("three right answers spend 20 once", paid.frost === 1 && paid.score === 30, JSON.stringify(paid));
 check("the lock does not charge again", paid.again === 30, JSON.stringify(paid));
 check("a floating pickup pays nothing", paid.found >= 1 && paid.score === 30, JSON.stringify(paid));
+
+const rideFeel = await fresh.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  const layer = document.getElementById("learn-layer");
+  if (layer) layer.classList.remove("show");
+  if (PE.learn.ui && PE.learn.ui.open && PE.learn.ui.open()) {
+    const exit = document.getElementById("learn-exit");
+    if (exit) exit.click();
+  }
+  PE.state().v54.frost = 1;
+  PE.state().v54.cove = 1;
+  if (!PE.care.boat.on()) PE.care.act("swans");
+  PE.v54.start(0.22);
+  const before = PE.v54.pose();
+  PE.v54.press("KeyW", true);
+  PE.v54.steer(1);
+  PE.v54.press("KeyW", false);
+  const after = PE.v54.pose();
+  PE.renderer.render(PE.scene, PE.camera);
+  const chasing = PE.v54.chase();
+  const dist = Math.hypot(after.x - before.x, after.z - before.z);
+  PE.v54.start(0.97);
+  PE.v54.press("KeyW", true);
+  PE.v54.steer(1);
+  PE.v54.press("KeyW", false);
+  const basin = PE.v54.pose();
+  const names = ["v54-pickup-0", "v54-lily-1", "v54-lily-2", "v54-lily-3"];
+  names.forEach((name) => {
+    const item = PE.scene.getObjectByName(name);
+    if (item && basin) item.position.set(basin.x, 0.4, basin.z);
+  });
+  const score = PE.state().score;
+  PE.v54.grab();
+  const ribbon = PE.scene.getObjectByName("v54-pickup-1");
+  const line = PE.v54.passport();
+  if (ribbon && PE.state().v54.finds) PE.state().v54.finds["v54-pickup-1"] = "ribbon";
+  PE.v54.stop();
+  if (PE.care.boat.on()) PE.care.boat.stop();
+  PE.renderer.render(PE.scene, PE.camera);
+  return { dist: +dist.toFixed(2), chasing, basin: !!(basin && basin.basin), line, score, afterScore: PE.state().score, walked: PE.v54.chase() };
+});
+check("cruise is about 1.5 times the old crawl", rideFeel.dist > 8.5 && rideFeel.dist < 14, JSON.stringify(rideFeel));
+check("the chase camera is on in the boat and off after she steps off", rideFeel.chasing === true && rideFeel.walked === false, JSON.stringify(rideFeel));
+check("past Cove Lock she can enter the basin", rideFeel.basin === true, JSON.stringify(rideFeel));
+check("a full lily set writes a passport line and pays nothing", rideFeel.line === true && rideFeel.afterScore === rideFeel.score, JSON.stringify(rideFeel));
+
+const mix = await fresh.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  PE.state().score = 40;
+  PE.state().v54.cove = 0;
+  const opened = PE.learn.lock.open("cove");
+  const first = PE.learn.gate.current();
+  PE.learn.gate.answer(first.answer);
+  const second = PE.learn.gate.current();
+  return { skill: opened.skill, first: first && first.skill, second: second && second.skill, score: PE.state().score };
+});
+check("Cove Lock mixes reading and measurement", mix.skill === "mixed" && mix.first === "reading" && mix.second === "measure" && mix.score === 40, JSON.stringify(mix));
 
 const old = await boot({
   score: 90,

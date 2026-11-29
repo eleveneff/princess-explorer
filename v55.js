@@ -349,14 +349,21 @@
       caps.setMatrixAt(capI++, dummy.matrix);
     }
     root.add(rockMesh, caps);
-    const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.35, "#6fa8c4");
+    const streamBank = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 3.55, "#3e5368");
+    streamBank.name = "v55-stream-bank";
+    streamBank.position.y = -0.06;
+    const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.15, "#2f9fd4");
     stream.name = "v55-stream";
-    root.add(stream);
+    root.add(streamBank, stream);
+    [-2.15, 2.15].forEach((x) => {
+      const post = add(root, new THREE.CylinderGeometry(0.1, 0.12, 1.5, 8), "#3d4e5c", x, 0.75, -44.2);
+      post.name = "v55-turn-post";
+    });
     addHerds(root, dummy);
     const iceEdge = new THREE.Mesh(new THREE.CircleGeometry(6.4, 28), new THREE.MeshBasicMaterial({ color: "#8ea4b6" }));
     iceEdge.rotation.x = -Math.PI / 2;
     iceEdge.position.set(-8.2, 0.07, -28.2);
-    const water = new THREE.Mesh(new THREE.CircleGeometry(3.6, 22), new THREE.MeshBasicMaterial({ color: "#3c6e8c" }));
+    const water = new THREE.Mesh(new THREE.CircleGeometry(3.6, 22), new THREE.MeshBasicMaterial({ color: "#2f9fd4" }));
     water.rotation.x = -Math.PI / 2;
     water.position.set(-11.2, 0.09, -31.4);
     root.add(iceEdge, water);
@@ -389,7 +396,7 @@
       flakePos[i * 3 + 2] = (Math.random() - 0.5) * 90;
     }
     flakeGeo.setAttribute("position", new THREE.BufferAttribute(flakePos, 3));
-    const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: "#ffffff", size: 0.18, transparent: true, opacity: 0.85, depthWrite: false }));
+    const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: "#ffffff", size: 0.12, transparent: true, opacity: 0.4, depthWrite: false }));
     flakes.name = "v55-snow";
     flakes.frustumCulled = false;
     root.add(flakes);
@@ -413,6 +420,10 @@
     parkedBoat.name = "v55-dock-swan";
     parkedBoat.visible = false;
     root.add(parkedBoat);
+    channelSwan = channelBoat();
+    channelSwan.name = "v55-channel-swan";
+    channelSwan.visible = false;
+    root.add(channelSwan);
 
     const cabin = buildCabin();
     cabin.position.set(18, 0.7, -8);
@@ -834,6 +845,12 @@
     g.add(inside);
     return g;
   }
+  function channelBoat() {
+    const g = PE.v54 && PE.v54.makeSwan ? PE.v54.makeSwan() : new THREE.Group();
+    g.name = "v55-channel-swan";
+    g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    return g;
+  }
   function dockSwan() {
     const g = new THREE.Group();
     const white = new THREE.MeshLambertMaterial({ color: "#f7fbff" });
@@ -978,12 +995,68 @@
     list._v55home.forEach((c) => list.push(c));
     delete list._v55home;
   }
-  function channelSpot() {
-    holdSpawn = 10;
+  let channel = null;
+  let channelSwan = null;
+  let returnBlock = 0;
+  function placeChannel() {
+    if (!channel || !PE.princess) return;
+    const t = performance.now() / 1000;
+    const bob = PE.v54 && PE.v54.swell ? PE.v54.swell(channel.x, channel.z, t) : Math.sin(t * 2) * 0.03;
+    const lean = PE.v54 && PE.v54.swellLean ? PE.v54.swellLean(channel.x, channel.z, t) : { roll: 0, pitch: 0 };
+    PE.princess.position.set(channel.x, 0.78 + bob, channel.z);
+    PE.princess.rotation.y = channel.yaw;
+    if (channelSwan) {
+      channelSwan.visible = true;
+      channelSwan.position.set(channel.x, 0.1 + bob, channel.z);
+      channelSwan.rotation.set(lean.pitch * 0.65, channel.yaw, -lean.roll * 0.85);
+    }
+    const parked = world && world.getObjectByName("v55-dock-swan");
+    if (parked) parked.visible = false;
+  }
+  function beginChannel() {
+    holdSpawn = 0;
     endBoats();
-    if (PE.princess) PE.princess.position.set(0, 0.62, -38);
-    const boat = world && world.getObjectByName("v55-dock-swan");
-    if (boat) boat.visible = true;
+    channel = { x: 0, z: -38, yaw: 0, cruise: 0 };
+    placeChannel();
+  }
+  function endChannel(stepOff) {
+    channel = null;
+    if (channelSwan) channelSwan.visible = false;
+    const parked = world && world.getObjectByName("v55-dock-swan");
+    if (parked) parked.visible = !!stepOff;
+    if (stepOff && PE.princess) {
+      PE.princess.position.set(2.3, 0.62, -37.2);
+      if (PE.camera && PE.camera.userData.v54fov && PE.camera.fov !== PE.camera.userData.v54fov) {
+        PE.camera.fov = PE.camera.userData.v54fov;
+        PE.camera.updateProjectionMatrix();
+      }
+      if (PE.camera) PE.camera.userData.v54chase = 0;
+    }
+  }
+  function steerChannel(dt) {
+    if (!channel || interior || busy) return;
+    if (PE.learn && PE.learn.ui && PE.learn.ui.open && PE.learn.ui.open()) return;
+    const a = PE.v54 && PE.v54.axes ? PE.v54.axes() : { fwd: 0, side: 0 };
+    channel.yaw += a.side * 1.8 * dt;
+    const target = a.fwd * 11.25;
+    const cap = 28 * dt;
+    const d = target - channel.cruise;
+    channel.cruise += Math.abs(d) <= cap ? d : Math.sign(d) * cap;
+    channel.x += Math.sin(channel.yaw) * channel.cruise * dt;
+    channel.z += Math.cos(channel.yaw) * channel.cruise * dt;
+    channel.x = Math.max(-2.3, Math.min(2.3, channel.x));
+    if (channel.z > -33.2) {
+      channel.z = -33.2;
+      if (channel.cruise > 0 && Math.cos(channel.yaw) > 0) channel.cruise = 0;
+    }
+    const vz = Math.cos(channel.yaw) * channel.cruise;
+    if (channel.z < -46.15 && vz < -0.8) {
+      endChannel(false);
+      leave(true);
+      return;
+    }
+    if (channel.z < -46.15) channel.z = -46.15;
+    placeChannel();
   }
   function enter(byBoat, restore) {
     if (mode === "frostmere" || busy) return false;
@@ -998,8 +1071,8 @@
       world = buildFrost();
       PE.scene.add(world);
       adoptObstacles();
-      PE.scene.fog = new THREE.Fog("#d7ecff", 38, 86);
-      PE.scene.background = new THREE.Color("#5aa6ea");
+      PE.scene.fog = new THREE.Fog("#8eafc8", 36, 110);
+      PE.scene.background = new THREE.Color("#6f97b8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
       mode = "frostmere";
       interior = false;
@@ -1015,7 +1088,7 @@
       }
       const dog = biscuit();
       if (dog) dog.position.set(v.pos.x + 0.8, 0, v.pos.z + 0.4);
-      if (byBoat) channelSpot();
+      if (byBoat) beginChannel();
       persist();
       camLock = null;
       fade(false, () => { busy = false; });
@@ -1045,11 +1118,17 @@
       const spot = fountain ? { x: 6.1, z: 5.9 } : { x: GATE.x + 4, z: GATE.z + 3 };
       const y = groundAt(spot.x, spot.z);
       v.pos = { x: spot.x, y: y, z: spot.z };
-      if (PE.princess) PE.princess.position.set(spot.x, y, spot.z);
-      homeHold = { x: spot.x, y: y, z: spot.z, n: 20 };
+      if (!byBoat) {
+        if (PE.princess) PE.princess.position.set(spot.x, y, spot.z);
+        homeHold = { x: spot.x, y: y, z: spot.z, n: 20 };
+      }
       const dog = biscuit();
-      if (dog) dog.position.set(spot.x + 0.8, y, spot.z + 0.6);
-      if (byBoat && PE.v54.start) PE.v54.start(0.08);
+      if (dog && !byBoat) dog.position.set(spot.x + 0.8, y, spot.z + 0.6);
+      if (byBoat) {
+        returnBlock = 90;
+        if (PE.care && PE.care.own && PE.care.own("swans") && PE.care.act && !(PE.care.boat.on && PE.care.boat.on())) PE.care.act("swans");
+        if (PE.v54 && PE.v54.start) PE.v54.start(0.12);
+      }
       const exit = document.getElementById("castle-exit-btn");
       if (exit) exit.classList.remove("show");
       persist();
@@ -1133,6 +1212,14 @@
       if (riding && !(PE.v54.bag && PE.v54.bag().frost)) return false;
       return enter(!!riding);
     }
+    if (mode === "frostmere" && channel && PE.princess) {
+      const away = Math.hypot(PE.princess.position.x - channel.x, PE.princess.position.z - channel.z);
+      if (away > 3.2) endChannel(false);
+      else if (Math.hypot(channel.x, channel.z + 38) < 2.8) {
+        endChannel(true);
+        return true;
+      } else return false;
+    }
     if (mode === "frostmere" && nearReturn() && !interior) {
       leave(false);
       return true;
@@ -1174,6 +1261,7 @@
     if (el) el.classList.remove("show");
   }
   function setInterior(on) {
+    if (on && channel) endChannel(false);
     interior = on;
     talk = 0;
     hideTalk();
@@ -1211,15 +1299,17 @@
       homeHold.n -= 1;
       if (homeHold.n <= 0) homeHold = null;
     }
+    if (returnBlock > 0) returnBlock -= 1;
     if (busy) return;
-    if (mode === "home" && PE.v54.riding && PE.v54.riding()) {
+    if (mode === "home" && returnBlock <= 0 && PE.v54.riding && PE.v54.riding()) {
       const pose = PE.v54.pose();
       const open = PE.v54.bag && PE.v54.bag().frost;
       if (pose && open && Math.hypot(pose.x - GATE.x, pose.z - GATE.z) < 6) enter(true);
     }
     if (mode === "frostmere" && PE.princess) {
-      endBoats();
-      if (holdSpawn > 0) {
+      if (channel) steerChannel(0.016);
+      else endBoats();
+      if (holdSpawn > 0 && !channel) {
         holdSpawn -= 1;
         PE.princess.position.set(0, 0.62, -38);
       }
@@ -1229,7 +1319,7 @@
         p.x *= 50 / r;
         p.z *= 50 / r;
       }
-      pushFrost(p);
+      if (!channel) pushFrost(p);
       const v = bag();
       if (v && v.world === "frostmere") v.pos = { x: p.x, y: p.y, z: p.z };
       fadePines();
@@ -1279,6 +1369,7 @@
   }
   function actionLabel() {
     if (lesson) return "";
+    if (channel) return Math.hypot(channel.x, channel.z + 38) < 2.8 ? "Press E to step onto the dock" : "";
     if (mode === "home" && nearHomeGate()) return "Press E to unlock";
     if (mode === "frostmere" && interior && nearAurora()) return talk ? "Press E to start the lesson" : "Press E to talk";
     if (mode === "frostmere" && interior && nearDoor()) return "Press E to step outside";
@@ -1466,6 +1557,29 @@
       PE.camera.lookAt(p.x, p.y + 1.05, p.z);
       if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
       return;
+    }
+    if (channel && !camLock) {
+      placeChannel();
+      const speed = Math.min(1, Math.abs(channel.cruise) / 11.25);
+      const back = 7.6;
+      const lift = 3.7;
+      const tx = Math.sin(channel.yaw), tz = Math.cos(channel.yaw);
+      PE.camera.position.set(channel.x - tx * back + tz * 0.35, lift, channel.z - tz * back - tx * 0.35);
+      PE.camera.lookAt(channel.x + tx * 10, 0.35, channel.z + tz * 10);
+      if (!PE.camera.userData.v54fov) PE.camera.userData.v54fov = PE.camera.fov;
+      const fov = PE.camera.userData.v54fov + speed * 8;
+      if (Math.abs(PE.camera.fov - fov) > 0.3) {
+        PE.camera.fov = fov;
+        PE.camera.updateProjectionMatrix();
+      }
+      PE.camera.userData.v54chase = 1;
+      if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+      return;
+    }
+    if (PE.camera.userData.v54chase && PE.camera.userData.v54fov) {
+      PE.camera.userData.v54chase = 0;
+      PE.camera.fov = PE.camera.userData.v54fov;
+      PE.camera.updateProjectionMatrix();
     }
     if (!PE.princess) return;
     const p = PE.princess.position;
@@ -1693,6 +1807,7 @@
     if (!body) return;
     const v = bag();
     const stamp = v && v.passport && v.passport.frostmere;
+    const lilyLine = PE.v54 && PE.v54.passport && PE.v54.passport();
     body.innerHTML = "";
     const canvas = document.createElement("canvas");
     canvas.width = 860;
@@ -1767,7 +1882,7 @@
       g.fillText("You", px, py + 24);
     }
     const note = document.createElement("p");
-    note.textContent = mapMark ? mapMark + " is marked." : "Tap the painted map to mark a place.";
+    note.textContent = (mapMark ? mapMark + " is marked." : "Tap the painted map to mark a place.") + (lilyLine ? " Passport line: swan lilies." : "");
     body.appendChild(note);
     canvas.addEventListener("click", (ev) => {
       const rect = canvas.getBoundingClientRect();
@@ -1918,7 +2033,8 @@
       if (c && c.IC && p && p.position) {
         const dx = p.position.x - c.IC.x;
         const dz = p.position.z - c.IC.z;
-        if (Math.abs(dx) < 22 && Math.abs(dz) < 22 && c.enterCastle && !c.inCastle) c.enterCastle();
+        const riding = PE.v54 && PE.v54.riding && PE.v54.riding();
+        if (!riding && Math.abs(dx) < 22 && Math.abs(dz) < 22 && c.enterCastle && !c.inCastle) c.enterCastle();
       }
       const out = origSnap();
       if (c && c.IC && p && p.position && c.inCastle) {
@@ -1956,6 +2072,7 @@
     bag: () => bag(),
     enter: () => enter(false),
     sail: () => enter(true),
+    channel: () => (channel ? { x: channel.x, z: channel.z, yaw: channel.yaw, cruise: channel.cruise } : null),
     leave: (fountain) => leave(false, !!fountain),
     colliders: () => (world && world.userData.cols ? world.userData.cols.map((c) => Object.assign({}, c)) : []),
     talk: () => talk,
