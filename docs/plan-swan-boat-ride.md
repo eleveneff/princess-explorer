@@ -11,9 +11,18 @@ These six points are decided. They are not still open.
 1. The chase camera runs only while she is on the boat. Stepping off restores the walk camera at once. It does not linger after she docks.
 2. Cove Lock stays a mix of math and reading. Frost Lock stays reading.
 3. Coral Cove gets a small basin she can circle in the boat. That basin is the door. The kingdom beyond it is a separate world, planned in `docs/plan-coral-cove.md`, and this ride does not load it.
-4. Lilies, ribbons, and letters are a silent count. They add 0 coins and they do not stamp the passport.
+4. A full set of lilies writes one Kingdom Passport line and adds 0 coins. Ribbons and letters stay in the silent count. Nothing on the water pays.
 5. Cruise speed is about 1.5 times today's crawl. She still cannot skip a closed lock.
 6. In the White Channel she can turn the boat around and ride home through the Aurora Gate. The dock is for getting out. It is not the only way back.
+
+## Public sources
+
+The build uses the public sources John approved. They are part of the ride, not a later idea.
+
+- **Arcade and racing builder approach.** The camera sits behind the swan and catches up with a short lag. The field of view opens a little as she reaches cruise, then closes when she slows. Rocks and logs read against the water. Lilies, ribbons, and letters spin and pop when she takes them. Art is original. No borrowed characters, logos, boats, or courses.
+- **CC0, vendored and credited.** Poly Haven coral gravel on the basin bank and mossy rock on the hazards, where a photo texture beats a flat color. ambientCG rock, wood, and ice already in `assets/frost/` stay available for stone and timber. Kenney and Quaternius are for props and animals only when a pack beats an original sculpt without breaking the draw-call budget. The swan stays an original sculpt. Smithsonian Open Access and NASA 3D are not used on this ride. The three.js water example is the reference for a moving surface, not a second full-scene render. Each file is listed in `CREDITS.md`.
+- **Reference photos.** Each round is compared with real swan boats on park lakes, canal locks, and coral lagoons. The biggest gap is fixed before the next pass.
+- **RPG Tutor harness, from the v3.4.3 lessons.** An automated sweep checks spawn, landmark, lock, and dock cameras so no mesh sits within about 0.6 m of the lens, checks that her body does not overlap those props, drives her with real keypresses and a real touch on the joystick, and records draw calls against the budget. The game canvas keeps `touch-action: none` so an iPad drag does not cancel the touch.
 
 ## What she does today
 
@@ -31,7 +40,7 @@ Borrowed from a forward-camera racer, cut down for a child.
 | Steering | Same keys as today: W forward, Z back, A left, S right, arrows, joystick. A and S turn her inside the lane. She cannot beach. D stays unused. |
 | Speed | She eases up to 1.5 times today’s crawl, then coasts. The camera sits a little farther back while she is moving. No boost. A closed lock still stops her cold. She cannot steer through it. |
 | Obstacles | A few instanced rocks and logs in the lane. A hit slows her and pushes her back. No coin loss. |
-| Finds | Lilies, ribbons, and letters, spinning just above the water. A silent count. They add **0** coins and do not stamp the passport. |
+| Finds | Lilies, ribbons, and letters, spinning just above the water. They add **0** coins. A full set of lilies writes one Kingdom Passport line. Ribbons and letters stay a silent count. |
 | Lock | The boat holds at the gate. Exactly 3 questions. A miss opens teach-it and one practice question that pays 0. Then 20 coins once, and the lock stays open. |
 
 The swan’s own mesh is never faded. The Frostmere fade that hides a mesh near the camera also hid a boat she was sitting in. Skip the ride mesh. Pines and banks between the camera and the swan drop out of the way. Do not shrink them to a near-zero scale. That draws a slash across the picture.
@@ -71,14 +80,14 @@ No new way to earn.
 - Swan boats stay 30, once. That purchase is still the ticket. There is no new boat price.
 - Frost Lock and Cove Lock stay 20 once each.
 - The Aurora Gate stays 40 once.
-- Ride finds add 0 coins.
+- Ride finds add 0 coins. A full lily set writes one passport line and still pays nothing.
 
 ## Save
 
 Old saves keep every coin, hat, quest, and purchase. New data is optional.
 
 - `state.v54` already holds `frost` and `cove`. Do not add a second lock flag.
-- Ride finds are a silent count on optional `state.v54.finds`. Missing means zero. The count never pays and never stamps the passport.
+- Ride finds sit on optional `state.v54.finds`. Missing means zero. The count never pays. When every lily on the route is in that count, one passport line is written. Ribbons and letters do not write a line.
 - `state.v55` still says which world she is in. Frostmere coordinates are never applied on the home lawn.
 - Do not write a new block into a save that never loads this build.
 
@@ -91,7 +100,7 @@ The phone pixel-ratio cap stays. Headless frames-per-second is not the tablet nu
 ## Tests
 
 - W, Z, A, S, and the arrows still steer. D does nothing. The joystick matches the keys.
-- She cannot leave the water. A rock slows her and does not take coins. A lily adds 0 coins and does not stamp the passport.
+- She cannot leave the water. A rock slows her and does not take coins. One lily adds 0 coins. The last lily in the set writes the passport line and still adds 0 coins.
 - On foot the drawbridge stays down. In the boat it still lifts, then stays down.
 - She passes under a bridge at 2.8 and does not pass under a bridge left at the old 1.1 arch.
 - A closed lock stops her. Three questions, a miss opens teach-it and one practice with coins unchanged, then −20, and a reload stays open. Short on coins does not open the lock.
@@ -107,7 +116,7 @@ Each phase is playable on its own. Do not merge a gameplay phase unless asked.
 1. **This plan.** No gameplay.
 2. **Open the bends and confirm the bridges.** The boat still uses today’s slide. Risk: a wider cut eats the garden path.
 3. **Chase camera and the short speed-up.** Risk: the occluder fade hides the swan, or the walk camera never returns.
-4. **Rocks, logs, and 0-coin finds.** Risk: a find that pays.
+4. **Rocks, logs, and 0-coin finds.** A full lily set writes the passport line. Risk: a find that pays, or a ribbon that stamps the passport.
 5. **Lock card polish only if the current card does not match the mockup.** The price and the question count do not change.
 6. **Upstream through the Aurora Gate into the White Channel, and downstream into the circle basin.** She can turn around in the channel and ride home. The basin is the later door into Coral Cove and does not load that world. Risk: home prompts appear in Frostmere, the boat cannot turn in the channel, or a second river draws beside the basin.
 
