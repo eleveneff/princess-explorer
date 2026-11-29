@@ -8,13 +8,23 @@ She is still the blonde princess. Sir Biscuit comes with her. A friend in the ma
 
 The tone is the classic one: the world is large, people have crossed it, and a careful map keeps you from getting lost. Lower-school world geography and explorers. Oceans, continents, and the order of a voyage. No fright and no trick questions.
 
+## John's answers (2026-11-29)
+
+These five points are decided.
+
+1. The Coral Cove gate costs **40 coins once**, the same as the Aurora Gate. It is saved on the visit. Later trips are free.
+2. Master Explorer earns a shell shrine on the sand. There is no shell crown.
+3. A repeat visit to the map house pays 0.
+4. Daily Three may reuse cove facts later.
+5. Frostmere gets this same quest chain in a separate pass after the Coral Cove build. It is not part of the cove build.
+
 ## The door
 
 The basin from the swan ride is the harbor mouth. North of it, the channel runs home to Cove Lock. Inside Coral Cove the water opens into a lagoon she can circle, with a sand bank, a wooden dock, and a sign.
 
 - By boat she arrives still in the swan. The chase camera stays on only while she is in the boat. Stepping onto the dock restores the walk camera at once.
 - On foot she uses the same dock and the on-screen E.
-- The proposed gate price is **40 coins once**, matching the Aurora Gate, saved on the visit. A short purse keeps the unlock line and adds “Not enough coins.” Coins never go below 0. This price is one of the questions at the end.
+- The gate costs **40 coins once**, saved on the visit. A short purse keeps the unlock line and adds “Not enough coins.” Coins never go below 0. Later trips are free.
 - Cove Lock stays 20 coins once, on the home river, and is not asked again here.
 
 ## The lagoon
@@ -43,7 +53,7 @@ Ties to what she already loves, without new coin games:
 
 ## Quest chain
 
-This chain is the template for Coral Cove and for later kingdoms. Frostmere can wear the same shape in a later retrofit. It is not built in the swan ride.
+This chain is the template for Coral Cove. Frostmere gets the same chain in a separate pass after the Coral Cove build. It is not built with the cove, and it is not part of the swan ride.
 
 A chain is 3 to 5 quests. Each quest has a place, a proof step, and a line in the quest log. The log is a list she can open from the map. It does not teleport.
 
@@ -55,7 +65,7 @@ A chain is 3 to 5 quests. Each quest has a place, a proof step, and a line in th
 | 4. Teach a friend | She answers the teach-it aloud, then one practice question | 0 on the practice |
 | 5. Passport stamp | The map house writes one Kingdom Passport line | 0 |
 
-The final quest, Master Explorer, opens when those five are done. It unlocks a cosmetic, a shell crown, or a small shell shrine on the sand. It does not pay coins. Daily Three may later reuse one exposed fact. It does not pull a cove question until John says so.
+The final quest, Master Explorer, opens when those five are done. It builds a shell shrine on the sand. There is no crown. It does not pay coins. Daily Three may reuse cove facts later.
 
 Rules that do not change:
 
@@ -69,7 +79,7 @@ The quest log sketch is `docs/mockups/coral-quest-log.jpg`.
 
 ## Sample passages
 
-Two short passages for the map house. Each is followed by 3 questions from the same idea. A miss teaches, then one practice that pays 0. The first clear of the day can use the usual lesson pay (+8, +4, +4). A repeat visit pays 0, like Weather Watch. The stamp itself is 0 coins.
+Two short passages for the map house. Each is followed by 3 questions from the same idea. A miss teaches, then one practice that pays 0. The first clear of the day can use the usual lesson pay (+8, +4, +4). Every later visit to the map house pays 0. The stamp itself is 0 coins.
 
 ### The cove and the ocean
 
@@ -93,11 +103,12 @@ No new way to earn coins in this plan.
 
 | Item | Price |
 | --- | --- |
-| Coral Cove gate, proposed | 40 once |
+| Coral Cove gate | 40 once |
 | Cove Lock, already on the river | 20 once |
 | Map-house lesson, first clear that day | usual +8 / +4 / +4 |
+| Repeat map-house visit | 0 |
 | Practice after a miss | 0 |
-| Passport line and shell crown | 0 |
+| Passport line and shell shrine | 0 |
 | Shell garden, tide pool, lookout | 0 |
 | Lily set on the home river | 0, one passport line |
 
@@ -133,11 +144,3 @@ These are plan paintings, not game assets.
 ![Quest log](mockups/coral-quest-log.jpg)
 
 The in-game name on the map is Coral Cove. The sketch banner says Swan Lagoon so the harbor reads at a glance.
-
-## Questions for John
-
-1. Is the gate 40 coins once, the same as Frostmere, or free once she has circled the basin?
-2. Is Master Explorer a shell crown, a small shrine, or both?
-3. Should a repeat map-house visit pay 0 the way Weather Watch does?
-4. May Daily Three reuse one cove fact later, or do these questions stay in the kingdom?
-5. Should Frostmere get this same quest-chain shape in the cove build, or in a pass after it?
