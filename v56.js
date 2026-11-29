@@ -90,6 +90,64 @@
     answer: 0,
     teach: "She goes at the time the chart marks Low."
   };
+  const SHELL_SET = [
+    {
+      prompt: "The shells sit in 3 groups of 5. How many shells is that?",
+      choices: ["15 shells", "8 shells", "35 shells", "53 shells"],
+      answer: 0,
+      teach: "Skip-count by fives. 5, 10, 15. Three groups of 5 is 15 shells."
+    },
+    {
+      prompt: "She skip-counts the shells: 5, 10, 15. What comes next?",
+      choices: ["20", "16", "25", "18"],
+      answer: 0,
+      teach: "Counting by fives goes 5, 10, 15, 20. Four groups of 5 is 20."
+    },
+    {
+      prompt: "Half of 8 shells are pink. How many are pink?",
+      choices: ["4 shells", "8 shells", "2 shells", "6 shells"],
+      answer: 0,
+      teach: "Half of 8 is 4. Four shells are pink."
+    }
+  ];
+  const SHELL_PRACTICE = {
+    prompt: "2 groups of 5 shells. How many shells?",
+    choices: ["10 shells", "7 shells", "25 shells", "2 shells"],
+    answer: 0,
+    teach: "2 times 5 is 10 shells."
+  };
+  const DEPTH_SET = [
+    {
+      prompt: "The pool is 2 tens and 6 ones feet deep. How many feet is that?",
+      choices: ["26 feet", "62 feet", "8 feet", "206 feet"],
+      answer: 0,
+      teach: "2 tens is 20. 6 ones make 26 feet."
+    },
+    {
+      prompt: "In 26 feet, which digit is in the tens place?",
+      choices: ["2", "6", "0", "8"],
+      answer: 0,
+      teach: "The tens digit is the first digit. In 26, the tens digit is 2."
+    },
+    {
+      prompt: "Another pool is 40 feet plus 5 feet. How deep is it?",
+      choices: ["45 feet", "405 feet", "9 feet", "54 feet"],
+      answer: 0,
+      teach: "40 + 5 is 45 feet. That is 4 tens and 5 ones."
+    }
+  ];
+  const DEPTH_PRACTICE = {
+    prompt: "3 tens and 1 one. How many is that?",
+    choices: ["31", "13", "4", "301"],
+    answer: 0,
+    teach: "3 tens is 30, and 1 one makes 31."
+  };
+  const LESSONS = {
+    reading: { title: "The cove and the ocean", bank: READING, practice: READING_PRACTICE },
+    math: { title: "Map scale", bank: SCALE, practice: SCALE_PRACTICE },
+    shells: { title: "Skip-count the shells", bank: SHELL_SET, practice: SHELL_PRACTICE },
+    depths: { title: "Place-value depths", bank: DEPTH_SET, practice: DEPTH_PRACTICE }
+  };
   const STEPS = [
     ["chart", "Chart the ocean"],
     ["measure", "Measure the voyage"],
@@ -305,8 +363,8 @@
     const wood = lambert("#ffffff", tex("assets/frost/wood.jpg", 2, 1));
     const stone = lambert("#ffffff", tex("assets/frost/rock.jpg", 1, 2));
     const sand = new THREE.MeshBasicMaterial({ color: "#f0d7a4", side: THREE.DoubleSide });
-    const waterMat = new THREE.MeshBasicMaterial({ color: "#5ec8d4", side: THREE.DoubleSide });
-    const shallows = new THREE.MeshBasicMaterial({ color: "#9ee4d8", side: THREE.DoubleSide });
+    const waterMat = new THREE.MeshBasicMaterial({ color: "#3ec8d4", side: THREE.DoubleSide, fog: false });
+    const shallows = new THREE.MeshBasicMaterial({ color: "#8fe6dc", side: THREE.DoubleSide, fog: false });
     const floor = add(root, new THREE.CircleGeometry(42, 40), sand, 0, 0, 12);
     floor.rotation.x = -Math.PI / 2;
     const sea = add(root, new THREE.CircleGeometry(16, 48), waterMat, 0, 0.06, 12);
@@ -367,7 +425,7 @@
     bed.rotation.x = -Math.PI / 2;
     add(root, new THREE.BoxGeometry(2.4, 0.08, 0.08), lambert("#f2f6f8"), -4, 0.08, 6);
     add(root, new THREE.BoxGeometry(0.08, 0.5, 1.4), wood, 5.5, 0.3, 3);
-    const tower = add(root, new THREE.CylinderGeometry(1.1, 1.45, 5.2, 16), stone, HOUSE.x, 2.6, HOUSE.z);
+    const tower = add(root, new THREE.CylinderGeometry(1.1, 1.45, 5.2, 16), lambert("#f7f3ea"), HOUSE.x, 2.6, HOUSE.z);
     tower.name = "v56-lighthouse";
     add(root, new THREE.CylinderGeometry(1.25, 1.25, 0.35, 16), lambert("#f7f4ee"), HOUSE.x, 4.4, HOUSE.z);
     add(root, new THREE.CylinderGeometry(0.7, 0.85, 1.1, 14), lambert("#d7f4ff"), HOUSE.x, 5.5, HOUSE.z);
@@ -428,7 +486,8 @@
     g.lineWidth = 16;
     g.strokeRect(8, 8, 496, 240);
     g.fillStyle = "#14344a";
-    g.font = "700 42px Trebuchet MS, sans-serif";
+    const big = String(text).indexOf("\n") < 0 && String(text).length < 3;
+    g.font = big ? "700 150px Trebuchet MS, sans-serif" : "700 40px Trebuchet MS, sans-serif";
     g.textAlign = "center";
     String(text).split("\n").forEach((line, i) => g.fillText(line, 256, 70 + i * 48));
     const t = new THREE.CanvasTexture(c);
@@ -624,12 +683,16 @@
     const q = card.phase === "practice" ? card.practice : card.q;
     showCard(`<h2>Read the tide chart</h2><p>${card.phase === "practice" ? "This practice does not change your coins." : (card.i + 1) + " of 3. This proof pays 0 coins."}</p><p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-tide="${i}" type="button">${c}</button>`).join(""));
   }
+  function openMenu() {
+    card = { kind: "menu" };
+    showCard(`<h2>Map house</h2><p>Nia keeps the chart on the table. The first clear today pays coins. Another set today pays 0.</p><button data-menu="reading" type="button">Read the cove</button><button data-menu="math" type="button">Map scale</button><button data-menu="shells" type="button">Skip-count the shells</button><button data-menu="depths" type="button">Place-value depths</button>`);
+  }
   function openLesson(which) {
-    const bank = which === "math" ? SCALE : READING;
-    const practice = which === "math" ? SCALE_PRACTICE : READING_PRACTICE;
+    const pack = LESSONS[which] || LESSONS.reading;
     const v = bag();
     const due = v && v.lessonDay === today() ? "none" : "full";
-    lesson = { which: which || "reading", i: 0, phase: "ask", due, first: [1, 1, 1], bank, practiceBank: practice, shown: mix(bank[0]), practice: mix(practice) };
+    lesson = { which: pack === LESSONS.reading && which !== "reading" ? "reading" : (which || "reading"), i: 0, phase: "ask", due, first: [1, 1, 1], bank: pack.bank, practiceBank: pack.practice, title: pack.title, shown: mix(pack.bank[0]), practice: mix(pack.practice) };
+    if (!LESSONS[lesson.which]) lesson.which = "reading";
     paintLesson();
     return { ok: true, total: 3, due };
   }
@@ -638,7 +701,7 @@
     const el = document.getElementById("v56-lesson");
     if (!el || !lesson) return;
     el.classList.add("show");
-    const title = lesson.which === "math" ? "Map scale" : "The cove and the ocean";
+    const title = lesson.title || "The cove and the ocean";
     if (lesson.phase === "teach") {
       el.innerHTML = `<h2>Let's learn it</h2><p>${lesson.bank[lesson.i].teach}</p><p>Practice next. It pays 0 coins.</p><button id="v56-next" type="button">Next</button>`;
     } else if (lesson.phase === "practice") {
@@ -719,7 +782,7 @@
         if (!talk) { talk = 1; note("Hello, Amara. The map is on the table. Want to read it with me?"); return true; }
         if (!bag() || !bag().quest || !bag().quest.chart) { note(""); openChart(); return true; }
         note("");
-        openLesson("reading");
+        openMenu();
         return true;
       }
     }
@@ -740,48 +803,32 @@
 
   function frameCam() {
     if (!PE.camera || !PE.princess) return;
+    if (world) world.visible = true;
+    const castle = PE.v3 && PE.v3.castle;
+    if (castle) castle.inCastle = false;
     const sky = world && world.userData.sky;
-    if (sky) sky.position.copy(PE.camera.position);
+    if (sky) sky.visible = true;
     PE.camera.near = 0.1;
     PE.camera.far = 400;
     PE.camera.updateProjectionMatrix();
-    PE.camera.updateMatrixWorld(true);
     const p = PE.princess.position;
-    if (camLock === "aerial" || camLock === "map") {
-      PE.camera.position.set(0, 36, 8);
-      PE.camera.lookAt(0, 0, 14);
-      return;
+    function aim(x, y, z, lx, ly, lz) {
+      PE.camera.position.set(x, y, z);
+      PE.camera.lookAt(lx, ly, lz);
+      if (sky) sky.position.copy(PE.camera.position);
+      PE.camera.updateMatrixWorld(true);
     }
-    if (camLock === "phone") {
-      PE.camera.position.set(8, 6, -2);
-      PE.camera.lookAt(0, 0.4, 8);
-      return;
-    }
-    if (interior || camLock === "lesson" || camLock === "math") {
-      PE.camera.position.set(ROOM.x + 2.4, 1.8, ROOM.z + 3.4);
-      PE.camera.lookAt(ROOM.x, 1.05, ROOM.z - 1.4);
-      return;
-    }
-    if (camLock === "shrine") {
-      PE.camera.position.set(SHRINE.x + 3.2, 2.2, SHRINE.z + 3.2);
-      PE.camera.lookAt(SHRINE.x, 0.4, SHRINE.z);
-      return;
-    }
-    if (camLock === "tide" || camLock === "compass") {
-      PE.camera.position.set(POOLS.x - 4, 2.4, POOLS.z + 4);
-      PE.camera.lookAt(POOLS.x, 0.8, POOLS.z);
-      return;
-    }
-    if (boating || camLock === "arrival") {
-      PE.camera.position.set(9, 4.2, -5);
-      PE.camera.lookAt(0, 1.4, 18);
-      return;
-    }
+    if (camLock === "aerial" || camLock === "map") { aim(6, 28, -10, 0, 0, 12); return; }
+    if (camLock === "phone") { aim(6, 6.5, -2, 0.4, 0.4, 10); return; }
+    if (interior || camLock === "lesson" || camLock === "math") { aim(ROOM.x + 2.4, 1.8, ROOM.z + 3.4, ROOM.x, 1.05, ROOM.z - 1.4); return; }
+    if (camLock === "shrine") { aim(SHRINE.x + 3.6, 2.4, SHRINE.z + 3.6, SHRINE.x, 0.45, SHRINE.z); return; }
+    if (camLock === "compass") { aim(POOLS.x + 0.2, 1.7, POOLS.z + 3.6, POOLS.x + 1.4, 1.05, POOLS.z); return; }
+    if (camLock === "tide") { aim(POOLS.x + 0.2, 1.8, POOLS.z + 2.8, POOLS.x + 1.6, 1.25, POOLS.z + 0.2); return; }
+    if (boating || camLock === "arrival") { aim(6, 7.2, -2, 0.5, 0.35, 12); return; }
     const yaw = PE.princess.rotation.y || 0;
     const backX = Math.sin(yaw);
     const backZ = Math.cos(yaw);
-    PE.camera.position.set(p.x - backX * 5.2, p.y + 2.3, p.z - backZ * 5.2);
-    PE.camera.lookAt(p.x, p.y + 1.1, p.z);
+    aim(p.x - backX * 5.2, p.y + 2.3, p.z - backZ * 5.2, p.x, p.y + 1.1, p.z);
   }
   function paintLog() {
     const el = document.getElementById("v56-log");
@@ -795,8 +842,10 @@
     const s = document.createElement("style");
     s.id = "v56-css";
     s.textContent = [
-      "#v56-card,#v56-lesson,#v56-log{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(560px,94vw);max-height:46vh;overflow:auto;background:#fffaf2;border:5px solid #2f9fd4;border-radius:16px;padding:12px;z-index:46;display:none;font:700 18px Trebuchet MS,sans-serif;color:#14344a}",
+      "#v56-card,#v56-lesson,#v56-log{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(560px,94vw);max-height:72vh;overflow:auto;background:#fffaf2;border:5px solid #2f9fd4;border-radius:16px;padding:12px;z-index:46;display:none;font:700 18px Trebuchet MS,sans-serif;color:#14344a}",
       "#v56-card.show,#v56-lesson.show,#v56-log.show{display:block}",
+      "#v56-log h2,#v56-card h2,#v56-lesson h2{margin:0 0 4px}",
+      "#v56-log p,#v56-card p,#v56-lesson p{margin:4px 0}",
       "#v56-card button,#v56-lesson button,#v56-log button{display:block;width:100%;margin:6px 0;min-height:48px;border:3px solid #1f6f8a;background:#fff;border-radius:12px;font:700 18px Trebuchet MS,sans-serif}",
       "#v56-map{position:fixed;inset:0;z-index:40;background:rgba(20,50,70,.35);display:none;align-items:center;justify-content:center}",
       "#v56-map canvas{touch-action:none}",
@@ -840,6 +889,11 @@
   function onCard(ev) {
     const t = ev.target;
     if (!card) return;
+    if (card.kind === "menu" && t.dataset.menu) {
+      hideCard();
+      openLesson(t.dataset.menu);
+      return;
+    }
     if (card.kind === "chart" && t.dataset.chart != null) {
       if (+t.dataset.chart === 0) {
         questDone("chart");
@@ -887,8 +941,8 @@
     g.font = "700 22px Trebuchet MS, sans-serif";
     g.fillStyle = "#14344a";
     g.fillText("Coral Cove", 40, 40);
-    g.fillText("You", 300, 250);
-    [["Harbor", 250, 300], ["Tide pools", 430, 200], ["Map house", 300, 120], ["Shell garden", 160, 240]].forEach((p) => g.fillText(p[0], p[1], p[2]));
+    g.fillText("You", 470, 300);
+    [["Harbor", 250, 360], ["Tide pools", 450, 140], ["Map house", 250, 80], ["Shell garden", 40, 250]].forEach((p) => g.fillText(p[0], p[1], p[2]));
   }
   function openMap() {
     css();
@@ -903,9 +957,9 @@
       if (mode === "cove") {
         frameCam();
         if (PE.scene.fog) {
-          PE.scene.fog.color.set("#c5eaf6");
-          PE.scene.fog.near = 48;
-          PE.scene.fog.far = 140;
+          PE.scene.fog.color.set("#b7e6f6");
+          PE.scene.fog.near = 80;
+          PE.scene.fog.far = 220;
         }
         if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#7ec8ea");
         if (renderer.setClearColor) renderer.setClearColor("#7ec8ea");
@@ -989,6 +1043,7 @@
     look: (name) => {
       camLock = name;
       if (name === "lesson" || name === "math") setInterior(true);
+      else if (interior) setInterior(false);
       frameCam();
       const raw = PE.renderer && PE.renderer._v54raw;
       if (raw) raw(PE.scene, PE.camera);

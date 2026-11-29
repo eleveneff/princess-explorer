@@ -44,25 +44,14 @@ await page.evaluate(() => {
 });
 await new Promise((r) => setTimeout(r, 1200));
 async function glSnap(name, fn) {
-  const url = await page.evaluate((code) => {
+  await page.evaluate((code) => {
     eval(code);
-    const PE = window.PrincessExplorer;
-    const gl = PE.renderer.getContext();
-    const w = gl.drawingBufferWidth;
-    const h = gl.drawingBufferHeight;
-    const pix = new Uint8Array(w * h * 4);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pix);
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    const g = c.getContext("2d");
-    const img = g.createImageData(w, h);
-    for (let y = 0; y < h; y++) img.data.set(pix.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
-    g.putImageData(img, 0, 0);
-    return c.toDataURL("image/png");
+    document.querySelectorAll("div").forEach((el) => {
+      if ((el.textContent || "").indexOf("Welcome!") >= 0 && el.children.length < 6) el.style.display = "none";
+    });
   }, "(" + fn.toString() + ")()");
-  fs.writeFileSync(path.join(shot, name), Buffer.from(url.split(",")[1], "base64"));
+  await new Promise((r) => setTimeout(r, 300));
+  await page.screenshot({ path: path.join(shot, name) });
 }
 await glSnap("cove-arrival.png", () => window.PrincessExplorer.v56.look("arrival"));
 await glSnap("cove-lagoon.png", () => window.PrincessExplorer.v56.look("aerial"));
@@ -103,7 +92,34 @@ await glSnap("cove-shrine.png", () => {
   PE.v56.look("shrine");
 });
 await page.setViewport({ width: 390, height: 360, deviceScaleFactor: 1 });
-await glSnap("cove-phone.png", () => window.PrincessExplorer.v56.look("phone"));
+await glSnap("cove-phone.png", () => {
+  ["v56-log", "v56-card", "v56-lesson", "v56-map"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) { el.classList.remove("show"); el.style.display = "none"; }
+  });
+  window.PrincessExplorer.v56.look("phone");
+});
+const pace = await page.evaluate(() => new Promise((resolve) => {
+  const PE = window.PrincessExplorer;
+  PE.v56.look("arrival");
+  const samples = [];
+  let last = performance.now();
+  let n = 0;
+  function frame(t) {
+    samples.push(t - last);
+    last = t;
+    if (PE.renderer) PE.renderer.render(PE.scene, PE.camera);
+    n += 1;
+    if (n < 30) requestAnimationFrame(frame);
+    else {
+      const dts = samples.slice(4);
+      const avg = dts.reduce((a, b) => a + b, 0) / dts.length;
+      resolve({ fps: Math.round(1000 / avg), calls: PE.renderer.info.render.calls });
+    }
+  }
+  requestAnimationFrame(frame);
+}));
+console.log("cove fps", pace.fps, "draw calls", pace.calls);
 console.log("cove shots written");
 await browser.close();
 server.close();

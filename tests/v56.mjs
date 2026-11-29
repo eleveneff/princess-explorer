@@ -153,6 +153,29 @@ const math = await fresh.evaluate(() => {
 check("a second set the same day pays 0", math.pays.every((n) => n === 0) && math.score === math.before, JSON.stringify(math.pays));
 check("the shell shrine adds 0 coins", math.shrine === true && math.score === math.shrineScore, JSON.stringify(math));
 
+const sets = await fresh.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  function run(which) {
+    const before = PE.state().score;
+    PE.v56.openLesson(which);
+    const asked = [PE.v56.lesson().shown.prompt];
+    const wrong = PE.v56.lesson().shown.choices.findIndex((_, i) => i !== PE.v56.lesson().shown.answer);
+    const miss = PE.v56.answer(wrong < 0 ? 1 : wrong);
+    document.getElementById("v56-next").click();
+    const practice = PE.v56.answer(PE.v56.lesson().practice.answer);
+    const pays = [];
+    while (PE.v56.lesson()) {
+      asked.push(PE.v56.lesson().shown.prompt);
+      const row = PE.v56.answer(PE.v56.lesson().shown.answer);
+      if (row.pay != null) pays.push(row.pay);
+    }
+    return { before, score: PE.state().score, pays, tutorial: miss.tutorial === true, practice: practice.pay, asked };
+  }
+  return { shells: run("shells"), depths: run("depths") };
+});
+check("shell skip-counting teaches and the practice pays 0", sets.shells.tutorial && sets.shells.practice === 0 && sets.shells.score === sets.shells.before && sets.shells.asked.some((t) => /5, 10, 15/.test(t)) && sets.shells.asked.some((t) => /Half of 8/.test(t)), JSON.stringify(sets.shells.asked));
+check("place-value depths teach 26 and pay 0 on a later set", sets.depths.tutorial && sets.depths.practice === 0 && sets.depths.pays.every((n) => n === 0) && sets.depths.score === sets.depths.before && sets.depths.asked.some((t) => /2 tens and 6 ones/.test(t)), JSON.stringify(sets.depths.asked));
+
 const room = await fresh.evaluate(() => {
   const PE = window.PrincessExplorer;
   const THREE = PE.gfx43.THREE;

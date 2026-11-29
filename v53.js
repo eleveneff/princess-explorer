@@ -1624,7 +1624,8 @@
     }
     if (!c.inCastle) {
       const p = PE.princess.position;
-      if (Math.abs(p.x) < 3 && p.z > 11.55 && p.z < 13.2) c.enterCastle();
+      const cove = PE.v56 && PE.v56.world && PE.v56.world() === "cove";
+      if (!cove && Math.abs(p.x) < 3 && p.z > 11.55 && p.z < 13.2) c.enterCastle();
       anchor = null;
       if (panorama) panorama.visible = false;
       if (cloaked.length) cloakWorld(false);
