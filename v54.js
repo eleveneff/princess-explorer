@@ -7,6 +7,8 @@
   const EDGE = 64;
   const HALF = 3.4;
   const MOAT = { x: 0, z: -1, mid: 9.94 };
+  const BASIN = { x: 2, z: 68, r: 6.4 };
+  const CRUISE = 11.25;
 
   function saveBag() {
     const s = PE.state();
@@ -154,6 +156,35 @@
     return mesh;
   }
 
+  function rideMap(url, rx, ry) {
+    const t = new THREE.TextureLoader().load(url);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+    t.repeat.set(rx || 1, ry || 1);
+    return t;
+  }
+  function waterSheet() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#1c7eab";
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 16; i++) {
+      g.strokeStyle = i % 2 ? "rgba(214,246,255,0.45)" : "rgba(8,62,96,0.28)";
+      g.lineWidth = 3;
+      g.beginPath();
+      for (let x = 0; x <= 256; x += 8) {
+        const y = 16 + i * 15 + Math.sin(x * 0.07 + i) * 5;
+        if (x) g.lineTo(x, y); else g.moveTo(x, y);
+      }
+      g.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+    t.repeat.set(3, 6);
+    return t;
+  }
   function grassTexture() {
     const c = document.createElement("canvas");
     c.width = c.height = 1024;
@@ -217,9 +248,11 @@
     root.add(lawn);
     root.add(ribbon(samples, HALF + 1.3, 0.08, "#6e9a55", "v54-bank"));
     root.add(ribbon(samples, HALF * 0.72, 0.12, "#1d6d8a", "v54-bed"));
-    const water = ribbon(samples, HALF, 0.2, "#7fd4ee", "v54-water");
+    const water = ribbon(samples, HALF, 0.2, "#1f6f99", "v54-water");
     water.material.transparent = true;
-    water.material.opacity = 0.92;
+    water.material.opacity = 0.94;
+    water.material.map = waterSheet();
+    root.userData.waterMat = water.material;
     root.add(water);
     dressBanks();
 
@@ -228,8 +261,8 @@
     frost.s.lock = "frost";
     cove.s.lock = "cove";
 
-    const archWood = new THREE.MeshLambertMaterial({ color: "#c4b49a" });
-    const archStone = new THREE.MeshLambertMaterial({ color: "#c4b49a" });
+    const archWood = new THREE.MeshLambertMaterial({ color: "#ffffff", map: rideMap("assets/frost/wood.jpg", 2, 1), side: THREE.DoubleSide });
+    const archStone = new THREE.MeshLambertMaterial({ color: "#ffffff", map: rideMap("assets/frost/rock.jpg", 2, 1) });
     const woodPos = [];
     const woodIdx = [];
     const stonePos = [];
@@ -339,16 +372,26 @@
     frostMere.position.set(-46, 0.22, -52);
     frostMere.name = "v54-frostmere";
     root.add(frostMere);
-    const coveSand = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshLambertMaterial({ color: "#f0d2a4" }));
+    const coveSand = new THREE.Mesh(new THREE.CircleGeometry(9.2, 28), new THREE.MeshLambertMaterial({ map: rideMap("assets/ride/coral-gravel.jpg", 3, 3), color: "#ffffff" }));
     coveSand.rotation.x = -Math.PI / 2;
-    coveSand.position.set(2, 0.21, 62);
+    coveSand.position.set(BASIN.x, 0.16, BASIN.z);
     coveSand.name = "v54-cove";
     root.add(coveSand);
+    const basinWater = new THREE.Mesh(new THREE.CircleGeometry(BASIN.r + 0.35, 28), water.material);
+    basinWater.rotation.x = -Math.PI / 2;
+    basinWater.position.set(BASIN.x, 0.22, BASIN.z);
+    basinWater.name = "v54-basin";
+    root.add(basinWater);
+    const coveDock = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 2.6), new THREE.MeshLambertMaterial({ map: rideMap("assets/frost/wood.jpg", 1, 2), color: "#ffffff" }));
+    coveDock.position.set(BASIN.x + BASIN.r + 1.1, 0.32, BASIN.z);
+    coveDock.name = "v54-cove-dock";
+    root.add(coveDock);
     const frostSign = signBoard("Aurora Gate\nFrostmere");
     frostSign.position.set(-32, 1.5, -42);
     root.add(frostSign);
-    const coveSign = signBoard("Coral Cove\nA later kingdom");
-    coveSign.position.set(10, 1.6, 58);
+    const coveSign = signBoard("Coral Cove\nCircle the basin");
+    coveSign.position.set(BASIN.x + 8.4, 1.6, BASIN.z + 1.2);
+    coveSign.name = "v54-cove-sign";
     root.add(coveSign);
 
     plantLawn();
@@ -582,33 +625,56 @@
   }
 
   const goods = [];
+  function floatFind(name, kind, color, x, z, side) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), new THREE.MeshLambertMaterial({ color }));
+    if (Math.hypot(x - BASIN.x, z - BASIN.z) < BASIN.r) mesh.position.set(x, 0.48, z);
+    else {
+      const hit = nearest(x, z);
+      mesh.position.set(hit.s.x + hit.s.nx * side, 0.48, hit.s.z + hit.s.nz * side);
+    }
+    mesh.name = name;
+    mesh.userData.kind = kind;
+    const found = saveBag().finds;
+    if (found && found[name]) mesh.visible = false;
+    root.add(mesh);
+    goods.push(mesh);
+  }
   function pickups() {
-    [[-16, -16], [15, 20], [10, 44]].forEach((p, i) => {
-      const hit = nearest(p[0], p[1]);
-      const side = i % 2 ? 1.4 : -1.4;
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshLambertMaterial({ color: ["#f4d35a", "#f7b7d8", "#d7ecff"][i] }));
-      mesh.position.set(hit.s.x + hit.s.nx * side, 0.4, hit.s.z + hit.s.nz * side);
-      mesh.name = "v54-pickup-" + i;
-      mesh.userData.kind = ["lily", "ribbon", "letter"][i];
-      root.add(mesh);
-      goods.push(mesh);
-    });
+    floatFind("v54-pickup-0", "lily", "#f4b4d0", -16, -16, -1.5);
+    floatFind("v54-pickup-1", "ribbon", "#f7b7d8", 15, 20, 1.45);
+    floatFind("v54-pickup-2", "letter", "#d7ecff", 10, 44, -1.45);
+    floatFind("v54-lily-1", "lily", "#ffe27a", -34, -42, 1.5);
+    floatFind("v54-lily-2", "lily", "#f4b4d0", 16, 28, -1.5);
+    floatFind("v54-lily-3", "lily", "#fff6c8", BASIN.x + 3.1, BASIN.z + 0.4, 0);
   }
 
-  const stones = [];
+  const hazards = [];
   function rocks() {
-    [[-26, -34], [19, 18], [13, 34]].forEach((p, i) => {
+    const spots = [[-26, -34, -1.2, "rock"], [19, 18, 1.2, "rock"], [13, 34, -1.25, "log"], [6, 52, 1.15, "log"]];
+    const rockList = [];
+    const logList = [];
+    spots.forEach((p) => {
       const hit = nearest(p[0], p[1]);
-      const side = i % 2 ? 1.15 : -1.15;
-      const rock = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshLambertMaterial({ color: "#8d8478" }));
-      rock.scale.set(1, 0.6, 1.3);
-      rock.position.set(hit.s.x + hit.s.nx * side, 0.28, hit.s.z + hit.s.nz * side);
-      rock.name = "v54-rock-" + i;
-      rock.userData.side = side;
-      rock.userData.u = hit.s.u;
-      root.add(rock);
-      stones.push(rock);
+      hazards.push({ u: hit.s.u, side: p[2], kind: p[3] });
+      const item = { x: hit.s.x + hit.s.nx * p[2], z: hit.s.z + hit.s.nz * p[2], yaw: Math.atan2(hit.s.tx, hit.s.tz) };
+      (p[3] === "log" ? logList : rockList).push(item);
     });
+    const dummy = new THREE.Object3D();
+    function pile(list, geo, mat, name, rock) {
+      if (!list.length) return;
+      const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((item, i) => {
+        dummy.position.set(item.x, rock ? 0.32 : 0.28, item.z);
+        dummy.rotation.set(rock ? 0.2 : Math.PI / 2, item.yaw, rock ? 0 : 0);
+        dummy.scale.set(1, rock ? 0.72 : 1, rock ? 1.25 : 1);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      });
+      mesh.name = name;
+      root.add(mesh);
+    }
+    pile(rockList, new THREE.SphereGeometry(0.52, 12, 10), new THREE.MeshLambertMaterial({ map: rideMap("assets/ride/mossy-rock.jpg", 1, 1), color: "#ffffff" }), "v54-rocks", true);
+    pile(logList, new THREE.CylinderGeometry(0.2, 0.22, 1.5, 10), new THREE.MeshLambertMaterial({ map: rideMap("assets/frost/wood.jpg", 1, 1), color: "#ffffff" }), "v54-logs", false);
   }
 
     function linkPaths() {
@@ -750,56 +816,224 @@
   }
 
   let lastSteer = 0;
+  function ease(current, target, dt) {
+    const cap = 28 * dt;
+    const d = target - current;
+    if (Math.abs(d) <= cap) return target;
+    return current + Math.sign(d) * cap;
+  }
+  function holdLock(stop) {
+    if (river.held) return;
+    river.held = true;
+    const frostU = samples[lockIndex("frost")].u;
+    const coveU = samples[lockIndex("cove")].u;
+    const id = Math.abs(frostU - stop) <= Math.abs(coveU - stop) ? "frost" : "cove";
+    if (coins() < 20) prompt("The lock is 20 coins.");
+    else if (PE.learn && PE.learn.lock && !(PE.learn.ui.open && PE.learn.ui.open())) PE.learn.lock.open(id);
+  }
   function steer(dt) {
     if (!river || !PE.care.boat.on()) return;
     if (PE.learn && PE.learn.ui && PE.learn.ui.open && PE.learn.ui.open()) return;
     lastSteer = performance.now();
     const a = axes();
-    let side = Math.max(-2.1, Math.min(2.1, river.side + a.side * 2.2 * dt));
-    let u = river.u + a.fwd * (7.5 / totalDist) * dt;
-    const stop = blockedU(u, a.fwd);
-    if (stop != null) {
-      u = stop;
-      if (!river.held) {
-        river.held = true;
-        const frostU = samples[lockIndex("frost")].u;
-        const coveU = samples[lockIndex("cove")].u;
-        const id = Math.abs(frostU - stop) <= Math.abs(coveU - stop) ? "frost" : "cove";
-        if (coins() < 20) prompt("The lock is 20 coins.");
-        else if (PE.learn && PE.learn.lock && !(PE.learn.ui.open && PE.learn.ui.open())) PE.learn.lock.open(id);
-      }
-    } else river.held = false;
-    stones.forEach((rock) => {
-      if (Math.abs(rock.userData.u - u) < 0.015 && Math.abs(rock.userData.side - side) < 0.7) {
-        side += rock.userData.side > 0 ? -0.35 : 0.35;
-        u = river.u;
-      }
-    });
-    river.u = Math.max(0, Math.min(1, u));
-    river.side = side;
-    const pose = poseOf(river.u, river.side);
-    river.yaw = pose.yaw;
+    if (river.basin) steerBasin(a, dt);
+    else steerRibbon(a, dt);
+    const pose = boatPose();
     applyPose(pose);
     scoop(pose);
-    if (!shot) frameBoat(pose);
+    if (!shot) presentChase();
+  }
+  function steerRibbon(a, dt) {
+    river.yawOff = Math.max(-1.05, Math.min(1.05, (river.yawOff || 0) + a.side * 1.35 * dt));
+    river.cruise = ease(river.cruise || 0, a.fwd * CRUISE, dt);
+    const along = sampleAt(river.u);
+    let u = river.u + Math.cos(river.yawOff) * (river.cruise * dt) / totalDist;
+    const stop = blockedU(u, river.cruise >= 0 ? 1 : -1);
+    if (stop != null) {
+      u = stop;
+      river.cruise = 0;
+      holdLock(stop);
+    } else river.held = false;
+    let side = river.side || 0;
+    side += Math.sin(river.yawOff) * river.cruise * dt * 0.55;
+    hazards.forEach((h) => {
+      if (Math.abs(h.u - u) < 0.012 && Math.abs(h.side - side) < 0.85) {
+        side += h.side >= 0 ? -0.5 : 0.5;
+        u = river.u - Math.sign(river.cruise || 1) * 0.006;
+        river.cruise *= 0.15;
+      }
+    });
+    side = Math.max(-2.1, Math.min(2.1, side));
+    if (Math.abs(side) > 2.02) river.yawOff *= 0.4;
+    if (u > 0.992 && river.cruise > 0.8 && saveBag().cove) {
+      const mouth = samples[samples.length - 1];
+      river.basin = true;
+      river.x = mouth.x;
+      river.z = Math.min(BASIN.z, mouth.z + 1.2);
+      river.yaw = Math.atan2(mouth.tx, mouth.tz);
+      river.u = 1;
+      river.side = 0;
+      return;
+    }
+    river.u = Math.max(0, Math.min(1, u));
+    river.side = side;
+    river.yaw = Math.atan2(along.tx, along.tz) + river.yawOff;
+  }
+  function steerBasin(a, dt) {
+    river.yaw = (river.yaw || 0) + a.side * 1.55 * dt;
+    river.cruise = ease(river.cruise || 0, a.fwd * CRUISE, dt);
+    river.x += Math.sin(river.yaw) * river.cruise * dt;
+    river.z += Math.cos(river.yaw) * river.cruise * dt;
+    const dx = river.x - BASIN.x;
+    const dz = river.z - BASIN.z;
+    const dist = Math.hypot(dx, dz) || 0.001;
+    if (dist > BASIN.r) {
+      river.x = BASIN.x + (dx / dist) * BASIN.r;
+      river.z = BASIN.z + (dz / dist) * BASIN.r;
+      river.cruise *= 0.9;
+    }
+    const mouth = samples[samples.length - 1];
+    if (Math.hypot(river.x - mouth.x, river.z - mouth.z) < 2.5 && river.cruise < -0.7) {
+      river.basin = false;
+      river.u = mouth.u;
+      river.side = 0;
+      river.yawOff = 0;
+      river.cruise = -2;
+    }
+  }
+  function boatPose() {
+    if (river.basin) return { x: river.x, z: river.z, yaw: river.yaw || 0, u: 1 };
+    const pose = poseOf(river.u, river.side || 0);
+    pose.yaw = river.yaw || pose.yaw;
+    return pose;
   }
 
-  function frameBoat(pose) {
-    const back = 8.2, lift = 4.2;
+  function lagCam(pose, speed, dt) {
+    if (!PE.camera || !pose) return;
+    const t = Math.max(0, Math.min(1, speed / CRUISE));
+    const back = 9.2 + t * 1.6;
+    const lift = 6.2 + t * 0.6;
     const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
-    PE.camera.position.set(pose.x - tx * back + tz * 3.2, lift, pose.z - tz * back - tx * 3.2);
-    PE.camera.lookAt(pose.x + tx * 2, 1.4, pose.z + tz * 2);
+    const want = { x: pose.x - tx * back + tz * 1.8, y: lift, z: pose.z - tz * back - tx * 1.8 };
+    if (river && !river.basin) {
+      const s = sampleAt(river.u);
+      const lateral = (want.x - s.x) * s.nx + (want.z - s.z) * s.nz;
+      const limit = 2.2;
+      if (Math.abs(lateral) > limit) {
+        const over = Math.abs(lateral) - limit;
+        want.x -= Math.sign(lateral) * s.nx * over;
+        want.z -= Math.sign(lateral) * s.nz * over;
+      }
+    }
+    const cam = PE.camera.userData;
+    if (!cam.v54lag) cam.v54lag = { x: want.x, y: want.y, z: want.z };
+    const k = 1 - Math.exp(-4.2 * (dt || 0.016));
+    cam.v54lag.x += (want.x - cam.v54lag.x) * k;
+    cam.v54lag.y += (want.y - cam.v54lag.y) * k;
+    cam.v54lag.z += (want.z - cam.v54lag.z) * k;
+    PE.camera.position.set(cam.v54lag.x, cam.v54lag.y, cam.v54lag.z);
+    PE.camera.lookAt(pose.x + tx * 2.6, 1.35, pose.z + tz * 2.6);
+    if (!cam.v54fov) cam.v54fov = PE.camera.fov;
+    const fov = cam.v54fov + t * 8;
+    if (Math.abs(PE.camera.fov - fov) > 0.25) {
+      PE.camera.fov = fov;
+      PE.camera.updateProjectionMatrix();
+    }
+    cam.v54chase = 1;
+    nudgeLens(pose);
+  }
+  const lensBox = new THREE.Box3();
+  const lensSize = new THREE.Vector3();
+  function lensGap() {
+    const cam = PE.camera.position;
+    let best = 1e9;
+    PE.scene.traverse((o) => {
+      if (!o.isMesh || !o.visible || !o.geometry) return;
+      let p = o;
+      while (p) {
+        if (p === PE.princess || p.name === "v54-ride-swan" || p.name === "v54-water" || p.name === "v54-lawn" || p.name === "v54-bed" || p.name === "v54-bank" || p.name === "v54-basin") return;
+        p = p.parent;
+      }
+      lensBox.setFromObject(o);
+      if (lensBox.isEmpty()) return;
+      lensBox.getSize(lensSize);
+      if (Math.max(lensSize.x, lensSize.y, lensSize.z) > 24) return;
+      const gap = lensBox.distanceToPoint(cam);
+      if (gap < best) best = gap;
+    });
+    return best;
+  }
+  function nudgeLens(pose) {
+    const aim = new THREE.Vector3(pose.x, PE.camera.position.y, pose.z);
+    for (let n = 0; n < 4; n++) {
+      if (lensGap() >= 0.7) break;
+      const y = PE.camera.position.y;
+      PE.camera.position.lerp(aim, 0.22);
+      PE.camera.position.y = y;
+    }
+    const lag = PE.camera.userData.v54lag;
+    if (lag) {
+      lag.x = PE.camera.position.x;
+      lag.y = PE.camera.position.y;
+      lag.z = PE.camera.position.z;
+    }
+  }
+  function presentChase() {
+    if (!PE.camera) return;
+    const hold = PE.camera.userData.v54holdCam;
+    if (hold) {
+      if (river) applyPose(boatPose());
+      if (rideSwan) rideSwan.visible = true;
+      PE.camera.position.set(hold.x, hold.y, hold.z);
+      THREE.Object3D.prototype.lookAt.call(PE.camera, hold.lx, hold.ly, hold.lz);
+      return;
+    }
+    if (shot) return;
+    if (PE.v55 && PE.v55.world && PE.v55.world() === "frostmere") return;
+    const on = PE.care.boat.on && PE.care.boat.on();
+    const castle = PE.v3 && PE.v3.castle;
+    if (on && castle && castle.inCastle && castle.exitCastle) castle.exitCastle();
+    if (!on && castle && castle.inCastle) return;
+    if (on && river) {
+      lagCam(boatPose(), Math.abs(river.cruise || 0), 0.016);
+      return;
+    }
+    if (on && PE.princess) {
+      lagCam({ x: PE.princess.position.x, z: PE.princess.position.z, yaw: PE.princess.rotation.y || 0 }, 4, 0.016);
+      return;
+    }
+    if (PE.camera.userData.v54chase) walkCam();
+  }
+  function walkCam() {
+    if (!PE.camera) return;
+    const cam = PE.camera.userData;
+    cam.v54chase = 0;
+    cam.v54lag = null;
+    if (cam.v54fov && PE.camera.fov !== cam.v54fov) {
+      PE.camera.fov = cam.v54fov;
+      PE.camera.updateProjectionMatrix();
+    }
+    if (PE.setCam) PE.setCam(0, 8, 11.5);
+    if (PE.snapCamera) PE.snapCamera();
   }
 
   function scoop(pose) {
     if (!pose) return saveBag().found || 0;
     goods.forEach((item) => {
-      if (!item.visible) return;
-      if (Math.hypot(item.position.x - pose.x, item.position.z - pose.z) < 1.4) {
-        item.visible = false;
+      if (item.userData.pop) return;
+      const v0 = saveBag();
+      if (v0.finds && v0.finds[item.name]) return;
+      if (Math.hypot(item.position.x - pose.x, item.position.z - pose.z) < 1.45) {
+        item.userData.pop = 0.28;
         const v = saveBag();
-        v.found = (v.found || 0) + 1;
-        if (PE.save) PE.save();
+        if (!v.finds || typeof v.finds !== "object") v.finds = {};
+        if (!v.finds[item.name]) {
+          v.finds[item.name] = item.userData.kind || "find";
+          v.found = (v.found || 0) + 1;
+          const lilies = goods.filter((g) => g.userData.kind === "lily");
+          if (lilies.length && lilies.every((g) => v.finds[g.name])) v.finds.line = 1;
+          if (PE.save) PE.save();
+        }
       }
     });
     return saveBag().found || 0;
@@ -841,18 +1075,21 @@
 
   function startRiver(u) {
     if (!PE.care.boat.on()) return { ok: false, reason: "dock" };
-    river = { u: u == null ? nearest(10, 6).s.u : u, side: 0, yaw: 0 };
-    const pose = poseOf(river.u, 0);
+    const uu = u == null ? nearest(10, 6).s.u : u;
+    const pose = poseOf(uu, 0);
+    river = { u: uu, side: 0, yaw: pose.yaw, yawOff: 0, cruise: 0, basin: false, x: pose.x, z: pose.z, held: false };
     applyPose(pose);
     return { ok: true, u: river.u };
   }
 
   function stopRiver() {
+    const was = !!river;
     river = null;
     prompt("");
     if (rideSwan) rideSwan.visible = false;
     const boat = PE.scene.getObjectByName("care-swan-boat");
     if (boat) boat.visible = true;
+    if (was && !(PE.care.boat.on && PE.care.boat.on())) walkCam();
   }
 
   if (PE.gate && PE.gate.step && !PE.gate._v54) {
@@ -867,6 +1104,23 @@
 
   function loop() {
     if (river && performance.now() - lastSteer > 50 && !shot) steer(0.016);
+    const mat = root.userData.waterMat;
+    if (mat && mat.map) mat.map.offset.y = (performance.now() / 4000) % 1;
+    goods.forEach((item) => {
+      const got = saveBag().finds && saveBag().finds[item.name];
+      if (got) {
+        if (item.userData.pop) {
+          item.userData.pop -= 0.016;
+          item.scale.setScalar(1 + Math.max(0, item.userData.pop) * 3);
+          item.position.y += 0.02;
+        }
+        if (!item.userData.pop || item.userData.pop <= 0) item.visible = false;
+        return;
+      }
+      item.visible = true;
+      item.rotation.y += item.userData.kind === "lily" ? 0.04 : 0.02;
+      item.position.y = 0.48 + Math.sin(performance.now() / 280 + item.position.x) * 0.07;
+    });
     if (shot) placeShot(shot);
     if (PE.care.boat.on() && !river) {
       const p = PE.princess.position;
@@ -1095,9 +1349,14 @@
     const profile = [
       [0.05, 0.02], [0.55, 0.08], [0.92, 0.22], [1.05, 0.4], [0.95, 0.55], [0.55, 0.66], [0.22, 0.7]
     ].map(([x, y]) => new THREE.Vector2(x, y));
+    const shade = new THREE.Mesh(new THREE.CircleGeometry(1.15, 20), new THREE.MeshBasicMaterial({ color: "#16384a", transparent: true, opacity: 0.55, depthWrite: false }));
+    shade.rotation.x = -Math.PI / 2;
+    shade.position.set(0, 0.05, 0.1);
+    shade.scale.set(1, 1.35, 1);
+    g.add(shade);
     const hull = new THREE.Mesh(new THREE.LatheGeometry(profile, 20), white);
-    hull.scale.set(1.05, 0.85, 1.7);
-    hull.position.set(0, 0.02, -0.05);
+    hull.scale.set(1.15, 0.9, 1.85);
+    hull.position.set(0, 0.08, -0.05);
     hull.name = "v54-swan-hull";
     g.add(hull);
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.55), seatMat);
@@ -1132,7 +1391,7 @@
     const eyeL = eye.clone();
     eyeL.position.x = -0.1;
     g.add(eye, eyeL);
-    g.scale.set(1.15, 1.15, 1.15);
+    g.scale.set(2.05, 2.05, 2.05);
     g.renderOrder = 8;
     g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
     g.visible = false;
@@ -1172,8 +1431,17 @@
         if (top !== PE.scene) groups.add(top);
       });
       groups.forEach((g) => {
+        if (g.name === "v54-world" || g.name === "v55-world") return;
         g.visible = true;
-        g.traverse((c) => { if (c.isMesh && shell.indexOf(c) < 0) c.visible = false; });
+        g.traverse((c) => {
+          if (!c.isMesh || shell.indexOf(c) >= 0) return;
+          let p = c, ride = false;
+          while (p) {
+            if (p.name === "v54-world" || p.name === "v55-world") ride = true;
+            p = p.parent;
+          }
+          if (!ride) c.visible = false;
+        });
       });
     }
     shell.forEach((o) => {
@@ -1212,6 +1480,10 @@
   function placeShot(name) {
     const cam = PE.camera;
     if (!cam) return;
+    if (cam.userData.v54fov && cam.fov !== cam.userData.v54fov) {
+      cam.fov = cam.userData.v54fov;
+      cam.updateProjectionMatrix();
+    }
     showOutdoors();
     if (rideSwan && name !== "bridge") rideSwan.visible = false;
     paintSky();
@@ -1304,6 +1576,7 @@
     let painting = false;
     renderer.render = function (scene, camera) {
       if (painting) return render(scene, camera);
+      presentChase();
       tameLabels();
       const indoors = PE.v3 && PE.v3.castle && PE.v3.castle.inCastle;
       if (!indoors) {
@@ -1336,6 +1609,34 @@
     };
     renderer._v54 = 1;
   }
+  function bindJoy() {
+    const joy = document.getElementById("joy");
+    const knob = document.getElementById("joy-knob");
+    if (!joy || !knob || joy._v54) return;
+    joy._v54 = 1;
+    joy.style.touchAction = "none";
+    let id = null;
+    function set(clientX, clientY) {
+      const r = joy.getBoundingClientRect();
+      let x = clientX - (r.left + r.width / 2);
+      let y = clientY - (r.top + r.height / 2);
+      const h = Math.hypot(x, y) || 1;
+      const max = 46;
+      if (h > max) { x *= max / h; y *= max / h; }
+      knob.style.transform = "translate(" + x.toFixed(1) + "px, " + y.toFixed(1) + "px)";
+    }
+    function clear() { id = null; knob.style.transform = ""; }
+    joy.addEventListener("pointerdown", (e) => {
+      id = e.pointerId;
+      try { joy.setPointerCapture(e.pointerId); } catch (err) { /* already captured */ }
+      set(e.clientX, e.clientY);
+    });
+    joy.addEventListener("pointermove", (e) => { if (e.pointerId === id) set(e.clientX, e.clientY); });
+    joy.addEventListener("pointerup", clear);
+    joy.addEventListener("pointercancel", clear);
+  }
+  document.querySelectorAll("canvas").forEach((c) => { c.style.touchAction = "none"; });
+  bindJoy();
   buildWorld();
   hookRender();
   requestAnimationFrame(loop);
@@ -1348,12 +1649,14 @@
     start: startRiver,
     stop: stopRiver,
     riding: () => !!river,
-    pose: () => (river ? Object.assign(poseOf(river.u, river.side), { side: river.side }) : null),
+    pose: () => (river ? Object.assign(boatPose(), { side: river.side || 0, basin: !!river.basin, cruise: river.cruise || 0 }) : null),
     axes,
     press: (code, down) => { keys[code] = !!down; },
     steer,
     found: () => saveBag().found || 0,
-    grab: () => scoop(river ? poseOf(river.u, river.side) : null),
+    passport: () => !!(saveBag().finds && saveBag().finds.line),
+    chase: () => !!(PE.camera && PE.camera.userData.v54chase),
+    grab: () => scoop(river ? boatPose() : null),
     bag: saveBag,
     look,
     release: () => { shot = null; },

@@ -498,7 +498,8 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     if (mode === "gate" && gate) {
       const q = gate.qs[gate.i];
       const title = gate.id === "passage" ? "Secret passage" : gate.id === "frost" ? "Frost Lock" : gate.id === "cove" ? "Cove Lock" : ((PE.care.DEFS.find((d) => d.id === gate.id) || {}).name || "Build");
-      return head(title, `Question ${Math.min(gate.i + 1, gate.qs.length)} of ${gate.qs.length}`) + (q ? bodyQ(q) : "<p>Building…</p>") + pause;
+      const once = (gate.id === "frost" || gate.id === "cove") ? " 20 coins once, then the lock stays open." : "";
+      return head(title, `Question ${Math.min(gate.i + 1, gate.qs.length)} of ${gate.qs.length}.${once}`) + (q ? bodyQ(q) : "<p>Building…</p>") + pause;
     }
     return "";
   }
@@ -581,9 +582,13 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     const s = PE.state();
     if (s.v54 && s.v54[id]) return { ok: true, ready: true, score: coins() };
     if (coins() < 20) return { ok: false, reason: "short", score: coins() };
-    const skill = id === "frost" ? "reading" : "measure";
     const used = new Set();
-    const qs = [pick(skill, "confidence", used), pick(skill, "level", used), pick(skill, "stretch", used)];
+    let skill = "reading";
+    let qs = [pick("reading", "confidence", used), pick("reading", "level", used), pick("reading", "stretch", used)];
+    if (id === "cove") {
+      skill = "mixed";
+      qs = [pick("reading", "confidence", used), pick("measure", "level", used), pick("reading", "stretch", used)];
+    }
     gate = { id, qs, i: 0, misses: 0, price: 20 };
     example = null;
     openMode("gate");

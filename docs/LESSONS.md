@@ -46,3 +46,12 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Gluing indexed sphere parts together by their raw vertices turns an animal into shards. Turn each part into plain triangles first. Scaling a pine instance down near zero stretches it into a screen-filling polygon; move that tree underground instead.
 - The home Aurora Gate stands on the rim. A walking camera in the valley looks up at the tan peaks. Put the camera on the grass at the crest, with the path on that same pad, or the arch floats in a beige sky. Move the rim cones out past the approach. A camera inside a peak mesh clears to the beige room color.
 - Animal parts need high segment counts and smooth normals. A near-zero pine scale stretches into a green slash; drop those trees instead, and keep the left side of Fox Run clear of pines.
+
+## Swan ride sources (2026-11-29)
+- The chase camera runs only while she is in the boat. It lags behind her heading, and the field of view opens a little at cruise, then closes when she steps off. The walk camera is back on that same frame.
+- A closed lock still stops her. Cove Lock mixes a reading question with a measurement question. A full set of lilies writes one passport line and adds 0 coins. A ribbon does not.
+- She can circle the small basin past Cove Lock. In the White Channel she can turn around and ride home. The dock is where she steps off.
+- Use a vendored CC0 texture where it beats a flat color, and list it in CREDITS.md. The swan stays an original sculpt. Do not copy a racing game's cars, characters, or courses. The three.js water example is a reference for motion, not a second full-scene render.
+- Compare the frame with a real swan boat, a canal lock, and a lagoon before calling it done. Fix the biggest gap and look again.
+- Sweep spawn, lock, and dock cameras so no mesh sits within about 0.6 m of the lens. Drive her with a real keypress and a real touch on the joystick. Keep `touch-action: none` on the canvases so an iPad drag does not cancel the touch.
+- The moat camera and the garden lookAt both run inside lookAt. While she is on the river ride they have to return before they move the lens, or the chase camera never stays behind the swan. A straight-behind view hides the hull under her dress. A little side offset shows the neck and the wings. Pale water hides a white hull. A deeper blue keeps the silhouette.

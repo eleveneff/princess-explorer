@@ -351,7 +351,7 @@
   function ridePiece(mesh) {
     let p = mesh;
     while (p) {
-      if (p.name === "v54-ride-swan" || p.name === "v55-dock-swan") return true;
+      if (p.name === "v54-ride-swan" || p.name === "v55-dock-swan" || p.name === "v55-channel-swan") return true;
       p = p.parent;
     }
     return false;
@@ -658,7 +658,12 @@
     const store = new Map();
     const fade = new Map();
     const head = new THREE.Vector3();
+    const nativeLook = THREE.Object3D.prototype.lookAt;
     cam.lookAt = function (x, y, z) {
+      if (PE.v54 && PE.v54.riding && PE.v54.riding()) {
+        nativeLook.call(cam, x, y, z);
+        return;
+      }
       orig(x, y, z);
       if (cam.userData.v51hold) return;
       if (cam.userData.v52own) {
