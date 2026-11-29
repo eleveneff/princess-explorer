@@ -69,6 +69,21 @@ body.touch #hint { max-width: calc(100vw - 480px); font-size: 14px; }
 @media (max-height: 450px) { #castle-exit-btn { top: auto !important; bottom: 72px; left: 0; right: 0 !important; margin: 0 auto; width: max-content; height: 44px; font-size: 15px; } body.touch #castle-exit-btn { bottom: 214px !important; left: 18px !important; right: auto !important; margin: 0 !important; } }
 /* v4.0.1: phone landscape — a slightly smaller E button so it does not sit under the 📚 button */
 @media (max-height: 450px) { body.touch #act { width: 104px; height: 104px; bottom: 16px; right: 22px; } body.touch #act .e-key { font-size: 44px; } body.touch #act .e-hint { font-size: 12px; max-width: 86px; } }
+/* Portrait phones: one compact chip row, and Exit sits on the bottom edge clear of the right-hand buttons. */
+@media (max-width: 480px) and (min-height: 700px) {
+  #hud { top: 8px; left: 6px; right: 58px; max-width: none; gap: 4px; }
+  #hud .hud-row { flex-wrap: nowrap; gap: 4px; }
+  #hud .chip { padding: 2px 6px; font-size: 13px; border-width: 2px; border-radius: 14px; gap: 3px; box-shadow: 0 2px 0 rgba(0,0,0,.12); }
+  #hud .chip small { font-size: 9px; }
+  #badges { gap: 3px; }
+  #badges .badge { width: 28px; height: 28px; font-size: 15px; border-width: 2px; }
+  #gear, #touch-toggle, #zoom { width: 42px; height: 42px; font-size: 18px; right: 6px; border-width: 3px; }
+  #gear { top: 8px; }
+  #touch-toggle { top: 56px; }
+  #zoom { top: 104px; }
+  #castle-exit-btn, #castle-exit-btn.show { top: auto !important; bottom: 12px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important; height: 42px !important; font-size: 14px !important; padding: 0 12px !important; width: max-content !important; max-width: calc(100vw - 16px); }
+  #shop-btn { top: auto !important; bottom: 64px !important; right: 8px !important; width: 42px !important; height: 42px !important; }
+}
 /* joystick */
 #joy { position: fixed; left: 28px; bottom: 28px; width: 170px; height: 170px; border-radius: 50%; background: rgba(255,255,255,.45); border: 5px solid rgba(255,255,255,.9); z-index: 15; display: none; touch-action: none; }
 body.touch #joy { display: block; }

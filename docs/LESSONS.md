@@ -71,3 +71,5 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Fog softens the horizon. The lagoon water stays unfogged and bright. A dark recolor, or fog on that water, turns clear shallows navy.
 - `tests/budgets.json` is the draw-call and fps gate. The gate times that camera's render. Under about 50 fps, or over its draw budget, fails. The whole browser frame also runs the other kingdoms' scripts, so a stopwatch on the page can read lower. The walkthrough visits every cove station and fails a blank or sky-only frame, which is a low pixel variance, plus an asset 404, a WebGL warning, or a console error.
 - Lazy-loading whole kingdoms, and dropping quality when the frame rate falls, wait for a later round.
+- A sign faces the path that approaches it. The back of a plane reads the words backwards, so the front side is the one the camera meets.
+- On a portrait phone the coin chips stay in one short row, and Exit to Fountain sits on the bottom edge. The four play sizes, desktop, tablet, landscape, and portrait, fail the HUD test if any two controls overlap.
