@@ -2,7 +2,18 @@
 
 Plan only. This document does not change the game. It is the map for a later build, written against live `main` at `78c29ea7` (Frostmere round 1, PR #13).
 
-The river from `docs/plan-world-river.md` is already in the game. The swan already rides a ribbon from Frost Lock to Cove Lock. This plan changes how that ride feels. It does not add a coin faucet, a new boat price, or a new kingdom.
+The river from `docs/plan-world-river.md` is already in the game. The swan already rides a ribbon from Frost Lock to Cove Lock. This plan changes how that ride feels. It does not add a coin faucet or a new boat price.
+
+## John's answers (2026-11-29)
+
+These six points are decided. They are not still open.
+
+1. The chase camera runs only while she is on the boat. Stepping off restores the walk camera at once. It does not linger after she docks.
+2. Cove Lock stays a mix of math and reading. Frost Lock stays reading.
+3. Coral Cove gets a small basin she can circle in the boat. That basin is the door. The kingdom beyond it is a separate world, planned in `docs/plan-coral-cove.md`, and this ride does not load it.
+4. Lilies, ribbons, and letters are a silent count. They add 0 coins and they do not stamp the passport.
+5. Cruise speed is about 1.5 times today's crawl. She still cannot skip a closed lock.
+6. In the White Channel she can turn the boat around and ride home through the Aurora Gate. The dock is for getting out. It is not the only way back.
 
 ## What she does today
 
@@ -16,11 +27,11 @@ Borrowed from a forward-camera racer, cut down for a child.
 
 | Piece | Plan |
 | --- | --- |
-| Chase camera | Behind and a little above the swan, looking along her heading, with a short lag. A bit wider than the walk view. Only while she is in the boat. Docking restores the walk camera. |
+| Chase camera | Behind and a little above the swan, looking along her heading, with a short lag. A bit wider than the walk view. Only while she is on the boat. The moment she steps off, the walk camera is back. |
 | Steering | Same keys as today: W forward, Z back, A left, S right, arrows, joystick. A and S turn her inside the lane. She cannot beach. D stays unused. |
-| Speed | She eases up to about one and a half times today’s crawl, then coasts. The camera sits a little farther back while she is moving. No boost. A closed lock still stops her cold. |
+| Speed | She eases up to 1.5 times today’s crawl, then coasts. The camera sits a little farther back while she is moving. No boost. A closed lock still stops her cold. She cannot steer through it. |
 | Obstacles | A few instanced rocks and logs in the lane. A hit slows her and pushes her back. No coin loss. |
-| Finds | Lilies, ribbons, and letters, spinning just above the water. They count as ride finds. They add **0** coins. |
+| Finds | Lilies, ribbons, and letters, spinning just above the water. A silent count. They add **0** coins and do not stamp the passport. |
 | Lock | The boat holds at the gate. Exactly 3 questions. A miss opens teach-it and one practice question that pays 0. Then 20 coins once, and the lock stays open. |
 
 The swan’s own mesh is never faded. The Frostmere fade that hides a mesh near the camera also hid a boat she was sitting in. Skip the ride mesh. Pines and banks between the camera and the swan drop out of the way. Do not shrink them to a near-zero scale. That draws a slash across the picture.
@@ -38,9 +49,9 @@ The lane is already about **6.8** across, half-width 3.4, from Frost Lock to Cov
 | Bridges | North Lawn, Lantern, Garden Path, Meadow. The underside clears **2.8**. Rise about 1/6 of the span. Foot traffic uses ramps, not steps. The drawbridge still rises only while she is in the boat, then stays down. |
 | Locks | Frost Lock near `(-23, -29)`. Cove Lock near `(8, 46)`. Each is a short chamber and a gentle ramp, not a water simulation. |
 
-Upstream of Frost Lock the channel continues to the Aurora Gate at about `(-46, -52)`. Past that arch she is in Frostmere, in the White Channel, still in the boat, with the short lane and the dock that already exist. The frozen creek on foot is not a second boat lane. While that world is loaded, home station prompts stay hidden and E does not open a home station.
+Upstream of Frost Lock the channel continues to the Aurora Gate at about `(-46, -52)`. Past that arch she is in Frostmere, in the White Channel, still in the boat, with the short lane and the dock that already exist. She can turn around in that channel and ride back out through the arch to the home river. The dock is where she gets out to walk. The frozen creek on foot is not a second boat lane. While that world is loaded, home station prompts stay hidden and E does not open a home station.
 
-Downstream of Cove Lock the channel continues to the Coral Cove mouth around `(2, 64)`. The cove stays a sign and a dock. No swimming, no new quiz, no coins. The old far-water ribbon must not draw a second river beside it.
+Downstream of Cove Lock the channel opens into a small basin around `(2, 64)`. She can circle it. A sign and a dock sit on the bank. No swimming and no new quiz on this ride. The old far-water ribbon must not draw a second river beside the basin. Later, that same basin is the door into the Coral Cove kingdom (`docs/plan-coral-cove.md`): on foot or by boat she presses E at the dock, the home world unloads, and the cove scene loads. This ride only builds the water she circles. It does not load that scene.
 
 North is upstream. South is downstream. The route sketch is `docs/mockups/swan-route-map.png`.
 
@@ -67,7 +78,7 @@ No new way to earn.
 Old saves keep every coin, hat, quest, and purchase. New data is optional.
 
 - `state.v54` already holds `frost` and `cove`. Do not add a second lock flag.
-- A ride-find count, if John wants one, is an optional `state.v54.finds`. Missing means zero. It never pays.
+- Ride finds are a silent count on optional `state.v54.finds`. Missing means zero. The count never pays and never stamps the passport.
 - `state.v55` still says which world she is in. Frostmere coordinates are never applied on the home lawn.
 - Do not write a new block into a save that never loads this build.
 
@@ -80,13 +91,13 @@ The phone pixel-ratio cap stays. Headless frames-per-second is not the tablet nu
 ## Tests
 
 - W, Z, A, S, and the arrows still steer. D does nothing. The joystick matches the keys.
-- She cannot leave the water. A rock slows her and does not take coins. A lily adds 0 coins.
+- She cannot leave the water. A rock slows her and does not take coins. A lily adds 0 coins and does not stamp the passport.
 - On foot the drawbridge stays down. In the boat it still lifts, then stays down.
 - She passes under a bridge at 2.8 and does not pass under a bridge left at the old 1.1 arch.
 - A closed lock stops her. Three questions, a miss opens teach-it and one practice with coins unchanged, then −20, and a reload stays open. Short on coins does not open the lock.
-- The chase camera is on only while the boat is on. Docking restores the walk camera. The swan mesh stays visible.
-- Entering Frostmere by boat hides home prompts. Leaving restores them. The White Channel dock still boards and leaves with E.
-- The cove mouth shows a sign and a dock and does not load a kingdom.
+- The chase camera is on only while she is on the boat. Stepping off restores the walk camera in the same moment. The swan mesh stays visible.
+- Entering Frostmere by boat hides home prompts. Leaving restores them. In the White Channel she can turn around and ride home. The dock still boards and leaves with E.
+- Past Cove Lock she can circle a small basin. A sign and a dock are on the bank. That basin does not load the Coral Cove kingdom.
 - A current save keeps coins, the sun hat, the swan purchase, both locks, and the Frostmere passport.
 
 ## Phases
@@ -98,7 +109,7 @@ Each phase is playable on its own. Do not merge a gameplay phase unless asked.
 3. **Chase camera and the short speed-up.** Risk: the occluder fade hides the swan, or the walk camera never returns.
 4. **Rocks, logs, and 0-coin finds.** Risk: a find that pays.
 5. **Lock card polish only if the current card does not match the mockup.** The price and the question count do not change.
-6. **Upstream through the Aurora Gate into the White Channel, and downstream to the cove mouth.** Risk: home prompts appear in Frostmere, or a second river draws beside the cove.
+6. **Upstream through the Aurora Gate into the White Channel, and downstream into the circle basin.** She can turn around in the channel and ride home. The basin is the later door into Coral Cove and does not load that world. Risk: home prompts appear in Frostmere, the boat cannot turn in the channel, or a second river draws beside the basin.
 
 ## Sketches
 
