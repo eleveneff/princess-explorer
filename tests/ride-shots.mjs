@@ -130,10 +130,11 @@ await frame(() => {
       lily.userData.holdPop = name === "v54-lily-3";
       lily.userData.pop = name === "v54-lily-3" ? 0.4 : 0;
       delete lily.userData.holdY;
-      const ahead = 6.5 + i * 2.6;
-      const side = (i - 1) * 0.7;
-      lily.scale.set(1.8, 1.8, 1.8);
-      lily.position.set(pose.x + tx * ahead - tz * side, 0.55, pose.z + tz * ahead + tx * side);
+      const ahead = 4.4 + i * 1.7;
+      const side = (i - 1) * 0.8;
+      lily.renderOrder = 8;
+      lily.scale.set(1.05, 1.05, 1.05);
+      lily.position.set(pose.x + tx * ahead - tz * side, 0.7, pose.z + tz * ahead + tx * side);
     });
   }
   PE.renderer.render(PE.scene, PE.camera);

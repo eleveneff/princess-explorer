@@ -714,7 +714,7 @@
   const goods = [];
   function lilyFlower() {
     const g = new THREE.Group();
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(1.9, 20), new THREE.MeshBasicMaterial({ color: "#b6f27a", side: THREE.DoubleSide }));
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(2.3, 20), new THREE.MeshBasicMaterial({ color: "#9ef25a", side: THREE.DoubleSide }));
     pad.rotation.x = -Math.PI / 2;
     pad.name = "v54-lily-pad";
     g.add(pad);
@@ -728,8 +728,8 @@
     for (let i = 0; i < 8; i++) {
       const p = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), i % 2 ? blush : petal);
       const a = i / 8 * Math.PI * 2;
-      p.position.set(Math.cos(a) * 0.52, 0.1, Math.sin(a) * 0.52);
-      p.scale.set(0.7, 0.22, 1.35);
+      p.position.set(Math.cos(a) * 0.9, 0.16, Math.sin(a) * 0.9);
+      p.scale.set(1.05, 0.32, 1.9);
       p.rotation.y = -a;
       g.add(p);
     }
@@ -1378,7 +1378,7 @@
       }
       item.visible = true;
       item.rotation.y += item.userData.kind === "lily" ? 0.04 : 0.02;
-      if (item.userData.holdY == null) item.position.y = swell(item.position.x, item.position.z, waveT) + (item.userData.kind === "lily" ? 0.26 : 0.55);
+      if (item.userData.holdY == null) item.position.y = swell(item.position.x, item.position.z, waveT) + (item.userData.kind === "lily" ? 0.95 : 0.55);
     });
     lilyChip();
     if (shot) placeShot(shot);
