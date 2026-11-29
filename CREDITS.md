@@ -4,7 +4,7 @@ Textures vendored in `assets/frost/` are CC0 from ambientCG (ambientcg.com): Sno
 
 Textures vendored in `assets/vendor/polyhaven/` are CC0 from Poly Haven (polyhaven.com): `coral_gravel` on the Coral Cove basin bank and `mossy_rock` on the river hazards. They are 512 px JPEGs. The river bridges and the cove dock use the ambientCG wood and rock already in `assets/frost/`. `assets/vendor/three/waternormals.jpg` is the three.js examples water normal (MIT, threejs.org), resized to 512 px. It shades the river and the lagoon. The color sheet on the river is original art. This ride does not copy the three.js Water shader. Kenney and Quaternius were not used: a stock animal would replace the original swan sculpt and would add draws. Smithsonian Open Access and NASA 3D are not part of this ride. New files in this pass are the 39 KB water normal.
 
-Coral Cove reuses those same files. The dock and the lighthouse use the ambientCG wood and rock. The lagoon sand and the coral heads stay flat color so the gravel photo does not read as a dirt strip. No new image files in the cove pass.
+Coral Cove reuses those same files. The dock uses the ambientCG wood. The lighthouse tower stays a light flat color so the rock photo does not turn it into a dark column. The lagoon water stays a flat turquoise so the water normal does not darken it; that normal still shades the home river. The lagoon sand and the coral heads stay flat color so the gravel photo does not read as a dirt strip. No new image files in the cove pass.
 
 Reference photos used to check this round. They are not drawn in the game.
 

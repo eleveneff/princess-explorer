@@ -822,7 +822,7 @@
     if (camLock === "phone") { aim(6, 6.5, -2, 0.4, 0.4, 10); return; }
     if (interior || camLock === "lesson" || camLock === "math") { aim(ROOM.x + 2.4, 1.8, ROOM.z + 3.4, ROOM.x, 1.05, ROOM.z - 1.4); return; }
     if (camLock === "shrine") { aim(SHRINE.x + 3.6, 2.4, SHRINE.z + 3.6, SHRINE.x, 0.45, SHRINE.z); return; }
-    if (camLock === "compass") { aim(POOLS.x + 0.2, 1.7, POOLS.z + 3.6, POOLS.x + 1.4, 1.05, POOLS.z); return; }
+    if (camLock === "compass") { aim(POOLS.x - 1.4, 1.9, POOLS.z + 3.4, POOLS.x + 0.2, 1.05, POOLS.z); return; }
     if (camLock === "tide") { aim(POOLS.x + 0.2, 1.8, POOLS.z + 2.8, POOLS.x + 1.6, 1.25, POOLS.z + 0.2); return; }
     if (boating || camLock === "arrival") { aim(6, 7.2, -2, 0.5, 0.35, 12); return; }
     const yaw = PE.princess.rotation.y || 0;

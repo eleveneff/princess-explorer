@@ -53,33 +53,33 @@ async function glSnap(name, fn) {
   await new Promise((r) => setTimeout(r, 300));
   await page.screenshot({ path: path.join(shot, name) });
 }
-await glSnap("cove-arrival.png", () => window.PrincessExplorer.v56.look("arrival"));
-await glSnap("cove-lagoon.png", () => window.PrincessExplorer.v56.look("aerial"));
-await glSnap("cove-aerial.png", () => {
+await glSnap("coral-arrival.png", () => window.PrincessExplorer.v56.look("arrival"));
+await glSnap("coral-lagoon-wide.png", () => window.PrincessExplorer.v56.look("aerial"));
+await glSnap("coral-aerial.png", () => {
   window.PrincessExplorer.v56.look("map");
   window.PrincessExplorer.v56.map();
 });
 await page.evaluate(() => document.getElementById("v56-map").classList.remove("show"));
-await glSnap("cove-lesson-reading.png", () => {
+await glSnap("coral-maphouse-reading.png", () => {
   window.PrincessExplorer.v56.look("lesson");
   window.PrincessExplorer.v56.openLesson("reading");
 });
-await glSnap("cove-lesson-math.png", () => window.PrincessExplorer.v56.openLesson("math"));
-await glSnap("cove-quest-log.png", () => {
+await glSnap("coral-maphouse-math.png", () => window.PrincessExplorer.v56.openLesson("math"));
+await glSnap("coral-questlog.png", () => {
   const el = document.getElementById("v56-lesson");
   if (el) el.classList.remove("show");
   window.PrincessExplorer.v56.look("arrival");
   window.PrincessExplorer.v56.log();
 });
-await glSnap("cove-compass.png", () => {
+await glSnap("coral-compass.png", () => {
   document.getElementById("v56-log").classList.remove("show");
   window.PrincessExplorer.v56.look("compass");
 });
-await glSnap("cove-tide.png", () => {
+await glSnap("coral-tide.png", () => {
   window.PrincessExplorer.v56.look("tide");
   window.PrincessExplorer.v56.tide();
 });
-await glSnap("cove-shrine.png", () => {
+await glSnap("coral-shrine.png", () => {
   const PE = window.PrincessExplorer;
   const card = document.getElementById("v56-card");
   if (card) card.classList.remove("show");
@@ -92,7 +92,7 @@ await glSnap("cove-shrine.png", () => {
   PE.v56.look("shrine");
 });
 await page.setViewport({ width: 390, height: 360, deviceScaleFactor: 1 });
-await glSnap("cove-phone.png", () => {
+await glSnap("coral-phone.png", () => {
   ["v56-log", "v56-card", "v56-lesson", "v56-map"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) { el.classList.remove("show"); el.style.display = "none"; }
@@ -101,7 +101,21 @@ await glSnap("cove-phone.png", () => {
 });
 const pace = await page.evaluate(() => new Promise((resolve) => {
   const PE = window.PrincessExplorer;
+  const THREE = PE.gfx43.THREE;
+  function calls(name) {
+    PE.v56.look(name);
+    PE.renderer.render(PE.scene, PE.camera);
+    return PE.renderer.info.render.calls;
+  }
+  const draws = { arrival: calls("arrival"), aerial: calls("aerial"), room: calls("lesson") };
   PE.v56.look("arrival");
+  const rt = new THREE.WebGLRenderTarget(64, 64);
+  PE.renderer.setRenderTarget(rt);
+  PE.renderer.render(PE.scene, PE.camera);
+  const pix = new Uint8Array(4 * 3);
+  [[32, 20], [32, 40], [32, 52]].forEach(([x, y], i) => PE.renderer.readRenderTargetPixels(rt, x, y, 1, 1, pix.subarray(i * 4)));
+  PE.renderer.setRenderTarget(null);
+  rt.dispose();
   const samples = [];
   let last = performance.now();
   let n = 0;
@@ -114,12 +128,12 @@ const pace = await page.evaluate(() => new Promise((resolve) => {
     else {
       const dts = samples.slice(4);
       const avg = dts.reduce((a, b) => a + b, 0) / dts.length;
-      resolve({ fps: Math.round(1000 / avg), calls: PE.renderer.info.render.calls });
+      resolve({ fps: Math.round(1000 / avg), draws, pixels: [0, 1, 2].map((i) => [pix[i * 4], pix[i * 4 + 1], pix[i * 4 + 2]]) });
     }
   }
   requestAnimationFrame(frame);
 }));
-console.log("cove fps", pace.fps, "draw calls", pace.calls);
+console.log("coral fps", pace.fps, "draws", JSON.stringify(pace.draws), "arrival pixels", JSON.stringify(pace.pixels));
 console.log("cove shots written");
 await browser.close();
 server.close();
