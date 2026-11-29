@@ -1,0 +1,109 @@
+/**
+ * Review shots for Coral Cove. Not part of the pass/fail suite.
+ * Run: node tests/cove-shots.mjs
+ */
+import { createRequire } from "module";
+import http from "http";
+import fs from "fs";
+import path from "path";
+
+const require = createRequire(import.meta.url);
+const puppeteer = require("/tmp/pe-tools/node_modules/puppeteer-core");
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const shot = "/opt/cursor/artifacts";
+const server = http.createServer((req, res) => {
+  const file = req.url.split("?")[0] === "/" ? "/index.html" : req.url.split("?")[0];
+  const full = path.join(root, decodeURIComponent(file));
+  if (!full.startsWith(root) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { res.writeHead(404); res.end("no"); return; }
+  const ext = path.extname(full);
+  const types = { ".js": "text/javascript", ".html": "text/html", ".jpg": "image/jpeg", ".png": "image/png" };
+  res.writeHead(200, { "content-type": types[ext] || "application/octet-stream" });
+  fs.createReadStream(full).pipe(res);
+});
+await new Promise((r) => server.listen(8844, "127.0.0.1", r));
+const browser = await puppeteer.launch({
+  executablePath: "/usr/bin/google-chrome",
+  headless: "new",
+  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-dev-shm-usage"]
+});
+const page = await browser.newPage();
+await page.setViewport({ width: 640, height: 360, deviceScaleFactor: 1 });
+await page.goto("http://127.0.0.1:8844/index.html?quiet=1", { waitUntil: "networkidle0", timeout: 90000 });
+await page.waitForFunction(() => window.PrincessExplorer && window.PrincessExplorer.v56);
+await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  document.getElementById("intro")?.classList.add("hidden");
+  document.getElementById("start")?.click();
+  document.querySelectorAll("div").forEach((el) => {
+    if ((el.textContent || "").indexOf("Welcome!") >= 0 && el.children.length < 4) el.style.display = "none";
+  });
+  PE.state().score = 80;
+  const g = PE.v56.gate();
+  PE.princess.position.set(g.x, 0, g.z);
+  PE.v56.sail();
+});
+await new Promise((r) => setTimeout(r, 1200));
+async function glSnap(name, fn) {
+  const url = await page.evaluate((code) => {
+    eval(code);
+    const PE = window.PrincessExplorer;
+    const gl = PE.renderer.getContext();
+    const w = gl.drawingBufferWidth;
+    const h = gl.drawingBufferHeight;
+    const pix = new Uint8Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pix);
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    const img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) img.data.set(pix.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    g.putImageData(img, 0, 0);
+    return c.toDataURL("image/png");
+  }, "(" + fn.toString() + ")()");
+  fs.writeFileSync(path.join(shot, name), Buffer.from(url.split(",")[1], "base64"));
+}
+await glSnap("cove-arrival.png", () => window.PrincessExplorer.v56.look("arrival"));
+await glSnap("cove-lagoon.png", () => window.PrincessExplorer.v56.look("aerial"));
+await glSnap("cove-aerial.png", () => {
+  window.PrincessExplorer.v56.look("map");
+  window.PrincessExplorer.v56.map();
+});
+await page.evaluate(() => document.getElementById("v56-map").classList.remove("show"));
+await glSnap("cove-lesson-reading.png", () => {
+  window.PrincessExplorer.v56.look("lesson");
+  window.PrincessExplorer.v56.openLesson("reading");
+});
+await glSnap("cove-lesson-math.png", () => window.PrincessExplorer.v56.openLesson("math"));
+await glSnap("cove-quest-log.png", () => {
+  const el = document.getElementById("v56-lesson");
+  if (el) el.classList.remove("show");
+  window.PrincessExplorer.v56.look("arrival");
+  window.PrincessExplorer.v56.log();
+});
+await glSnap("cove-compass.png", () => {
+  document.getElementById("v56-log").classList.remove("show");
+  window.PrincessExplorer.v56.look("compass");
+});
+await glSnap("cove-tide.png", () => {
+  window.PrincessExplorer.v56.look("tide");
+  window.PrincessExplorer.v56.tide();
+});
+await glSnap("cove-shrine.png", () => {
+  const PE = window.PrincessExplorer;
+  const card = document.getElementById("v56-card");
+  if (card) card.classList.remove("show");
+  const v = PE.state().v56;
+  v.quest = { chart: 1, measure: 1, compass: 1, tide: 1, stamp: 1 };
+  v.shrine = 1;
+  v.passport.cove = 1;
+  const shrine = PE.scene.getObjectByName("v56-shrine");
+  if (shrine) shrine.visible = true;
+  PE.v56.look("shrine");
+});
+await page.setViewport({ width: 390, height: 360, deviceScaleFactor: 1 });
+await glSnap("cove-phone.png", () => window.PrincessExplorer.v56.look("phone"));
+console.log("cove shots written");
+await browser.close();
+server.close();

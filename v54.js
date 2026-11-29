@@ -1181,6 +1181,7 @@
     }
     if (shot) return;
     if (PE.v55 && PE.v55.world && PE.v55.world() === "frostmere") return;
+    if (PE.v56 && PE.v56.world && PE.v56.world() === "cove") return;
     const on = PE.care.boat.on && PE.care.boat.on();
     const castle = PE.v3 && PE.v3.castle;
     if (on && castle && castle.inCastle && castle.exitCastle) castle.exitCastle();
@@ -1751,13 +1752,13 @@
         if (top !== PE.scene) groups.add(top);
       });
       groups.forEach((g) => {
-        if (g.name === "v54-world" || g.name === "v55-world") return;
+        if (g.name === "v54-world" || g.name === "v55-world" || g.name === "v56-world") return;
         g.visible = true;
         g.traverse((c) => {
           if (!c.isMesh || shell.indexOf(c) >= 0) return;
           let p = c, ride = false;
           while (p) {
-            if (p.name === "v54-world" || p.name === "v55-world") ride = true;
+            if (p.name === "v54-world" || p.name === "v55-world" || p.name === "v56-world") ride = true;
             p = p.parent;
           }
           if (!ride) c.visible = false;
@@ -1908,6 +1909,7 @@
     let painting = false;
     renderer.render = function (scene, camera) {
       if (painting) return render(scene, camera);
+      if (PE.v56 && PE.v56.world && PE.v56.world() === "cove") return render(scene, camera);
       presentChase();
       tameLabels();
       const indoors = PE.v3 && PE.v3.castle && PE.v3.castle.inCastle;
