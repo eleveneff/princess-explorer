@@ -128,6 +128,7 @@
     const orig = c.enterCastle.bind(c);
     c.enterCastle = function () {
       if (mode === "frostmere") return;
+      if (PE.v56 && PE.v56.world && PE.v56.world() === "cove") return;
       return orig();
     };
     c._v55block = 1;
@@ -2034,7 +2035,8 @@
         const dx = p.position.x - c.IC.x;
         const dz = p.position.z - c.IC.z;
         const riding = PE.v54 && PE.v54.riding && PE.v54.riding();
-        if (!riding && Math.abs(dx) < 22 && Math.abs(dz) < 22 && c.enterCastle && !c.inCastle) c.enterCastle();
+        const cove = PE.v56 && PE.v56.world && PE.v56.world() === "cove";
+        if (!cove && !riding && Math.abs(dx) < 22 && Math.abs(dz) < 22 && c.enterCastle && !c.inCastle) c.enterCastle();
       }
       const out = origSnap();
       if (c && c.IC && p && p.position && c.inCastle) {

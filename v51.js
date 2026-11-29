@@ -351,7 +351,7 @@
   function ridePiece(mesh) {
     let p = mesh;
     while (p) {
-      if (p.name === "v54-ride-swan" || p.name === "v55-dock-swan" || p.name === "v55-channel-swan") return true;
+      if (p.name === "v54-ride-swan" || p.name === "v55-dock-swan" || p.name === "v55-channel-swan" || p.name === "v56-world" || p.name === "v56-harbor-swan" || p.name === "v56-room") return true;
       p = p.parent;
     }
     return false;
