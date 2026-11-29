@@ -698,23 +698,58 @@
       g.computeVertexNormals();
       return g;
     }
-    function fanGeo() {
-      const g = new THREE.PlaneGeometry(1.15, 0.95, 8, 5);
+    function reefStag() {
+      const parts = [{ geo: new THREE.SphereGeometry(0.06, 6, 5), y: 0.05, color: [1, 1, 1] }];
+      [[0.28, 0.3], [0.5, 1.5], [0.42, 2.7], [0.72, 4.0], [0.95, 5.2]].forEach(([rx, ry]) => {
+        parts.push({ geo: new THREE.CylinderGeometry(0.008, 0.022, 0.22, 5), y: 0.14, rx, ry, color: [1, 1, 1] });
+      });
+      return mergeColored(parts);
+    }
+    function reefBrain() {
+      const g = new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
       const pos = g.attributes.position;
+      const n = new THREE.Vector3();
       for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const y = pos.getY(i);
-        pos.setY(i, (y + 0.2) * (0.35 + 0.65 * (1 - Math.abs(x) / 0.7)));
-        pos.setZ(i, Math.cos(x * 2.2) * 0.12);
+        n.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+        const len = n.length() || 1;
+        n.multiplyScalar(1 / len);
+        const w = 0.016 * Math.sin(n.x * 11) * Math.cos(n.z * 9);
+        pos.setXYZ(i, n.x * (0.16 + w), Math.max(0, n.y * (0.16 + w)), n.z * (0.16 + w));
       }
       g.computeVertexNormals();
       return g;
     }
-    const stag = scatter(outdoor, staghorn(), flat("#ffffff"), ring(12, 8.2, 0.1, 2.6), "v56-coral");
+    function reefFan() {
+      const parts = [];
+      for (let i = 0; i < 6; i++) {
+        const a = -0.9 + i * 0.36;
+        parts.push({ geo: new THREE.CylinderGeometry(0.01, 0.022, 0.28, 5), x: Math.sin(a) * 0.04, y: 0.14, rz: -a * 0.8, color: [1, 1, 1] });
+      }
+      parts.push({ geo: new THREE.TorusGeometry(0.15, 0.022, 4, 10, Math.PI), y: 0.16, rz: Math.PI, color: [1, 1, 1] });
+      return mergeColored(parts);
+    }
+    function clusters(rad, y, sc) {
+      const out = [];
+      for (let s = 0; s < 8; s++) {
+        const a = (s / 8) * Math.PI * 2 + 0.5;
+        const cx = Math.sin(a) * rad;
+        const cz = 12 + Math.cos(a) * rad * 0.78;
+        if (cz < 8.5 && Math.abs(cx) < 3.2) continue;
+        if (Math.hypot(cx - 4.5, cz - 3.2) < 3.6) continue;
+        if (Math.hypot(cx - 7.2, cz - 17.6) < 4.2) continue;
+        if (Math.hypot(cx, cz - 26) < 4.5) continue;
+        for (let k = 0; k < 3; k++) {
+          const j = s * 1.7 + k * 2.2;
+          out.push([cx + Math.cos(j) * 0.38, y, cz + Math.sin(j) * 0.38, 0, j, 0, sc, sc, sc]);
+        }
+      }
+      return out;
+    }
+    const stag = scatter(outdoor, reefStag(), flat("#ffffff"), clusters(7.4, 0.02, 1.7), "v56-coral");
     tint(stag, reef);
-    const brains = scatter(outdoor, brainGeo(), flat("#ffffff"), ring(8, 6.2, 0.28, 2.1), "v56-brain");
+    const brains = scatter(outdoor, reefBrain(), flat("#ffffff"), clusters(5.8, 0.02, 1.8), "v56-brain");
     tint(brains, ["#f0a15a", "#c9a0e0", "#f4a3b8", "#f7d27a", "#7fd6c8"]);
-    const fans = scatter(outdoor, fanGeo(), flat("#ffffff"), ring(8, 10.6, 0.7, 2.2), "v56-fan");
+    const fans = scatter(outdoor, reefFan(), flat("#ffffff"), clusters(9.2, 0.02, 1.55), "v56-fan");
     tint(fans, ["#f7d27a", "#7fd6c8", "#f4a3b8", "#c9a0e0", "#f0a15a"]);
     const blades = [];
     for (let i = 0; i < 24; i++) {
