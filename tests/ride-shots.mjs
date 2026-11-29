@@ -52,7 +52,15 @@ async function frame(fn) {
       swanNow.getWorldPosition(v);
       at = { x: +v.x.toFixed(1), y: +v.y.toFixed(1), z: +v.z.toFixed(1), kids: swanNow.children.length };
     }
-    return { pose, ch, swan: !!(swanNow && swanNow.visible), at, cam: { x: PE.camera.position.x, y: PE.camera.position.y, z: PE.camera.position.z } };
+    const THREE = PE.gfx43.THREE;
+    const ndc = {};
+    ["v54-shot-log", "v54-shot-rock", "v54-lily-2"].forEach((name) => {
+      const o = PE.scene.getObjectByName(name);
+      if (!o) return;
+      const v = o.getWorldPosition(new THREE.Vector3()).project(PE.camera);
+      ndc[name] = { x: +v.x.toFixed(2), y: +v.y.toFixed(2) };
+    });
+    return { pose, ch, swan: !!(swanNow && swanNow.visible), at, cam: { x: PE.camera.position.x, y: PE.camera.position.y, z: PE.camera.position.z }, ndc };
   }).then((info2) => console.log(JSON.stringify(info || info2)));
 }
 
@@ -86,14 +94,16 @@ await frame(() => {
   PE.v54.start(Math.max(0.02, rock.s.u - 0.02));
   const pose = PE.v54.pose();
   const THREE = PE.gfx43.THREE;
-  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.52, 3.2, 10), new THREE.MeshLambertMaterial({ color: "#6b3f22" }));
+  const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
+  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 2.6, 10), new THREE.MeshLambertMaterial({ color: "#6b3f22" }));
   log.rotation.z = Math.PI / 2;
-  log.position.set(pose.x + Math.sin(pose.yaw) * 6.5 + Math.cos(pose.yaw) * 2.4, 0.45, pose.z + Math.cos(pose.yaw) * 6.5 - Math.sin(pose.yaw) * 2.4);
+  log.rotation.y = pose.yaw;
+  log.position.set(pose.x - tz * 4.4 + tx * 0.2, 1.15, pose.z + tx * 4.4 + tz * 0.2);
   log.name = "v54-shot-log";
   PE.scene.add(log);
-  const stone = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshLambertMaterial({ color: "#6e655c" }));
-  stone.scale.set(1.2, 0.6, 1);
-  stone.position.set(pose.x + Math.sin(pose.yaw) * 5.2 - Math.cos(pose.yaw) * 2.2, 0.4, pose.z + Math.cos(pose.yaw) * 5.2 + Math.sin(pose.yaw) * 2.2);
+  const stone = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 10), new THREE.MeshLambertMaterial({ color: "#6e655c" }));
+  stone.scale.set(1.3, 0.7, 1.1);
+  stone.position.set(pose.x + tz * 3.8 + tx * 1.4, 0.95, pose.z - tx * 3.8 + tz * 1.4);
   stone.name = "v54-shot-rock";
   PE.scene.add(stone);
 });
