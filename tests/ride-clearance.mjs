@@ -31,8 +31,17 @@ const browser = await puppeteer.launch({
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-dev-shm-usage"],
 });
 const page = await browser.newPage();
-page.on("pageerror", (e) => page._errors.push(String(e.message || e)));
 page._errors = [];
+page.on("pageerror", (e) => page._errors.push(String(e.message || e)));
+page.on("response", (r) => {
+  const url = r.url();
+  if (r.status() >= 400 && /\/assets\//.test(url)) page._errors.push(r.status() + " " + url);
+});
+page.on("console", (m) => {
+  const text = m.text();
+  const gl = /WebGL/i.test(text) && !/PCFSoftShadowMap|swiftshader|apple-mobile/i.test(text);
+  if ((m.type() === "warning" || m.type() === "error") && gl) page._errors.push(m.type() + ": " + text);
+});
 await page.setViewport({ width: 1280, height: 720 });
 await page.goto("http://127.0.0.1:8816/index.html?quiet=1", { waitUntil: "networkidle0", timeout: 90000 });
 await page.waitForFunction(() => window.PrincessExplorer && window.PrincessExplorer.v55, { timeout: 30000 });

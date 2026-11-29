@@ -171,27 +171,29 @@
     t.repeat.set(rx || 1, ry || 1);
     return t;
   }
-  const waterNormal = rideMap("assets/vendor/three/waternormals.jpg", 3, 6);
-  if (waterNormal.colorSpace !== undefined && THREE.NoColorSpace) waterNormal.colorSpace = THREE.NoColorSpace;
+  const waterNormal = new THREE.TextureLoader().load("assets/vendor/three/waternormals.jpg");
+  waterNormal.wrapS = waterNormal.wrapT = THREE.RepeatWrapping;
+  waterNormal.repeat.set(4, 8);
+  // NoColorSpace is "" in this three.js, so a truthy check never assigns it and the normal stays sRGB.
+  waterNormal.colorSpace = THREE.LinearSRGBColorSpace || THREE.NoColorSpace || "";
+  waterNormal.needsUpdate = true;
   function waterMat(color, map) {
-    const mat = new THREE.MeshPhongMaterial({
-      color: "#041820",
-      emissive: new THREE.Color(color),
-      emissiveMap: map || null,
-      emissiveIntensity: 1,
-      specular: new THREE.Color("#b7efe4"),
-      shininess: 22,
-      normalMap: waterNormal
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      map: map || null,
+      normalMap: waterNormal,
+      roughness: 0.84,
+      metalness: 0,
+      side: THREE.DoubleSide
     });
-    if (mat.normalScale) mat.normalScale.set(1.15, 1.15);
-    mat.toneMapped = false;
+    if (mat.normalScale) mat.normalScale.set(0.35, 0.35);
     return mat;
   }
   function waterSheet() {
     const c = document.createElement("canvas");
     c.width = c.height = 256;
     const g = c.getContext("2d");
-    g.fillStyle = "#083848";
+    g.fillStyle = "#0a7f96";
     g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 18; i++) {
       g.strokeStyle = i % 2 ? "rgba(150,214,196,0.35)" : "rgba(4,28,38,0.55)";
@@ -280,7 +282,7 @@
     root.add(ribbon(samples, HALF * 0.72, 0.12, "#072f3c", "v54-bed"));
     const water = ribbon(samples, HALF, 0.22, "#ffffff", "v54-water");
     water.material.dispose();
-    water.material = waterMat("#083848", waterSheet());
+    water.material = waterMat("#0e7f96", waterSheet());
     root.userData.waterMat = water.material;
     root.add(water);
     dressBanks();
@@ -445,7 +447,7 @@
     basinWater.name = "v54-basin";
     root.add(basinWater);
     const palmDummy = new THREE.Object3D();
-    const palms = [[BASIN.x + 8.2, BASIN.z + 4.2], [BASIN.x - 7.4, BASIN.z + 2.2], [BASIN.x + 5.5, BASIN.z - 6.4]];
+    const palms = [[BASIN.x + 11, BASIN.z + 1.2], [BASIN.x - 11, BASIN.z + 2.4], [BASIN.x + 8.5, BASIN.z + 7]];
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 2.4, 8), new THREE.MeshLambertMaterial({ color: "#8a5a32" }), palms.length);
     const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(0.9, 10, 8), new THREE.MeshLambertMaterial({ color: "#2f8a45" }), palms.length);
     palms.forEach((p, i) => {
@@ -716,13 +718,13 @@
   const goods = [];
   function lilyFlower() {
     const g = new THREE.Group();
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(1.15, 18), new THREE.MeshLambertMaterial({ color: "#2f9a48", side: THREE.DoubleSide }));
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(1.7, 20), new THREE.MeshBasicMaterial({ color: "#2fbf45", side: THREE.DoubleSide }));
     pad.rotation.x = -Math.PI / 2;
     pad.name = "v54-lily-pad";
     g.add(pad);
-    const notch = new THREE.Mesh(new THREE.CircleGeometry(0.22, 10), new THREE.MeshLambertMaterial({ color: "#1f6d34" }));
+    const notch = new THREE.Mesh(new THREE.CircleGeometry(0.28, 10), new THREE.MeshLambertMaterial({ color: "#0d4e1c" }));
     notch.rotation.x = -Math.PI / 2;
-    notch.position.set(0.95, 0.01, 0.15);
+    notch.position.set(1.35, 0.02, 0.2);
     g.add(notch);
     const petal = new THREE.MeshLambertMaterial({ color: "#fff7fb" });
     const blush = new THREE.MeshLambertMaterial({ color: "#f48bb4" });
@@ -1104,20 +1106,11 @@
     // Boat chase, not a car bumper: stay above the water and look along the neck.
     const t = Math.max(0, Math.min(1, speed / CRUISE));
     const back = 7.6;
-    const lift = 3.4;
-    const ahead = 14;
+    const lift = 3.7;
+    const ahead = 10;
     const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
-    const want = { x: pose.x - tx * back + tz * 0.35, y: lift, z: pose.z - tz * back - tx * 0.35 };
-    if (river && !river.basin) {
-      const s = sampleAt(river.u);
-      const lateral = (want.x - s.x) * s.nx + (want.z - s.z) * s.nz;
-      const limit = 2.2;
-      if (Math.abs(lateral) > limit) {
-        const over = Math.abs(lateral) - limit;
-        want.x -= Math.sign(lateral) * s.nx * over;
-        want.z -= Math.sign(lateral) * s.nz * over;
-      }
-    }
+    const want = { x: pose.x - tx * back, y: lift, z: pose.z - tz * back };
+    const look = { x: pose.x + tx * ahead, y: 0.35, z: pose.z + tz * ahead };
     const cam = PE.camera.userData;
     if (!cam.v54lag) cam.v54lag = { x: want.x, y: want.y, z: want.z };
     const k = 1 - Math.exp(-4.2 * (dt || 0.016));
@@ -1125,7 +1118,7 @@
     cam.v54lag.y += (want.y - cam.v54lag.y) * k;
     cam.v54lag.z += (want.z - cam.v54lag.z) * k;
     PE.camera.position.set(cam.v54lag.x, cam.v54lag.y, cam.v54lag.z);
-    PE.camera.lookAt(pose.x + tx * ahead, 0.42, pose.z + tz * ahead);
+    PE.camera.lookAt(look.x, look.y, look.z);
     if (!cam.v54fov) cam.v54fov = PE.camera.fov;
     const fov = cam.v54fov + t * 4;
     if (Math.abs(PE.camera.fov - fov) > 0.25) {
@@ -1134,15 +1127,8 @@
     }
     cam.v54chase = 1;
     nudgeLens(pose);
-    const bx = pose.x - PE.camera.position.x;
-    const bz = pose.z - PE.camera.position.z;
-    const bd = Math.hypot(bx, bz) || 1;
-    if (bd < 6.8) {
-      PE.camera.position.x = pose.x - (bx / bd) * back;
-      PE.camera.position.z = pose.z - (bz / bd) * back;
-    }
-    PE.camera.position.y = lift;
-    PE.camera.lookAt(pose.x + tx * ahead, 0.35, pose.z + tz * ahead);
+    PE.camera.position.set(want.x, lift, want.z);
+    PE.camera.lookAt(look.x, look.y, look.z);
     const lag = PE.camera.userData.v54lag;
     if (lag) {
       lag.x = PE.camera.position.x;
@@ -1800,6 +1786,18 @@
       o.visible = !high && d > 0.4 && d < 20;
     });
   }
+  function tintStream() {
+    const stream = PE.scene.getObjectByName("v46-stream");
+    if (!stream || stream.userData.v54tinted) return;
+    stream.userData.v54tinted = 1;
+    stream.traverse((o) => {
+      if (!o.isMesh) return;
+      const name = o.name || "";
+      if (name === "stream-spark" || name === "stream-bridge") return;
+      o.material = waterMat("#0e7f96", waterSheet());
+      o.material.side = THREE.DoubleSide;
+    });
+  }
   function showOutdoors() {
     const world = PE.scene && PE.scene.getObjectByName("v54-world");
     if (world) {
@@ -1911,6 +1909,7 @@
       const indoors = PE.v3 && PE.v3.castle && PE.v3.castle.inCastle;
       if (!indoors) {
         showShell();
+        tintStream();
         const frost = PE.v55 && PE.v55.world && PE.v55.world() === "frostmere";
         if (PE.scene.fog && PE.camera) {
           const high = PE.camera.position.y > 18;

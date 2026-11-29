@@ -1562,10 +1562,10 @@
       placeChannel();
       const speed = Math.min(1, Math.abs(channel.cruise) / 11.25);
       const back = 7.6;
-      const lift = 3.4;
+      const lift = 3.7;
       const tx = Math.sin(channel.yaw), tz = Math.cos(channel.yaw);
       PE.camera.position.set(channel.x - tx * back + tz * 0.35, lift, channel.z - tz * back - tx * 0.35);
-      PE.camera.lookAt(channel.x + tx * 14, 0.35, channel.z + tz * 14);
+      PE.camera.lookAt(channel.x + tx * 10, 0.35, channel.z + tz * 10);
       if (!PE.camera.userData.v54fov) PE.camera.userData.v54fov = PE.camera.fov;
       const fov = PE.camera.userData.v54fov + speed * 8;
       if (Math.abs(PE.camera.fov - fov) > 0.3) {

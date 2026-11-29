@@ -32,11 +32,23 @@ const browser = await puppeteer.launch({
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-dev-shm-usage"],
 });
 
+function watchAssets(page, bag) {
+  page.on("response", (r) => {
+    const url = r.url();
+    if (r.status() >= 400 && /\/assets\//.test(url)) bag.push(r.status() + " " + url);
+  });
+  page.on("console", (m) => {
+    const text = m.text();
+    const gl = /WebGL/i.test(text) && !/PCFSoftShadowMap|swiftshader|apple-mobile/i.test(text);
+    if ((m.type() === "warning" || m.type() === "error") && gl) bag.push(m.type() + ": " + text);
+  });
+}
 async function boot(save) {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message || e)));
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|404|Failed to load resource/i.test(m.text())) errors.push(m.text()); });
+  watchAssets(page, errors);
   page._errors = errors;
   if (save) await page.evaluateOnNewDocument((payload) => localStorage.setItem("princess-explorer-save-v1", JSON.stringify(payload)), save);
   await page.setViewport({ width: 1280, height: 720 });
