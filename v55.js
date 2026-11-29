@@ -839,34 +839,8 @@
     return g;
   }
   function channelBoat() {
-    const g = new THREE.Group();
-    const white = new THREE.MeshLambertMaterial({ color: "#f7fbff" });
-    const gold = new THREE.MeshLambertMaterial({ color: "#f08a2a" });
-    const hull = new THREE.Mesh(new THREE.LatheGeometry([
-      new THREE.Vector2(0.06, 0.02), new THREE.Vector2(0.55, 0.1), new THREE.Vector2(0.95, 0.28), new THREE.Vector2(0.7, 0.55)
-    ], 16), white);
-    hull.scale.set(1.15, 0.8, 1.7);
-    hull.position.y = 0.12;
-    g.add(hull);
-    const neck = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), white);
-    neck.scale.set(0.7, 2.4, 0.7);
-    neck.position.set(0, 1.15, 0.85);
-    g.add(neck);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), white);
-    head.position.set(0, 1.85, 1.15);
-    g.add(head);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.32, 8), gold);
-    beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, 1.78, 1.42);
-    g.add(beak);
-    [-1, 1].forEach((side) => {
-      const wing = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), white);
-      wing.scale.set(0.35, 0.9, 0.7);
-      wing.position.set(side * 0.7, 0.85, 0.1);
-      wing.rotation.z = side * -0.5;
-      g.add(wing);
-    });
-    g.scale.set(1.35, 1.35, 1.35);
+    const g = PE.v54 && PE.v54.makeSwan ? PE.v54.makeSwan() : new THREE.Group();
+    g.name = "v55-channel-swan";
     g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
     return g;
   }
@@ -1578,11 +1552,11 @@
     if (channel && !camLock) {
       placeChannel();
       const speed = Math.min(1, Math.abs(channel.cruise) / 11.25);
-      const back = 8.8 + speed * 2.2;
-      const lift = 4.2 + speed * 0.7;
+      const back = 5.8 + speed * 0.5;
+      const lift = 2.9 + speed * 0.3;
       const tx = Math.sin(channel.yaw), tz = Math.cos(channel.yaw);
-      PE.camera.position.set(channel.x - tx * back, lift, channel.z - tz * back);
-      PE.camera.lookAt(channel.x + tx * 2.4, 1.4, channel.z + tz * 2.4);
+      PE.camera.position.set(channel.x - tx * back + tz * 0.8, lift, channel.z - tz * back - tx * 0.8);
+      PE.camera.lookAt(channel.x + tx * 1.5, 1.9, channel.z + tz * 1.5);
       if (!PE.camera.userData.v54fov) PE.camera.userData.v54fov = PE.camera.fov;
       const fov = PE.camera.userData.v54fov + speed * 8;
       if (Math.abs(PE.camera.fov - fov) > 0.3) {
