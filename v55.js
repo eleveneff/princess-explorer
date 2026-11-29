@@ -349,9 +349,16 @@
       caps.setMatrixAt(capI++, dummy.matrix);
     }
     root.add(rockMesh, caps);
-    const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.35, "#6fa8c4");
+    const streamBank = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 3.55, "#9aafc0");
+    streamBank.name = "v55-stream-bank";
+    streamBank.position.y = -0.06;
+    const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.15, "#1a5570");
     stream.name = "v55-stream";
-    root.add(stream);
+    root.add(streamBank, stream);
+    [-2.15, 2.15].forEach((x) => {
+      const post = add(root, new THREE.CylinderGeometry(0.1, 0.12, 1.5, 8), "#3d4e5c", x, 0.75, -44.2);
+      post.name = "v55-turn-post";
+    });
     addHerds(root, dummy);
     const iceEdge = new THREE.Mesh(new THREE.CircleGeometry(6.4, 28), new THREE.MeshBasicMaterial({ color: "#8ea4b6" }));
     iceEdge.rotation.x = -Math.PI / 2;
@@ -389,7 +396,7 @@
       flakePos[i * 3 + 2] = (Math.random() - 0.5) * 90;
     }
     flakeGeo.setAttribute("position", new THREE.BufferAttribute(flakePos, 3));
-    const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: "#ffffff", size: 0.18, transparent: true, opacity: 0.85, depthWrite: false }));
+    const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: "#ffffff", size: 0.12, transparent: true, opacity: 0.4, depthWrite: false }));
     flakes.name = "v55-snow";
     flakes.frustumCulled = false;
     root.add(flakes);
@@ -996,7 +1003,7 @@
     const t = performance.now() / 1000;
     const bob = PE.v54 && PE.v54.swell ? PE.v54.swell(channel.x, channel.z, t) : Math.sin(t * 2) * 0.03;
     const lean = PE.v54 && PE.v54.swellLean ? PE.v54.swellLean(channel.x, channel.z, t) : { roll: 0, pitch: 0 };
-    PE.princess.position.set(channel.x, 0.62 + bob, channel.z);
+    PE.princess.position.set(channel.x, 0.78 + bob, channel.z);
     PE.princess.rotation.y = channel.yaw;
     if (channelSwan) {
       channelSwan.visible = true;
@@ -1064,8 +1071,8 @@
       world = buildFrost();
       PE.scene.add(world);
       adoptObstacles();
-      PE.scene.fog = new THREE.Fog("#d7ecff", 38, 86);
-      PE.scene.background = new THREE.Color("#5aa6ea");
+      PE.scene.fog = new THREE.Fog("#8eafc8", 36, 110);
+      PE.scene.background = new THREE.Color("#6f97b8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
       mode = "frostmere";
       interior = false;
@@ -1554,11 +1561,11 @@
     if (channel && !camLock) {
       placeChannel();
       const speed = Math.min(1, Math.abs(channel.cruise) / 11.25);
-      const back = 5.8 + speed * 0.5;
-      const lift = 2.9 + speed * 0.3;
+      const back = 7.6;
+      const lift = 3.4;
       const tx = Math.sin(channel.yaw), tz = Math.cos(channel.yaw);
-      PE.camera.position.set(channel.x - tx * back + tz * 0.8, lift, channel.z - tz * back - tx * 0.8);
-      PE.camera.lookAt(channel.x + tx * 1.5, 1.9, channel.z + tz * 1.5);
+      PE.camera.position.set(channel.x - tx * back + tz * 0.35, lift, channel.z - tz * back - tx * 0.35);
+      PE.camera.lookAt(channel.x + tx * 14, 0.35, channel.z + tz * 14);
       if (!PE.camera.userData.v54fov) PE.camera.userData.v54fov = PE.camera.fov;
       const fov = PE.camera.userData.v54fov + speed * 8;
       if (Math.abs(PE.camera.fov - fov) > 0.3) {

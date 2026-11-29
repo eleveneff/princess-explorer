@@ -174,25 +174,28 @@
   const waterNormal = rideMap("assets/vendor/three/waternormals.jpg", 3, 6);
   if (waterNormal.colorSpace !== undefined && THREE.NoColorSpace) waterNormal.colorSpace = THREE.NoColorSpace;
   function waterMat(color, map) {
-    const mat = new THREE.MeshStandardMaterial({
-      color,
-      map: map || null,
-      normalMap: waterNormal,
-      roughness: 0.78,
-      metalness: 0
+    const mat = new THREE.MeshPhongMaterial({
+      color: "#041820",
+      emissive: new THREE.Color(color),
+      emissiveMap: map || null,
+      emissiveIntensity: 1,
+      specular: new THREE.Color("#b7efe4"),
+      shininess: 22,
+      normalMap: waterNormal
     });
-    if (mat.normalScale) mat.normalScale.set(0.35, 0.35);
+    if (mat.normalScale) mat.normalScale.set(1.15, 1.15);
+    mat.toneMapped = false;
     return mat;
   }
   function waterSheet() {
     const c = document.createElement("canvas");
     c.width = c.height = 256;
     const g = c.getContext("2d");
-    g.fillStyle = "#146f86";
+    g.fillStyle = "#083848";
     g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 14; i++) {
-      g.strokeStyle = i % 2 ? "rgba(186,232,214,0.28)" : "rgba(6,48,62,0.45)";
-      g.lineWidth = 2;
+    for (let i = 0; i < 18; i++) {
+      g.strokeStyle = i % 2 ? "rgba(150,214,196,0.35)" : "rgba(4,28,38,0.55)";
+      g.lineWidth = i % 3 === 0 ? 3 : 1.5;
       g.beginPath();
       for (let x = 0; x <= 256; x += 8) {
         const y = 12 + i * 17 + Math.sin(x * 0.05 + i) * 3;
@@ -273,11 +276,11 @@
     lawn.receiveShadow = true;
     shapeHills(lawn);
     root.add(lawn);
-    root.add(ribbon(samples, HALF + 1.3, 0.08, "#6e9a55", "v54-bank"));
-    root.add(ribbon(samples, HALF * 0.72, 0.12, "#1d6d8a", "v54-bed"));
+    root.add(ribbon(samples, HALF + 1.15, 0.05, "#4e6234", "v54-bank"));
+    root.add(ribbon(samples, HALF * 0.72, 0.12, "#072f3c", "v54-bed"));
     const water = ribbon(samples, HALF, 0.22, "#ffffff", "v54-water");
     water.material.dispose();
-    water.material = waterMat("#ffffff", waterSheet());
+    water.material = waterMat("#083848", waterSheet());
     root.userData.waterMat = water.material;
     root.add(water);
     dressBanks();
@@ -398,11 +401,35 @@
     frostMere.position.set(-46, 0.22, -52);
     frostMere.name = "v54-frostmere";
     root.add(frostMere);
-    const coveSand = new THREE.Mesh(new THREE.CircleGeometry(13, 64), new THREE.MeshLambertMaterial({ map: rideMap("assets/vendor/polyhaven/coral-gravel.jpg", 3, 3), color: "#e8c48a" }));
+    const coveSand = new THREE.Mesh(new THREE.RingGeometry(BASIN.r + 0.35, 12.2, 64), new THREE.MeshLambertMaterial({ map: rideMap("assets/vendor/polyhaven/coral-gravel.jpg", 8, 8), color: "#e7b56a" }));
     coveSand.rotation.x = -Math.PI / 2;
-    coveSand.position.set(BASIN.x, 0.17, BASIN.z);
+    coveSand.position.set(BASIN.x, 0.16, BASIN.z);
     coveSand.name = "v54-cove";
     root.add(coveSand);
+    const tideDummy = new THREE.Object3D();
+    const tideSpots = [[4.6, 2.4, 1.15], [-3.8, 3.6, 0.95], [1.8, -5.1, 0.8]];
+    const tides = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18), waterMat("#124e66"), tideSpots.length);
+    tideSpots.forEach((p, i) => {
+      tideDummy.position.set(BASIN.x + p[0], 0.19, BASIN.z + p[1]);
+      tideDummy.rotation.set(-Math.PI / 2, 0, 0);
+      tideDummy.scale.set(p[2], p[2], 1);
+      tideDummy.updateMatrix();
+      tides.setMatrixAt(i, tideDummy.matrix);
+    });
+    tides.name = "v54-tides";
+    root.add(tides);
+    const coralMat = new THREE.MeshLambertMaterial({ map: rideMap("assets/vendor/polyhaven/coral-gravel.jpg", 1, 1), color: "#e86a62" });
+    const coralSpots = [[5.4, 0.8, 0.9], [4.5, 1.7, 0.55], [-3.2, 0.4, 0.85], [-1.2, -1.6, 0.7], [1.4, -2.2, 0.75], [2.4, -4.6, 0.6], [-4.4, 2.4, 0.5]];
+    const corals = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 12, 10), coralMat, coralSpots.length);
+    coralSpots.forEach((p, i) => {
+      tideDummy.position.set(BASIN.x + p[0], 0.22 + p[2] * 0.35, BASIN.z + p[1]);
+      tideDummy.rotation.set(0, i, 0);
+      tideDummy.scale.set(p[2] * 1.3, p[2] * 0.75, p[2] * 1.15);
+      tideDummy.updateMatrix();
+      corals.setMatrixAt(i, tideDummy.matrix);
+    });
+    corals.name = "v54-coral";
+    root.add(corals);
     const shallowsGeo = new THREE.CircleGeometry(9.2, 64);
     if (shallowsGeo.computeTangents) shallowsGeo.computeTangents();
     const shallows = new THREE.Mesh(shallowsGeo, waterMat("#7ed0c4"));
@@ -435,27 +462,16 @@
     trunks.name = "v54-palms";
     crowns.name = "v54-palm-tops";
     root.add(trunks, crowns);
-    const lagoonRocks = [[BASIN.x + 3.4, BASIN.z - 2.2], [BASIN.x - 2.8, BASIN.z + 3.1], [BASIN.x + 1.2, BASIN.z + 4.4]];
-    const rockMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshLambertMaterial({ map: rideMap("assets/vendor/polyhaven/mossy-rock.jpg", 1, 1), color: "#ffffff" }), lagoonRocks.length);
-    lagoonRocks.forEach((p, i) => {
-      palmDummy.position.set(p[0], 0.35, p[1]);
-      palmDummy.rotation.set(0, i, 0);
-      palmDummy.scale.set(1.1, 0.55, 0.9);
-      palmDummy.updateMatrix();
-      rockMesh.setMatrixAt(i, palmDummy.matrix);
-    });
-    rockMesh.name = "v54-lagoon-rocks";
-    root.add(rockMesh);
-    const dockMat = new THREE.MeshLambertMaterial({ map: rideMap("assets/frost/wood.jpg", 1, 2), color: "#ffffff" });
+    const dockMat = new THREE.MeshLambertMaterial({ map: rideMap("assets/frost/wood.jpg", 1, 2), color: "#e7d2b0" });
     const coveDock = new THREE.Group();
     coveDock.name = "v54-cove-dock";
-    coveDock.position.set(BASIN.x + BASIN.r + 0.8, 0, BASIN.z);
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 3.2), dockMat);
-    pier.position.set(0, 0.42, 0);
+    coveDock.position.set(BASIN.x + 11.4, 0, BASIN.z);
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.7), dockMat);
+    pier.position.set(0, 0.22, 0);
     coveDock.add(pier);
-    [[-0.6, -1.2], [0.6, -1.2], [-0.6, 1.2], [0.6, 1.2]].forEach((p) => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.7, 6), dockMat);
-      post.position.set(p[0], 0.2, p[1]);
+    [[-1.05, 0], [1.05, 0]].forEach((p) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.4, 8), dockMat);
+      post.position.set(p[0], 0.08, p[1]);
       coveDock.add(post);
     });
     root.add(coveDock);
@@ -700,23 +716,28 @@
   const goods = [];
   function lilyFlower() {
     const g = new THREE.Group();
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(0.95, 14), new THREE.MeshLambertMaterial({ color: "#2f8f4a", side: THREE.DoubleSide }));
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(1.15, 18), new THREE.MeshLambertMaterial({ color: "#2f9a48", side: THREE.DoubleSide }));
     pad.rotation.x = -Math.PI / 2;
     pad.name = "v54-lily-pad";
     g.add(pad);
-    const petal = new THREE.MeshLambertMaterial({ color: "#fff4f8" });
-    const blush = new THREE.MeshLambertMaterial({ color: "#f7a0c4" });
+    const notch = new THREE.Mesh(new THREE.CircleGeometry(0.22, 10), new THREE.MeshLambertMaterial({ color: "#1f6d34" }));
+    notch.rotation.x = -Math.PI / 2;
+    notch.position.set(0.95, 0.01, 0.15);
+    g.add(notch);
+    const petal = new THREE.MeshLambertMaterial({ color: "#fff7fb" });
+    const blush = new THREE.MeshLambertMaterial({ color: "#f48bb4" });
     const gold = new THREE.MeshBasicMaterial({ color: "#ffe08a" });
-    for (let i = 0; i < 6; i++) {
-      const p = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), i % 2 ? blush : petal);
-      const a = i / 6 * Math.PI * 2;
-      p.position.set(Math.cos(a) * 0.52, 0.08, Math.sin(a) * 0.52);
-      p.scale.set(1.15, 0.32, 0.72);
-      p.rotation.y = a;
+    for (let i = 0; i < 8; i++) {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), i % 2 ? blush : petal);
+      const a = i / 8 * Math.PI * 2;
+      p.position.set(Math.cos(a) * 0.34, 0.06, Math.sin(a) * 0.34);
+      p.scale.set(0.55, 0.18, 1.15);
+      p.rotation.y = -a;
       g.add(p);
     }
-    const center = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), gold);
-    center.position.y = 0.12;
+    const center = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), gold);
+    center.scale.y = 0.45;
+    center.position.y = 0.08;
     g.add(center);
     const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: "#fff6c2" }));
     spark.position.y = 0.45;
@@ -905,13 +926,13 @@
     const t = performance.now() / 1000;
     const h = swell(pose.x, pose.z, t);
     const lean = swellLean(pose.x, pose.z, t);
-    PE.princess.position.set(pose.x, 1.22 + h, pose.z);
+    PE.princess.position.set(pose.x, 1.02 + h, pose.z);
     PE.princess.rotation.y = pose.yaw;
     const boat = PE.scene.getObjectByName("care-swan-boat");
     if (boat) boat.visible = false;
     if (rideSwan) {
       rideSwan.visible = true;
-      rideSwan.position.set(pose.x, 0.16 + h, pose.z);
+      rideSwan.position.set(pose.x, 0.12 + h, pose.z);
       rideSwan.rotation.set(lean.pitch * 0.65, pose.yaw, -lean.roll * 0.85);
     }
     const onSouth = Math.hypot(pose.x - MOAT.x, pose.z - MOAT.z) < 13 && pose.z > 5 && Math.abs(pose.x) < 3.2;
@@ -1082,10 +1103,11 @@
     if (!PE.camera || !pose) return;
     // Boat chase, not a car bumper: stay above the water and look along the neck.
     const t = Math.max(0, Math.min(1, speed / CRUISE));
-    const back = 5.6 + t * 0.6;
-    const lift = 2.85 + t * 0.35;
+    const back = 7.6;
+    const lift = 3.4;
+    const ahead = 14;
     const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
-    const want = { x: pose.x - tx * back + tz * 0.85, y: lift, z: pose.z - tz * back - tx * 0.85 };
+    const want = { x: pose.x - tx * back + tz * 0.35, y: lift, z: pose.z - tz * back - tx * 0.35 };
     if (river && !river.basin) {
       const s = sampleAt(river.u);
       const lateral = (want.x - s.x) * s.nx + (want.z - s.z) * s.nz;
@@ -1103,18 +1125,30 @@
     cam.v54lag.y += (want.y - cam.v54lag.y) * k;
     cam.v54lag.z += (want.z - cam.v54lag.z) * k;
     PE.camera.position.set(cam.v54lag.x, cam.v54lag.y, cam.v54lag.z);
-    PE.camera.lookAt(pose.x + tx * 1.5, 1.85, pose.z + tz * 1.5);
+    PE.camera.lookAt(pose.x + tx * ahead, 0.42, pose.z + tz * ahead);
     if (!cam.v54fov) cam.v54fov = PE.camera.fov;
-    const fov = cam.v54fov + t * 8;
+    const fov = cam.v54fov + t * 4;
     if (Math.abs(PE.camera.fov - fov) > 0.25) {
       PE.camera.fov = fov;
       PE.camera.updateProjectionMatrix();
     }
     cam.v54chase = 1;
     nudgeLens(pose);
-    if (PE.camera.position.y < 2.45) PE.camera.position.y = 2.45;
+    const bx = pose.x - PE.camera.position.x;
+    const bz = pose.z - PE.camera.position.z;
+    const bd = Math.hypot(bx, bz) || 1;
+    if (bd < 6.8) {
+      PE.camera.position.x = pose.x - (bx / bd) * back;
+      PE.camera.position.z = pose.z - (bz / bd) * back;
+    }
+    PE.camera.position.y = lift;
+    PE.camera.lookAt(pose.x + tx * ahead, 0.35, pose.z + tz * ahead);
     const lag = PE.camera.userData.v54lag;
-    if (lag) lag.y = PE.camera.position.y;
+    if (lag) {
+      lag.x = PE.camera.position.x;
+      lag.y = PE.camera.position.y;
+      lag.z = PE.camera.position.z;
+    }
   }
   const lensBox = new THREE.Box3();
   const lensSize = new THREE.Vector3();
@@ -1283,6 +1317,20 @@
     PE.gate._v54 = 1;
   }
 
+  function placeWake(pose) {
+    let wake = root.getObjectByName("v54-wake");
+    if (!wake) {
+      wake = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 3.6), new THREE.MeshBasicMaterial({ color: "#c9f4ee", transparent: true, opacity: 0.55, depthWrite: false }));
+      wake.name = "v54-wake";
+      wake.renderOrder = 3;
+      root.add(wake);
+    }
+    if (!pose) { wake.visible = false; return; }
+    const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
+    wake.visible = true;
+    wake.position.set(pose.x - tx * 2.4, 0.3, pose.z - tz * 2.4);
+    wake.rotation.set(-Math.PI / 2, pose.yaw, 0);
+  }
   function dressWave(mesh) {
     if (!mesh || !mesh.geometry) return;
     const attr = mesh.geometry.attributes.position;
@@ -1304,18 +1352,28 @@
     if (river && performance.now() - lastSteer > 50 && !shot) steer(0.016);
     flushHeld();
     const mat = root.userData.waterMat;
-    const scroll = (performance.now() / 4000) % 1;
+    const scroll = (performance.now() / 1600) % 1;
     if (mat && mat.map) mat.map.offset.y = scroll;
     if (waterNormal) waterNormal.offset.y = scroll;
     dressWave(root.getObjectByName("v54-water"));
     bobDisc(root.getObjectByName("v54-shallows"));
     bobDisc(root.getObjectByName("v54-basin"));
+    placeWake(river ? boatPose() : null);
     const waveT = performance.now() / 1000;
     goods.forEach((item) => {
       const got = saveBag().finds && saveBag().finds[item.name];
       if (got) {
         const spark = item.getObjectByName && item.getObjectByName("v54-spark");
-        if (item.userData.pop) {
+        if (item.userData.holdPop && item.userData.pop) {
+          item.visible = true;
+          item.scale.setScalar(1 + item.userData.pop * 1.6);
+          if (spark) {
+            spark.visible = true;
+            spark.scale.setScalar(1.15);
+          }
+          return;
+        }
+        if (item.userData.pop && !item.userData.holdPop) {
           item.userData.pop -= 0.016;
           const s = 1 + Math.max(0, item.userData.pop) * 1.4;
           item.scale.setScalar(s);
@@ -1330,7 +1388,7 @@
       }
       item.visible = true;
       item.rotation.y += item.userData.kind === "lily" ? 0.04 : 0.02;
-      if (item.userData.holdY == null) item.position.y = swell(item.position.x, item.position.z, waveT) + (item.userData.kind === "lily" ? 0.34 : 0.55);
+      if (item.userData.holdY == null) item.position.y = swell(item.position.x, item.position.z, waveT) + (item.userData.kind === "lily" ? 0.26 : 0.55);
     });
     lilyChip();
     if (shot) placeShot(shot);
@@ -1608,7 +1666,7 @@
     const eyeL = eye.clone();
     eyeL.position.x = -0.12;
     g.add(eye, eyeL);
-    g.scale.set(1.65, 1.65, 1.65);
+    g.scale.set(1.15, 1.15, 1.15);
     g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
     return g;
   }
@@ -1853,16 +1911,23 @@
       const indoors = PE.v3 && PE.v3.castle && PE.v3.castle.inCastle;
       if (!indoors) {
         showShell();
+        const frost = PE.v55 && PE.v55.world && PE.v55.world() === "frostmere";
         if (PE.scene.fog && PE.camera) {
           const high = PE.camera.position.y > 18;
-          PE.scene.fog.color.set("#c5e6fc");
-          PE.scene.fog.near = high ? 95 : 72;
-          PE.scene.fog.far = high ? 200 : 175;
+          if (frost) {
+            PE.scene.fog.color.set("#8eafc8");
+            PE.scene.fog.near = 36;
+            PE.scene.fog.far = 110;
+          } else {
+            PE.scene.fog.color.set("#c5e6fc");
+            PE.scene.fog.near = high ? 95 : 72;
+            PE.scene.fog.far = high ? 200 : 175;
+          }
         }
         const dome = PE.scene.userData.v54sky;
         if (dome && dome.position && PE.camera) {
           dome.position.copy(PE.camera.position);
-          dome.visible = true;
+          dome.visible = !frost;
         }
         tintSky();
         PE.scene.background = PE.scene.userData.v54bg || (PE.scene.userData.v54bg = new THREE.Color("#5aa6ea"));

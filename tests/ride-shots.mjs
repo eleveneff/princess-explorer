@@ -85,7 +85,7 @@ await frame(() => {
   PE.v54.press("KeyW", false);
   PE.renderer.render(PE.scene, PE.camera);
 });
-await page.screenshot({ path: path.join(shot, "r2-swan-chase-cruise.png") });
+await page.screenshot({ path: path.join(shot, "r3-swan-chase-cruise.png") });
 
 await frame(() => {
   const PE = window.PrincessExplorer;
@@ -98,32 +98,42 @@ await frame(() => {
   const log = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 2.6, 10), new THREE.MeshLambertMaterial({ color: "#6b3f22" }));
   log.rotation.z = Math.PI / 2;
   log.rotation.y = pose.yaw;
-  log.position.set(pose.x - tz * 4.4 + tx * 0.2, 1.15, pose.z + tx * 4.4 + tz * 0.2);
+  log.position.set(pose.x + tx * 9.5 - tz * 1.6, 0.35, pose.z + tz * 9.5 + tx * 1.6);
   log.name = "v54-shot-log";
   PE.scene.add(log);
   const stone = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 10), new THREE.MeshLambertMaterial({ color: "#6e655c" }));
   stone.scale.set(1.3, 0.7, 1.1);
-  stone.position.set(pose.x + tz * 3.8 + tx * 1.4, 0.95, pose.z - tx * 3.8 + tz * 1.4);
+  stone.position.set(pose.x + tx * 7.2 + tz * 1.5, 0.32, pose.z + tz * 7.2 - tx * 1.5);
   stone.name = "v54-shot-rock";
   PE.scene.add(stone);
 });
-await page.screenshot({ path: path.join(shot, "r2-swan-obstacle-dodge.png") });
+await page.screenshot({ path: path.join(shot, "r3-swan-obstacle-dodge.png") });
 
 await frame(() => {
   const PE = window.PrincessExplorer;
   if (PE.camera) PE.camera.userData.v54holdCam = null;
+  ["v54-shot-log", "v54-shot-rock"].forEach((name) => {
+    const extra = PE.scene.getObjectByName(name);
+    if (extra) extra.visible = false;
+  });
   const pose = PE.v54.pose();
   const lily = PE.scene.getObjectByName("v54-lily-2") || PE.scene.getObjectByName("v54-pickup-0");
+  const bag = PE.v54.bag();
+  bag.finds = bag.finds || {};
+  bag.finds["v54-lily-1"] = "lily";
   if (lily && pose) {
-    lily.visible = true;
-    lily.userData.holdY = 1.35;
-    lily.scale.set(2.4, 2.4, 2.4);
     const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
-    lily.position.set(pose.x + tx * 2.4 + tz * 2.6, 1.35, pose.z + tz * 2.4 - tx * 2.6);
+    bag.finds[lily.name] = "lily";
+    lily.visible = true;
+    lily.userData.holdPop = true;
+    lily.userData.pop = 0.2;
+    delete lily.userData.holdY;
+    lily.scale.set(1.8, 1.8, 1.8);
+    lily.position.set(pose.x - tz * 3.4 + tx * 2.2, 0.34, pose.z + tx * 3.4 + tz * 2.2);
   }
   PE.renderer.render(PE.scene, PE.camera);
 });
-await page.screenshot({ path: path.join(shot, "r2-swan-lily-collect.png") });
+await page.screenshot({ path: path.join(shot, "r3-swan-lily-collect.png") });
 
 await frame(() => {
   const PE = window.PrincessExplorer;
@@ -139,7 +149,7 @@ await frame(() => {
   PE.v54.steer(0.35);
   PE.v54.press("KeyW", false);
 });
-await page.screenshot({ path: path.join(shot, "r2-swan-cove-lock.png") });
+await page.screenshot({ path: path.join(shot, "r3-swan-cove-lock.png") });
 
 await frame(() => {
   const PE = window.PrincessExplorer;
@@ -156,17 +166,16 @@ await frame(() => {
   PE.v54.press("KeyA", false);
   PE.v54.press("KeyW", false);
   const pose = PE.v54.pose();
-  const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
   PE.camera.userData.v54holdCam = {
-    x: pose.x - tx * 11 + tz * 6,
-    y: 8.2,
-    z: pose.z - tz * 11 - tx * 6,
-    lx: pose.x + tx * 2,
-    ly: 0.8,
-    lz: pose.z + tz * 2
+    x: -12,
+    y: 4.1,
+    z: 58.5,
+    lx: 6,
+    ly: 0.35,
+    lz: 55
   };
 });
-await page.screenshot({ path: path.join(shot, "r2-swan-coral-basin.png") });
+await page.screenshot({ path: path.join(shot, "r3-swan-coral-basin.png") });
 
 await frame(() => {
   const PE = window.PrincessExplorer;
@@ -193,7 +202,7 @@ await page.evaluate(() => new Promise((resolve) => {
   }
   requestAnimationFrame(step);
 }));
-await page.screenshot({ path: path.join(shot, "r2-swan-channel-turn.png") });
+await page.screenshot({ path: path.join(shot, "r3-swan-channel-turn.png") });
 
 await page.setViewport({ width: 390, height: 844 });
 await frame(() => {
@@ -215,7 +224,7 @@ await frame(() => {
   document.body.classList.add("touch");
   PE.renderer.render(PE.scene, PE.camera);
 });
-await page.screenshot({ path: path.join(shot, "r2-swan-phone.png") });
+await page.screenshot({ path: path.join(shot, "r3-swan-phone.png") });
 
 await browser.close();
 await new Promise((r) => server.close(r));
