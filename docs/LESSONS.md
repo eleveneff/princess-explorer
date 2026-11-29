@@ -73,3 +73,10 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Lazy-loading whole kingdoms, and dropping quality when the frame rate falls, wait for a later round.
 - A sign faces the path that approaches it. The back of a plane reads the words backwards, so the front side is the one the camera meets.
 - On a portrait phone the coin chips stay in one short row, and Exit to Fountain sits on the bottom edge. The four play sizes, desktop, tablet, landscape, and portrait, fail the HUD test if any two controls overlap.
+
+## Coral Cove round 4 (2026-11-29)
+- When a mini-game parks the host world, park each plain Object3D and Group parent with its children. Hiding only the meshes leaves those children in the scene.
+- While the cove is isolated, the host shadow map and each light's shadow cascade stay off. Turn both back on when the cove closes. A cascade left running still fills the software renderer.
+- `THREE.NoColorSpace` is an empty string. Assign it directly on a normal map. A truthy check never stores it, and the map stays in sRGB.
+- In software-rendered CI, log the whole-frame fps for information. The pass/fail gate stays the per-camera render time in `tests/budgets.json`.
+- If a shot sweep flakes, retry only the viewport that failed. Do not rerun the shots that already wrote.

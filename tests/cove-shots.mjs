@@ -44,14 +44,25 @@ await page.evaluate(() => {
 });
 await new Promise((r) => setTimeout(r, 1200));
 async function glSnap(name, fn) {
-  await page.evaluate((code) => {
-    eval(code);
-    document.querySelectorAll("div").forEach((el) => {
-      if ((el.textContent || "").indexOf("Welcome!") >= 0 && el.children.length < 6) el.style.display = "none";
-    });
-  }, "(" + fn.toString() + ")()");
-  await new Promise((r) => setTimeout(r, 300));
-  await page.screenshot({ path: path.join(shot, name) });
+  const file = path.join(shot, name);
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await page.evaluate((code) => {
+        eval(code);
+        document.querySelectorAll("div").forEach((el) => {
+          if ((el.textContent || "").indexOf("Welcome!") >= 0 && el.children.length < 6) el.style.display = "none";
+        });
+      }, "(" + fn.toString() + ")()");
+      await new Promise((r) => setTimeout(r, 300));
+      await page.screenshot({ path: file });
+      if (fs.statSync(file).size > 8000) return;
+      lastErr = new Error(name + " came back too small");
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
 }
 await glSnap("coral-arrival.png", () => window.PrincessExplorer.v56.look("arrival"));
 await glSnap("coral-lagoon-wide.png", () => window.PrincessExplorer.v56.look("aerial"));
@@ -91,6 +102,11 @@ await glSnap("coral-shrine.png", () => {
   const shrine = PE.scene.getObjectByName("v56-shrine");
   if (shrine) shrine.visible = true;
   PE.v56.look("shrine");
+});
+await glSnap("coral-shrine-close.png", () => {
+  const shrine = window.PrincessExplorer.scene.getObjectByName("v56-shrine");
+  if (shrine) shrine.visible = true;
+  window.PrincessExplorer.v56.look("shrine-close");
 });
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
 await glSnap("coral-phone.png", () => {

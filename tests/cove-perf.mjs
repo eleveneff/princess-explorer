@@ -97,6 +97,27 @@ for (const name of Object.keys(budgets.cameras)) {
   check(name + " stays at or above " + budgets.fpsMin + " fps", pace[name].fps >= budgets.fpsMin, String(pace[name].fps));
 }
 console.log("PACE", JSON.stringify(pace));
+const whole = await page.evaluate(() => new Promise((resolve) => {
+  const PE = window.PrincessExplorer;
+  PE.v56.look("arrival");
+  let last = performance.now();
+  const samples = [];
+  let n = 0;
+  function frame(t) {
+    samples.push(t - last);
+    last = t;
+    PE.renderer.render(PE.scene, PE.camera);
+    n += 1;
+    if (n < 24) requestAnimationFrame(frame);
+    else {
+      const dts = samples.slice(3);
+      const avg = dts.reduce((a, b) => a + b, 0) / dts.length;
+      resolve(Math.round(1000 / avg));
+    }
+  }
+  requestAnimationFrame(frame);
+}));
+console.log("whole-frame fps (info only, not a gate)", whole);
 
 await page.setViewport(budgets.viewport);
 const walk = await page.evaluate((minVar) => {
