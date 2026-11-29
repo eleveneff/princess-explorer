@@ -349,10 +349,10 @@
       caps.setMatrixAt(capI++, dummy.matrix);
     }
     root.add(rockMesh, caps);
-    const streamBank = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 3.55, "#9aafc0");
+    const streamBank = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 3.55, "#3e5368");
     streamBank.name = "v55-stream-bank";
     streamBank.position.y = -0.06;
-    const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.15, "#1a5570");
+    const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.15, "#2f9fd4");
     stream.name = "v55-stream";
     root.add(streamBank, stream);
     [-2.15, 2.15].forEach((x) => {
@@ -363,7 +363,7 @@
     const iceEdge = new THREE.Mesh(new THREE.CircleGeometry(6.4, 28), new THREE.MeshBasicMaterial({ color: "#8ea4b6" }));
     iceEdge.rotation.x = -Math.PI / 2;
     iceEdge.position.set(-8.2, 0.07, -28.2);
-    const water = new THREE.Mesh(new THREE.CircleGeometry(3.6, 22), new THREE.MeshBasicMaterial({ color: "#3c6e8c" }));
+    const water = new THREE.Mesh(new THREE.CircleGeometry(3.6, 22), new THREE.MeshBasicMaterial({ color: "#2f9fd4" }));
     water.rotation.x = -Math.PI / 2;
     water.position.set(-11.2, 0.09, -31.4);
     root.add(iceEdge, water);

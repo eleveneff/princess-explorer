@@ -177,23 +177,20 @@
   // NoColorSpace is "" in this three.js, so a truthy check never assigns it and the normal stays sRGB.
   waterNormal.colorSpace = THREE.LinearSRGBColorSpace || THREE.NoColorSpace || "";
   waterNormal.needsUpdate = true;
-  function waterMat(color, map) {
-    const mat = new THREE.MeshStandardMaterial({
+  function waterMat(color) {
+    const mat = new THREE.MeshLambertMaterial({
       color,
-      map: map || null,
       normalMap: waterNormal,
-      roughness: 0.84,
-      metalness: 0,
       side: THREE.DoubleSide
     });
-    if (mat.normalScale) mat.normalScale.set(0.35, 0.35);
+    if (mat.normalScale) mat.normalScale.set(0.18, 0.18);
     return mat;
   }
   function waterSheet() {
     const c = document.createElement("canvas");
     c.width = c.height = 256;
     const g = c.getContext("2d");
-    g.fillStyle = "#0a7f96";
+    g.fillStyle = "#7fd4ee";
     g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 18; i++) {
       g.strokeStyle = i % 2 ? "rgba(150,214,196,0.35)" : "rgba(4,28,38,0.55)";
@@ -282,7 +279,7 @@
     root.add(ribbon(samples, HALF * 0.72, 0.12, "#072f3c", "v54-bed"));
     const water = ribbon(samples, HALF, 0.22, "#ffffff", "v54-water");
     water.material.dispose();
-    water.material = waterMat("#0e7f96", waterSheet());
+    water.material = waterMat("#7fd3f0");
     root.userData.waterMat = water.material;
     root.add(water);
     dressBanks();
@@ -403,14 +400,14 @@
     frostMere.position.set(-46, 0.22, -52);
     frostMere.name = "v54-frostmere";
     root.add(frostMere);
-    const coveSand = new THREE.Mesh(new THREE.RingGeometry(BASIN.r + 0.35, 12.2, 64), new THREE.MeshLambertMaterial({ map: rideMap("assets/vendor/polyhaven/coral-gravel.jpg", 8, 8), color: "#e7b56a" }));
+    const coveSand = new THREE.Mesh(new THREE.RingGeometry(BASIN.r + 0.35, 12.2, 64), new THREE.MeshBasicMaterial({ color: "#e4c07a", side: THREE.DoubleSide }));
     coveSand.rotation.x = -Math.PI / 2;
     coveSand.position.set(BASIN.x, 0.16, BASIN.z);
     coveSand.name = "v54-cove";
     root.add(coveSand);
     const tideDummy = new THREE.Object3D();
     const tideSpots = [[4.6, 2.4, 1.15], [-3.8, 3.6, 0.95], [1.8, -5.1, 0.8]];
-    const tides = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18), waterMat("#124e66"), tideSpots.length);
+    const tides = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18), new THREE.MeshBasicMaterial({ color: "#1f8eab", side: THREE.DoubleSide }), tideSpots.length);
     tideSpots.forEach((p, i) => {
       tideDummy.position.set(BASIN.x + p[0], 0.19, BASIN.z + p[1]);
       tideDummy.rotation.set(-Math.PI / 2, 0, 0);
@@ -420,28 +417,27 @@
     });
     tides.name = "v54-tides";
     root.add(tides);
-    const coralMat = new THREE.MeshLambertMaterial({ map: rideMap("assets/vendor/polyhaven/coral-gravel.jpg", 1, 1), color: "#e86a62" });
+    const coralColors = ["#f4a3b5", "#f0b06a", "#ffe3c4"];
     const coralSpots = [[5.4, 0.8, 0.9], [4.5, 1.7, 0.55], [-3.2, 0.4, 0.85], [-1.2, -1.6, 0.7], [1.4, -2.2, 0.75], [2.4, -4.6, 0.6], [-4.4, 2.4, 0.5]];
-    const corals = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 12, 10), coralMat, coralSpots.length);
-    coralSpots.forEach((p, i) => {
-      tideDummy.position.set(BASIN.x + p[0], 0.22 + p[2] * 0.35, BASIN.z + p[1]);
-      tideDummy.rotation.set(0, i, 0);
-      tideDummy.scale.set(p[2] * 1.3, p[2] * 0.75, p[2] * 1.15);
-      tideDummy.updateMatrix();
-      corals.setMatrixAt(i, tideDummy.matrix);
-    });
+    const corals = new THREE.Group();
     corals.name = "v54-coral";
+    coralSpots.forEach((p, i) => {
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), new THREE.MeshLambertMaterial({ color: coralColors[i % coralColors.length] }));
+      head.position.set(BASIN.x + p[0], 0.7, BASIN.z + p[1]);
+      head.scale.set(p[2] * 2.6, p[2] * 1.6, p[2] * 2.3);
+      corals.add(head);
+    });
     root.add(corals);
     const shallowsGeo = new THREE.CircleGeometry(9.2, 64);
     if (shallowsGeo.computeTangents) shallowsGeo.computeTangents();
-    const shallows = new THREE.Mesh(shallowsGeo, waterMat("#7ed0c4"));
+    const shallows = new THREE.Mesh(shallowsGeo, new THREE.MeshBasicMaterial({ color: "#8ee0d4", side: THREE.DoubleSide }));
     shallows.rotation.x = -Math.PI / 2;
     shallows.position.set(BASIN.x, 0.2, BASIN.z);
     shallows.name = "v54-shallows";
     root.add(shallows);
     const basinGeo = new THREE.CircleGeometry(BASIN.r, 64);
     if (basinGeo.computeTangents) basinGeo.computeTangents();
-    const basinWater = new THREE.Mesh(basinGeo, waterMat("#1a7f96"));
+    const basinWater = new THREE.Mesh(basinGeo, new THREE.MeshBasicMaterial({ color: "#3cb8c8", side: THREE.DoubleSide }));
     basinWater.rotation.x = -Math.PI / 2;
     basinWater.position.set(BASIN.x, 0.24, BASIN.z);
     basinWater.name = "v54-basin";
@@ -718,7 +714,7 @@
   const goods = [];
   function lilyFlower() {
     const g = new THREE.Group();
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(1.7, 20), new THREE.MeshBasicMaterial({ color: "#2fbf45", side: THREE.DoubleSide }));
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(1.9, 20), new THREE.MeshBasicMaterial({ color: "#b6f27a", side: THREE.DoubleSide }));
     pad.rotation.x = -Math.PI / 2;
     pad.name = "v54-lily-pad";
     g.add(pad);
@@ -726,23 +722,23 @@
     notch.rotation.x = -Math.PI / 2;
     notch.position.set(1.35, 0.02, 0.2);
     g.add(notch);
-    const petal = new THREE.MeshLambertMaterial({ color: "#fff7fb" });
-    const blush = new THREE.MeshLambertMaterial({ color: "#f48bb4" });
+    const petal = new THREE.MeshBasicMaterial({ color: "#fffdf8" });
+    const blush = new THREE.MeshBasicMaterial({ color: "#ff8eb8" });
     const gold = new THREE.MeshBasicMaterial({ color: "#ffe08a" });
     for (let i = 0; i < 8; i++) {
-      const p = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), i % 2 ? blush : petal);
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), i % 2 ? blush : petal);
       const a = i / 8 * Math.PI * 2;
-      p.position.set(Math.cos(a) * 0.34, 0.06, Math.sin(a) * 0.34);
-      p.scale.set(0.55, 0.18, 1.15);
+      p.position.set(Math.cos(a) * 0.52, 0.1, Math.sin(a) * 0.52);
+      p.scale.set(0.7, 0.22, 1.35);
       p.rotation.y = -a;
       g.add(p);
     }
-    const center = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), gold);
+    const center = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), gold);
     center.scale.y = 0.45;
     center.position.y = 0.08;
     g.add(center);
-    const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: "#fff6c2" }));
-    spark.position.y = 0.45;
+    const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), new THREE.MeshBasicMaterial({ color: "#fff6c2" }));
+    spark.position.y = 0.85;
     spark.visible = false;
     spark.name = "v54-spark";
     g.add(spark);
@@ -1306,7 +1302,15 @@
   function placeWake(pose) {
     let wake = root.getObjectByName("v54-wake");
     if (!wake) {
-      wake = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 3.6), new THREE.MeshBasicMaterial({ color: "#c9f4ee", transparent: true, opacity: 0.55, depthWrite: false }));
+      wake = new THREE.Group();
+      const foam = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
+      [-0.55, 0.55].forEach((x) => {
+        const streak = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 3.4), foam);
+        streak.position.set(x, 0, x > 0 ? 0.3 : -0.3);
+        streak.rotation.z = x > 0 ? -0.35 : 0.35;
+        streak.renderOrder = 4;
+        wake.add(streak);
+      });
       wake.name = "v54-wake";
       wake.renderOrder = 3;
       root.add(wake);
@@ -1314,7 +1318,7 @@
     if (!pose) { wake.visible = false; return; }
     const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
     wake.visible = true;
-    wake.position.set(pose.x - tx * 2.4, 0.3, pose.z - tz * 2.4);
+    wake.position.set(pose.x - tx * 1.7 - tz * 1.15, 0.42, pose.z - tz * 1.7 + tx * 1.15);
     wake.rotation.set(-Math.PI / 2, pose.yaw, 0);
   }
   function dressWave(mesh) {
@@ -1909,7 +1913,6 @@
       const indoors = PE.v3 && PE.v3.castle && PE.v3.castle.inCastle;
       if (!indoors) {
         showShell();
-        tintStream();
         const frost = PE.v55 && PE.v55.world && PE.v55.world() === "frostmere";
         if (PE.scene.fog && PE.camera) {
           const high = PE.camera.position.y > 18;
