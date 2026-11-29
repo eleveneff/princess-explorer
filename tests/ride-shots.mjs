@@ -116,6 +116,7 @@ await frame(() => {
   const lily = PE.scene.getObjectByName("v54-lily-2") || PE.scene.getObjectByName("v54-pickup-0");
   if (lily && pose) {
     lily.visible = true;
+    lily.userData.holdY = 1.35;
     lily.scale.set(2.4, 2.4, 2.4);
     const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
     lily.position.set(pose.x + tx * 2.4 + tz * 2.6, 1.35, pose.z + tz * 2.4 - tx * 2.6);

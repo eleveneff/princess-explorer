@@ -135,21 +135,29 @@
   function ribbon(list, half, y, color, name) {
     const n = list.length;
     const pos = new Float32Array(n * 6);
+    const uv = new Float32Array(n * 4);
     const idx = [];
     list.forEach((s, i) => {
       const a = i * 2;
+      const v = i / Math.max(1, n - 1);
       pos[a * 3] = s.x + s.nx * half;
       pos[a * 3 + 1] = y;
       pos[a * 3 + 2] = s.z + s.nz * half;
       pos[a * 3 + 3] = s.x - s.nx * half;
       pos[a * 3 + 4] = y;
       pos[a * 3 + 5] = s.z - s.nz * half;
+      uv[a * 2] = 0;
+      uv[a * 2 + 1] = v * 5;
+      uv[a * 2 + 2] = 1;
+      uv[a * 2 + 3] = v * 5;
       if (i < n - 1) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
+    if (geo.computeTangents) geo.computeTangents();
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
     mesh.name = name;
     mesh.receiveShadow = true;
@@ -162,6 +170,19 @@
     if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
     t.repeat.set(rx || 1, ry || 1);
     return t;
+  }
+  const waterNormal = rideMap("assets/vendor/three/waternormals.jpg", 3, 6);
+  if (waterNormal.colorSpace !== undefined && THREE.NoColorSpace) waterNormal.colorSpace = THREE.NoColorSpace;
+  function waterMat(color, map) {
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      map: map || null,
+      normalMap: waterNormal,
+      roughness: 0.78,
+      metalness: 0
+    });
+    if (mat.normalScale) mat.normalScale.set(0.35, 0.35);
+    return mat;
   }
   function waterSheet() {
     const c = document.createElement("canvas");
@@ -255,9 +276,8 @@
     root.add(ribbon(samples, HALF + 1.3, 0.08, "#6e9a55", "v54-bank"));
     root.add(ribbon(samples, HALF * 0.72, 0.12, "#1d6d8a", "v54-bed"));
     const water = ribbon(samples, HALF, 0.22, "#ffffff", "v54-water");
-    water.material.transparent = false;
-    water.material.opacity = 1;
-    water.material.map = waterSheet();
+    water.material.dispose();
+    water.material = waterMat("#ffffff", waterSheet());
     root.userData.waterMat = water.material;
     root.add(water);
     dressBanks();
@@ -378,17 +398,21 @@
     frostMere.position.set(-46, 0.22, -52);
     frostMere.name = "v54-frostmere";
     root.add(frostMere);
-    const coveSand = new THREE.Mesh(new THREE.CircleGeometry(13, 64), new THREE.MeshLambertMaterial({ map: rideMap("assets/ride/coral-gravel.jpg", 3, 3), color: "#e8c48a" }));
+    const coveSand = new THREE.Mesh(new THREE.CircleGeometry(13, 64), new THREE.MeshLambertMaterial({ map: rideMap("assets/vendor/polyhaven/coral-gravel.jpg", 3, 3), color: "#e8c48a" }));
     coveSand.rotation.x = -Math.PI / 2;
     coveSand.position.set(BASIN.x, 0.17, BASIN.z);
     coveSand.name = "v54-cove";
     root.add(coveSand);
-    const shallows = new THREE.Mesh(new THREE.CircleGeometry(9.2, 64), new THREE.MeshLambertMaterial({ color: "#7ed0c4" }));
+    const shallowsGeo = new THREE.CircleGeometry(9.2, 64);
+    if (shallowsGeo.computeTangents) shallowsGeo.computeTangents();
+    const shallows = new THREE.Mesh(shallowsGeo, waterMat("#7ed0c4"));
     shallows.rotation.x = -Math.PI / 2;
     shallows.position.set(BASIN.x, 0.2, BASIN.z);
     shallows.name = "v54-shallows";
     root.add(shallows);
-    const basinWater = new THREE.Mesh(new THREE.CircleGeometry(BASIN.r, 64), new THREE.MeshLambertMaterial({ color: "#1a7f96" }));
+    const basinGeo = new THREE.CircleGeometry(BASIN.r, 64);
+    if (basinGeo.computeTangents) basinGeo.computeTangents();
+    const basinWater = new THREE.Mesh(basinGeo, waterMat("#1a7f96"));
     basinWater.rotation.x = -Math.PI / 2;
     basinWater.position.set(BASIN.x, 0.24, BASIN.z);
     basinWater.name = "v54-basin";
@@ -412,7 +436,7 @@
     crowns.name = "v54-palm-tops";
     root.add(trunks, crowns);
     const lagoonRocks = [[BASIN.x + 3.4, BASIN.z - 2.2], [BASIN.x - 2.8, BASIN.z + 3.1], [BASIN.x + 1.2, BASIN.z + 4.4]];
-    const rockMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshLambertMaterial({ map: rideMap("assets/ride/mossy-rock.jpg", 1, 1), color: "#ffffff" }), lagoonRocks.length);
+    const rockMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshLambertMaterial({ map: rideMap("assets/vendor/polyhaven/mossy-rock.jpg", 1, 1), color: "#ffffff" }), lagoonRocks.length);
     lagoonRocks.forEach((p, i) => {
       palmDummy.position.set(p[0], 0.35, p[1]);
       palmDummy.rotation.set(0, i, 0);
@@ -676,6 +700,10 @@
   const goods = [];
   function lilyFlower() {
     const g = new THREE.Group();
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(0.95, 14), new THREE.MeshLambertMaterial({ color: "#2f8f4a", side: THREE.DoubleSide }));
+    pad.rotation.x = -Math.PI / 2;
+    pad.name = "v54-lily-pad";
+    g.add(pad);
     const petal = new THREE.MeshLambertMaterial({ color: "#fff4f8" });
     const blush = new THREE.MeshLambertMaterial({ color: "#f7a0c4" });
     const gold = new THREE.MeshBasicMaterial({ color: "#ffe08a" });
@@ -749,7 +777,7 @@
       mesh.name = name;
       root.add(mesh);
     }
-    pile(rockList, new THREE.SphereGeometry(0.52, 12, 10), new THREE.MeshLambertMaterial({ map: rideMap("assets/ride/mossy-rock.jpg", 1, 1), color: "#ffffff" }), "v54-rocks", true);
+    pile(rockList, new THREE.SphereGeometry(0.52, 12, 10), new THREE.MeshLambertMaterial({ map: rideMap("assets/vendor/polyhaven/mossy-rock.jpg", 1, 1), color: "#ffffff" }), "v54-rocks", true);
     pile(logList, new THREE.CylinderGeometry(0.2, 0.22, 1.5, 10), new THREE.MeshLambertMaterial({ map: rideMap("assets/frost/wood.jpg", 1, 1), color: "#ffffff" }), "v54-logs", false);
   }
 
@@ -862,17 +890,29 @@
     return samples.findIndex((s) => s.lock === id);
   }
 
+  function swell(x, z, t) {
+    return Math.sin(x * 0.23 + t * 1.15) * 0.04 + Math.cos(z * 0.19 - t * 0.8) * 0.028;
+  }
+  function swellLean(x, z, t) {
+    const e = 0.45;
+    return {
+      roll: (swell(x + e, z, t) - swell(x - e, z, t)) / (2 * e),
+      pitch: (swell(x, z + e, t) - swell(x, z - e, t)) / (2 * e)
+    };
+  }
   function applyPose(pose) {
     if (!PE.princess || !pose) return;
-    const bob = Math.sin(performance.now() / 500) * 0.03;
-      PE.princess.position.set(pose.x, 1.22 + bob, pose.z);
+    const t = performance.now() / 1000;
+    const h = swell(pose.x, pose.z, t);
+    const lean = swellLean(pose.x, pose.z, t);
+    PE.princess.position.set(pose.x, 1.22 + h, pose.z);
     PE.princess.rotation.y = pose.yaw;
     const boat = PE.scene.getObjectByName("care-swan-boat");
     if (boat) boat.visible = false;
     if (rideSwan) {
       rideSwan.visible = true;
-      rideSwan.position.set(pose.x, 0.16 + bob, pose.z);
-      rideSwan.rotation.y = pose.yaw;
+      rideSwan.position.set(pose.x, 0.16 + h, pose.z);
+      rideSwan.rotation.set(lean.pitch * 0.65, pose.yaw, -lean.roll * 0.85);
     }
     const onSouth = Math.hypot(pose.x - MOAT.x, pose.z - MOAT.z) < 13 && pose.z > 5 && Math.abs(pose.x) < 3.2;
     window.__swanRaise = !!onSouth;
@@ -898,9 +938,60 @@
     if (Math.abs(d) <= cap) return target;
     return current + Math.sign(d) * cap;
   }
+  const edges = { bump: false, lock: false };
+  const pending = [];
+  function windowOpen() {
+    if (PE.learn && PE.learn.ui && PE.learn.ui.open && PE.learn.ui.open()) return false;
+    const layer = document.getElementById("learn-layer");
+    if (layer && layer.classList.contains("show")) return false;
+    return true;
+  }
+  function holdUntilWindow(fn) {
+    if (windowOpen()) fn();
+    else pending.push(fn);
+  }
+  function flushHeld() {
+    if (!windowOpen() || !pending.length) return;
+    pending.shift()();
+  }
+  function soundOff() {
+    const state = PE.state && PE.state();
+    if (state && state.sound === false) return true;
+    const btn = document.getElementById("sound");
+    if (btn && /off/i.test(btn.textContent || "")) return true;
+    if (PE.learn && PE.learn.quiet && PE.learn.quiet()) return true;
+    return false;
+  }
+  let audioCtx = null;
+  function ping(freq) {
+    if (soundOff()) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      const ctx = audioCtx;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      const now = ctx.currentTime;
+      o.type = "triangle";
+      o.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.045, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(now);
+      o.stop(now + 0.16);
+    } catch (err) { /* no audio */ }
+  }
+  function edgeOnce(key, on, fn) {
+    if (on && !edges[key]) holdUntilWindow(fn);
+    edges[key] = !!on;
+  }
   function holdLock(stop) {
     if (river.held) return;
     river.held = true;
+    holdUntilWindow(() => ping(220));
     const frostU = samples[lockIndex("frost")].u;
     const coveU = samples[lockIndex("cove")].u;
     const id = Math.abs(frostU - stop) <= Math.abs(coveU - stop) ? "frost" : "cove";
@@ -932,13 +1023,16 @@
     } else river.held = false;
     let side = river.side || 0;
     side += Math.sin(river.yawOff) * river.cruise * dt * 0.55;
+    let bumped = false;
     hazards.forEach((h) => {
       if (Math.abs(h.u - u) < 0.012 && Math.abs(h.side - side) < 0.85) {
         side += h.side >= 0 ? -0.5 : 0.5;
         u = river.u - Math.sign(river.cruise || 1) * 0.006;
         river.cruise *= 0.15;
+        bumped = true;
       }
     });
+    edgeOnce("bump", bumped, () => ping(170));
     side = Math.max(-2.1, Math.min(2.1, side));
     if (Math.abs(side) > 2.02) river.yawOff *= 0.4;
     if (u > 0.992 && river.cruise > 0.8 && saveBag().cove) {
@@ -986,6 +1080,7 @@
 
   function lagCam(pose, speed, dt) {
     if (!PE.camera || !pose) return;
+    // Boat chase, not a car bumper: stay above the water and look along the neck.
     const t = Math.max(0, Math.min(1, speed / CRUISE));
     const back = 5.6 + t * 0.6;
     const lift = 2.85 + t * 0.35;
@@ -1017,6 +1112,9 @@
     }
     cam.v54chase = 1;
     nudgeLens(pose);
+    if (PE.camera.position.y < 2.45) PE.camera.position.y = 2.45;
+    const lag = PE.camera.userData.v54lag;
+    if (lag) lag.y = PE.camera.position.y;
   }
   const lensBox = new THREE.Box3();
   const lensSize = new THREE.Vector3();
@@ -1104,13 +1202,17 @@
       if (v0.finds && v0.finds[item.name]) return;
       if (Math.hypot(item.position.x - pose.x, item.position.z - pose.z) < 1.45) {
         item.userData.pop = 0.28;
+        holdUntilWindow(() => ping(item.userData.kind === "lily" ? 640 : 480));
         const v = saveBag();
         if (!v.finds || typeof v.finds !== "object") v.finds = {};
         if (!v.finds[item.name]) {
           v.finds[item.name] = item.userData.kind || "find";
           v.found = (v.found || 0) + 1;
           const lilies = goods.filter((g) => g.userData.kind === "lily");
-          if (lilies.length && lilies.every((g) => v.finds[g.name])) v.finds.line = 1;
+          if (lilies.length && lilies.every((g) => v.finds[g.name])) {
+            v.finds.line = 1;
+            holdUntilWindow(() => prompt("A lily line in the Kingdom Passport."));
+          }
           if (PE.save) PE.save();
         }
       }
@@ -1181,10 +1283,34 @@
     PE.gate._v54 = 1;
   }
 
+  function dressWave(mesh) {
+    if (!mesh || !mesh.geometry) return;
+    const attr = mesh.geometry.attributes.position;
+    if (!mesh.userData.base) mesh.userData.base = new Float32Array(attr.array);
+    const base = mesh.userData.base;
+    const t = performance.now() / 1000;
+    for (let i = 0; i < attr.count; i++) {
+      attr.setY(i, base[i * 3 + 1] + swell(base[i * 3], base[i * 3 + 2], t));
+    }
+    attr.needsUpdate = true;
+  }
+  function bobDisc(mesh) {
+    if (!mesh) return;
+    if (mesh.userData.baseY == null) mesh.userData.baseY = mesh.position.y;
+    const t = performance.now() / 1000;
+    mesh.position.y = mesh.userData.baseY + swell(mesh.position.x, mesh.position.z, t);
+  }
   function loop() {
     if (river && performance.now() - lastSteer > 50 && !shot) steer(0.016);
+    flushHeld();
     const mat = root.userData.waterMat;
-    if (mat && mat.map) mat.map.offset.y = (performance.now() / 4000) % 1;
+    const scroll = (performance.now() / 4000) % 1;
+    if (mat && mat.map) mat.map.offset.y = scroll;
+    if (waterNormal) waterNormal.offset.y = scroll;
+    dressWave(root.getObjectByName("v54-water"));
+    bobDisc(root.getObjectByName("v54-shallows"));
+    bobDisc(root.getObjectByName("v54-basin"));
+    const waveT = performance.now() / 1000;
     goods.forEach((item) => {
       const got = saveBag().finds && saveBag().finds[item.name];
       if (got) {
@@ -1204,7 +1330,7 @@
       }
       item.visible = true;
       item.rotation.y += item.userData.kind === "lily" ? 0.04 : 0.02;
-      item.position.y = (item.userData.kind === "lily" ? 0.72 : 0.55) + Math.sin(performance.now() / 280 + item.position.x) * 0.08;
+      if (item.userData.holdY == null) item.position.y = swell(item.position.x, item.position.z, waveT) + (item.userData.kind === "lily" ? 0.34 : 0.55);
     });
     lilyChip();
     if (shot) placeShot(shot);
@@ -1810,6 +1936,8 @@
     bridgeUnder: () => {
       const b = root.getObjectByName("v54-bridge-garden");
       return b ? b.userData.under : 0;
-    }
+    },
+    swell: (x, z, t) => swell(x, z, t == null ? performance.now() / 1000 : t),
+    swellLean: (x, z, t) => swellLean(x, z, t == null ? performance.now() / 1000 : t)
   };
 })();

@@ -993,13 +993,15 @@
   let returnBlock = 0;
   function placeChannel() {
     if (!channel || !PE.princess) return;
-    const bob = Math.sin(performance.now() / 500) * 0.03;
+    const t = performance.now() / 1000;
+    const bob = PE.v54 && PE.v54.swell ? PE.v54.swell(channel.x, channel.z, t) : Math.sin(t * 2) * 0.03;
+    const lean = PE.v54 && PE.v54.swellLean ? PE.v54.swellLean(channel.x, channel.z, t) : { roll: 0, pitch: 0 };
     PE.princess.position.set(channel.x, 0.62 + bob, channel.z);
     PE.princess.rotation.y = channel.yaw;
     if (channelSwan) {
       channelSwan.visible = true;
       channelSwan.position.set(channel.x, 0.1 + bob, channel.z);
-      channelSwan.rotation.y = channel.yaw;
+      channelSwan.rotation.set(lean.pitch * 0.65, channel.yaw, -lean.roll * 0.85);
     }
     const parked = world && world.getObjectByName("v55-dock-swan");
     if (parked) parked.visible = false;
