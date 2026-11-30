@@ -85,4 +85,9 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Right, wrong, coin, hit, and door cues are short Kenney CC0 files in `assets/sfx/`. The Sound button and `state.sound === false` both mute them. A muted game plays nothing.
 - A lesson card, the castle-gate quiz, or a canvas mini-game covers the screen, so the world render and the world update both stop. A 3D sport keeps its own render and skips the other kingdoms' frame hooks. Closing the card resumes the same loop.
 - Sport cues are a fixed pill under the HUD: 28 px white text, a dark outline, a solid color, and a shape at 32 px. Fencing says READY, PARRY, or FEINT. Tennis says WAIT or NOW. Jiu jitsu pops PERFECT or GOOD at the hit. A colored ring alone is not the cue.
+
+## Saves and iPad settings (2026-11-30)
+- The backup file is the envelope in `docs/SAVE-FORMAT.md`. Unknown fields stay in the file. A file that fails the coin check, or is not JSON, does not replace `princess-explorer-save-v1`.
+- The how-to card sets `howPlayed` the first time it is stored. Settings can show the card again without clearing that flag.
+- Bigger text uses `zoom: 1.25` on the question, teach-it, and story cards. The zoom is the visual size; `getComputedStyle` still reports the authored pixel size. The card's max height is divided by 1.25 so the scaled card still fits an 1180×820 iPad. With bigger text on, the reading passage is capped at 16vh so all four answers stay on that screen. Reduce motion skips confetti, the sport screen flash, and camera shake, slows the follow-camera lerp, and stops looping card animations.
 - Every location reading and math list already has at least 3 questions. A miss opens the teach-it card, then a practice question that does not change coins. The Royal Math Gate pays 6, then 7, then 7, which is 20 in total. No set was short, so no question text or price changed.
