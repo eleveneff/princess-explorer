@@ -22,158 +22,158 @@
   const READING = [
     {
       prompt: "What is the main idea?",
-      choices: ["Aurora reads the sky, the thermometer, and how snow melts into the river", "The river is a castle", "Snow is made of gold", "The thermometer is a boat"],
+      choices: ["Aurora reads the sky, the thermometer, and how snow melts into the river", "Aurora looks at the thermometer first", "The passage is about everything in Frostmere", "A thick cloud can hide the sun, so the whole sky is only about clouds"],
       answer: 0,
-      teach: "The passage is about reading the sky. Aurora checks the thermometer, watches a thick cloud, and sees snow melt into the river."
+      teach: "The passage is about reading the sky. Aurora checks the thermometer, watches a thick cloud, and sees snow melt into the river. One of those facts alone is not the main idea."
     },
     {
       prompt: "In the sentence “When the sun warms the snow, it melts,” what does melts mean?",
-      choices: ["The snow turns into water", "The snow becomes a cloud of gold", "The snow flies up and stays ice", "The snow turns into wind"],
+      choices: ["The snow turns into water", "The sun warms the snow", "Any snow in the story changes", "The snow turns into water and then stays a cloud"],
       answer: 0,
-      teach: "Melts means the frozen snow becomes liquid water."
+      teach: "Melts means the frozen snow becomes liquid water. The sun warming the snow is what happens first, not the meaning of melts."
     },
     {
       prompt: "Why does Aurora look at the thermometer before she talks about the cloud?",
-      choices: ["The passage says she looks at the thermometer first", "The cloud tells the temperature", "The river is warmer than the sky", "Sir Biscuit hides the thermometer"],
+      choices: ["The passage says she looks at the thermometer first", "A thermometer measures the cloud", "She studies the weather", "She looks at the thermometer because the cloud is already gray"],
       answer: 0,
-      teach: "The second sentence says she looks at the thermometer first."
+      teach: "The second sentence says she looks at the thermometer first. The thermometer does not measure the cloud."
     }
   ];
   const READING_PRACTICE = {
     prompt: "Which tool tells Aurora how cold it is?",
-    choices: ["The thermometer", "A crown", "A swan boat", "A map of the castle"],
+    choices: ["The thermometer", "She looks at it before the cloud", "Anything she uses at Weather Watch", "The thermometer, because it also names the cloud"],
     answer: 0,
-    teach: "A thermometer shows how warm or cold the air is."
+    teach: "A thermometer shows how warm or cold the air is. Looking at it first is a detail, not the tool."
   };
   const THERMO = [
     {
-      prompt: "The red line on the thermometer is on 2. What is the temperature?",
-      choices: ["2 degrees", "20 degrees", "12 degrees", "0 degrees"],
+      prompt: "The red column reaches the 32 mark. The marks count by 2s in degrees F. What is the temperature?",
+      choices: ["32°F", "30°F", "A cold temperature", "The column is red"],
       answer: 0,
-      teach: "Read the number the red line has reached. The line is on 2, so it is 2 degrees."
+      teach: "Read the mark the red column has reached. The marks go 30, then 32. The column is on 32, so it is 32°F."
     },
     {
-      prompt: "This morning it was 6 degrees. Now it is 2 degrees. How many degrees colder is it?",
-      choices: ["4 degrees colder", "8 degrees colder", "2 degrees colder", "6 degrees warmer"],
+      prompt: "This morning the column was at 36°F. Now it is at 32°F. How did the temperature change?",
+      choices: ["It got 4 degrees colder", "It got 4 degrees warmer", "It was 36°F this morning", "The temperature changed"],
       answer: 0,
-      teach: "Count down from 6 to 2. 6 minus 2 is 4, so it is 4 degrees colder."
+      teach: "36 minus 32 is 4, and the column moved down, so it got 4 degrees colder. 4 degrees warmer uses the right amount in the wrong direction."
     },
     {
       prompt: "Which temperature is colder?",
-      choices: ["0 degrees", "5 degrees", "8 degrees", "12 degrees"],
+      choices: ["28°F", "36°F, because 36 is a bigger number", "Both are written in degrees F", "A winter temperature"],
       answer: 0,
-      teach: "A smaller number on the thermometer is colder. 0 is colder than 5."
+      teach: "On this thermometer a smaller number is colder. 28°F is colder than 36°F."
     }
   ];
   const THERMO_PRACTICE = {
-    prompt: "The red line moves from 3 degrees to 1 degree. What happened?",
-    choices: ["It got 2 degrees colder", "It got 4 degrees warmer", "It stayed the same", "It became 31 degrees"],
+    prompt: "The red column moves from 34°F down to 30°F. What happened?",
+    choices: ["It got 4 degrees colder", "It got 4 degrees warmer", "It started at 34°F", "The air changed"],
     answer: 0,
-    teach: "3 minus 1 is 2. The air got 2 degrees colder."
+    teach: "34 minus 30 is 4, and the column moved down. The air got 4 degrees colder."
   };
   const CLOUDS = [
     {
       prompt: "A cloud turns gray. What made it look gray?",
-      choices: ["It got thick and blocked the sunlight", "It filled up with gold dust", "The wind stopped", "The river froze inside it"],
+      choices: ["It got thick and blocked the sunlight", "The cloud is in the sky", "Any cloud looks gray", "It blocked the sunlight, so it must be snowing"],
       answer: 0,
-      teach: "A thick cloud blocks sunlight, so the cloud looks gray. Weather watchers use that clue to get ready."
+      teach: "A thick cloud blocks sunlight, so the cloud looks gray. Being in the sky is true of every cloud, and a gray cloud does not always mean snow yet."
     },
     {
       prompt: "Snow is falling from the gray cloud. What kind of precipitation is snow?",
-      choices: ["Frozen water", "Liquid gold", "Dry sand", "Warm wind"],
+      choices: ["Frozen water", "Water that falls from a cloud", "Any water in the sky", "Frozen water that has already melted"],
       answer: 0,
-      teach: "Precipitation is water falling from a cloud. Snow is that water after it freezes."
+      teach: "Precipitation is water falling from a cloud. Snow is that water after it freezes. Rain is the liquid kind."
     },
     {
       prompt: "Fluffy white clouds sit in a bright blue sky. What weather do they usually mean?",
-      choices: ["Fair weather", "A heavy snowstorm", "The river drying up", "Nighttime"],
+      choices: ["Fair weather", "Clouds in the sky", "Every kind of weather", "Fair weather that will turn into a snowstorm"],
       answer: 0,
       teach: "Fluffy white clouds in a bright sky usually mean fair weather. A thick gray cloud is the one that can bring snow or rain."
     }
   ];
   const CLOUDS_PRACTICE = {
     prompt: "Which cloud is most likely to bring snow?",
-    choices: ["A thick gray cloud", "A tiny wisp in a blue sky", "A cloud that is really a crown", "No cloud at all"],
+    choices: ["A thick gray cloud", "A cloud you can see", "Every gray or white cloud", "A thick gray cloud that is only blocking a little sun"],
     answer: 0,
-    teach: "A thick gray cloud blocks the sun and can bring snow or rain."
+    teach: "A thick gray cloud blocks the sun and can bring snow or rain. A bright fluffy cloud usually means fair weather."
   };
   const CYCLE = [
     {
       prompt: "Snow on the hill melts and the ground cannot hold all the water. Where does the extra water go?",
-      choices: ["It runs downhill and feeds the river", "It turns into a crown", "It stays on the hill as ice forever", "It becomes the wind"],
+      choices: ["It runs downhill and feeds the river", "The snow melts", "All of the water in Frostmere", "It feeds the river, but only while it is still ice"],
       answer: 0,
       teach: "Melted snow that the ground cannot hold runs downhill. That water feeds rivers."
     },
     {
       prompt: "The sun warms the river and water rises into the air. What can that water become?",
-      choices: ["A cloud", "A thermometer", "A stone path", "A swan boat"],
+      choices: ["A cloud", "Water in the air", "Any part of the water cycle", "A cloud that falls straight back as ice"],
       answer: 0,
       teach: "Water rises into the air, cools, and can form a cloud. That is part of the water cycle."
     },
     {
       prompt: "Ice is frozen water. What is ice after it melts?",
-      choices: ["Liquid water", "A gray cloud that stays ice", "Dry snow that never moves", "Wind"],
+      choices: ["Liquid water", "Frozen water", "Water in any form", "Liquid water that is still an icicle"],
       answer: 0,
       teach: "Ice and snow are frozen water. When they melt, they become liquid water."
     }
   ];
   const CYCLE_PRACTICE = {
     prompt: "A puddle of melted snow runs down the path to the river. What is that moving water?",
-    choices: ["Runoff", "A thermometer", "A fair-weather cloud", "A passport stamp"],
+    choices: ["Runoff", "Melted snow", "All the water in the river", "Runoff that is still frozen on the path"],
     answer: 0,
     teach: "Water that runs downhill after snow melts is runoff. It can feed the river."
   };
   const CHART = [
     {
-      prompt: "The chart shows Monday 2 snowflakes, Tuesday 5, and Wednesday 3. Which day had the most?",
-      choices: ["Tuesday", "Monday", "Wednesday", "They are all the same"],
+      prompt: "The chart shows Monday 2, Tuesday 5, and Wednesday 3. Which day had the most snowflakes?",
+      choices: ["Tuesday", "Wednesday, because it has more than Monday", "A day on the chart", "Monday, Tuesday, and Wednesday"],
       answer: 0,
-      teach: "Find the tallest bar. Tuesday has 5, which is more than 2 or 3."
+      teach: "Find the tallest bar. Tuesday has 5, which is more than 2 or 3. Wednesday is higher than Monday, but it is not the highest."
     },
     {
       prompt: "Tuesday has 5 snowflakes and Monday has 2. How many more does Tuesday have?",
-      choices: ["3 more", "7 more", "2 more", "5 more"],
+      choices: ["3 more", "5 more, Tuesday's whole bar", "Tuesday has 5 and Monday has 2", "Tuesday had more"],
       answer: 0,
-      teach: "Compare the two bars. 5 minus 2 is 3, so Tuesday has 3 more."
+      teach: "Compare the two bars. 5 minus 2 is 3, so Tuesday has 3 more. 5 is Tuesday's total, not the difference."
     },
     {
       prompt: "Monday has 2 snowflakes and Wednesday has 3. How many is that together?",
-      choices: ["5 snowflakes", "6 snowflakes", "23 snowflakes", "1 snowflake"],
+      choices: ["5 snowflakes", "3 snowflakes, the bigger day", "Monday has 2 and Wednesday has 3", "The days added up"],
       answer: 0,
       teach: "Add the two bars. 2 plus 3 is 5 snowflakes."
     }
   ];
   const CHART_PRACTICE = {
     prompt: "A tally shows 4 snowy mornings and 1 rainy morning. How many mornings is that?",
-    choices: ["5 mornings", "3 mornings", "41 mornings", "4 mornings"],
+    choices: ["5 mornings", "4 mornings, the snowy ones", "4 snowy marks and 1 rainy mark", "Several mornings"],
     answer: 0,
-    teach: "Add the tally marks. 4 plus 1 is 5 mornings."
+    teach: "Add every tally mark. 4 plus 1 is 5 mornings."
   };
   const DEPTH = [
     {
-      prompt: "The measuring stick is marked in inches. The snow reaches 6. How deep is the snow?",
-      choices: ["6 inches", "60 inches", "3 inches", "16 inches"],
+      prompt: "The pole is marked in inches. The snow in the drift reaches the 6. How deep is the snow?",
+      choices: ["6 inches", "4 inches, the mark just under the snow", "The pole is standing in the drift", "The snow is deep"],
       answer: 0,
-      teach: "Read the mark the snow has reached. The snow is at 6, so it is 6 inches deep."
+      teach: "Read the mark level with the top of the snow. The snow reaches 6, so it is 6 inches deep."
     },
     {
-      prompt: "Yesterday the snow was 4 inches deep. Today it is 6 inches. How much new snow fell?",
-      choices: ["2 inches", "10 inches", "4 inches", "24 inches"],
+      prompt: "Yesterday the snow was 4 inches deep. Today it reaches 6 inches. How much new snow fell?",
+      choices: ["2 inches", "6 inches, today's whole depth", "Yesterday it was 4 inches", "More snow fell"],
       answer: 0,
-      teach: "Find the change. 6 minus 4 is 2, so 2 inches of new snow fell."
+      teach: "Find the change. 6 minus 4 is 2, so 2 inches of new snow fell. 6 is today's depth, not the new snow."
     },
     {
       prompt: "One spot is 3 inches deep and another is 5 inches deep. How many inches is that altogether?",
-      choices: ["8 inches", "2 inches", "15 inches", "35 inches"],
+      choices: ["8 inches", "5 inches, the deeper spot", "One spot is 3 and the other is 5", "The two depths together"],
       answer: 0,
       teach: "Add the two measurements. 3 plus 5 is 8 inches."
     }
   ];
   const DEPTH_PRACTICE = {
-    prompt: "The stick shows 5 inches of snow. How deep is it?",
-    choices: ["5 inches", "15 inches", "2 inches", "50 inches"],
+    prompt: "The snow reaches the 5 on the pole. How deep is it?",
+    choices: ["5 inches", "4 inches, the mark below", "The pole shows inch marks", "A few inches of snow"],
     answer: 0,
-    teach: "The number the snow reaches is the depth. 5 means 5 inches."
+    teach: "The number level with the snow is the depth. 5 means 5 inches."
   };
   const PROOF_PACKS = {
     thermo: { title: "Read the thermometer", bank: THERMO, practice: THERMO_PRACTICE },
@@ -340,7 +340,7 @@
 
   function snowH(x, z) {
     const r = Math.hypot(x, z);
-    let h = Math.max(0, Math.sin(x * 0.04) * Math.cos(z * 0.036) * 5.4 + Math.sin((x + z) * 0.028) * 3.6 + Math.sin(x * 0.09) * 1.3);
+    let h = Math.max(0, Math.sin(x * 0.031) * Math.cos(z * 0.027) * 2.1 + Math.sin((x * 0.7 + z) * 0.018) * 1.35);
     const cabinD = Math.hypot(x - 18, z + 8);
     const gateD = Math.hypot(x, z + 46);
     if (Math.abs(x - 18) < 3.4 && Math.abs(z + 8) < 2.8) h = 0;
@@ -353,95 +353,240 @@
     if (r > 46) h *= Math.max(0, 1 - (r - 46) / 36);
     return h;
   }
-  function proofBoard(title, lines) {
+  function canvasTex(draw, w, h) {
     const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 320;
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = "#16324f";
-    ctx.fillRect(0, 0, 512, 320);
-    ctx.fillStyle = "#f4fbff";
-    ctx.fillRect(16, 16, 480, 288);
-    ctx.fillStyle = "#16324f";
-    ctx.textAlign = "center";
-    ctx.font = "800 42px Trebuchet MS, sans-serif";
-    ctx.fillText(title, 256, 78);
-    ctx.font = "700 32px Trebuchet MS, sans-serif";
-    lines.forEach((line, i) => ctx.fillText(line, 256, 150 + i * 48));
+    c.width = w;
+    c.height = h;
+    draw(c.getContext("2d"), w, h);
     const tex = new THREE.CanvasTexture(c);
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.84), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-    board.position.set(0, 1.55, 0.02);
-    board.userData.tex = tex;
-    return board;
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  function face(tex, w, h, x, y, z) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    mesh.position.set(x, y, z);
+    mesh.userData.tex = tex;
+    return mesh;
+  }
+  function buildThermo() {
+    const g = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.85, 28), mat("#f4fbff"));
+    shell.position.y = 1.55;
+    shell.scale.z = 0.42;
+    const capT = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 16), mat("#f4fbff"));
+    capT.position.y = 2.47;
+    capT.scale.z = 0.42;
+    const capB = capT.clone();
+    capB.position.y = 0.63;
+    g.add(shell, capT, capB);
+    const glass = add(g, new THREE.CylinderGeometry(0.07, 0.07, 1.85, 16), "#d7e7f2", -0.08, 1.55, 0.16);
+    glass.scale.z = 1;
+    const bulb = add(g, new THREE.SphereGeometry(0.16, 18, 14), "#e23b3b", -0.08, 0.52, 0.16);
+    bulb.name = "v55-thermo-bulb";
+    const red = add(g, new THREE.CylinderGeometry(0.04, 0.04, 0.08, 10), "#e23b3b", -0.08, 0.62, 0.2);
+    red.name = "v55-thermo-column";
+    const scale = canvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#f7fbff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#16324f";
+      ctx.fillStyle = "#16324f";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = "800 72px Trebuchet MS, sans-serif";
+      const y32 = h - 70 - ((32 - 20) / 20) * (h - 140);
+      ctx.fillStyle = "#e23b3b";
+      ctx.fillRect(78, y32, 48, (h - 88) - y32);
+      ctx.fillStyle = "#16324f";
+      ctx.strokeStyle = "#16324f";
+      for (let deg = 20; deg <= 40; deg += 2) {
+        const t = (deg - 20) / 20;
+        const y = h - 70 - t * (h - 140);
+        ctx.lineWidth = deg % 10 === 0 ? 10 : 6;
+        ctx.beginPath();
+        ctx.moveTo(36, y);
+        ctx.lineTo(deg % 2 === 0 ? 160 : 120, y);
+        ctx.stroke();
+        ctx.fillText(String(deg), 185, y);
+      }
+      ctx.font = "700 64px Trebuchet MS, sans-serif";
+      ctx.fillText("°F", 300, 78);
+    }, 512, 1280);
+    g.add(face(scale, 0.72, 1.9, 0.28, 1.55, 0.22));
+    return g;
+  }
+  function buildDepthPole() {
+    const g = new THREE.Group();
+    const drift = new THREE.Mesh(new THREE.SphereGeometry(1.15, 22, 14), snowMat());
+    drift.scale.set(1.45, 0.55, 1.15);
+    drift.position.set(0.05, 0.32, 0.1);
+    g.add(drift);
+    const pole = add(g, new THREE.CylinderGeometry(0.045, 0.05, 1.7, 12), "#f7fbff", 0, 0.85, 0);
+    pole.name = "v55-depth-pole";
+    for (let i = 0; i < 8; i++) {
+      add(g, new THREE.CylinderGeometry(0.05, 0.05, 0.08, 10), i % 2 ? "#e23b3b" : "#16324f", 0, 0.22 + i * 0.16, 0);
+    }
+    const marks = canvasTex((ctx, w, h) => {
+      ctx.fillStyle = "rgba(247,251,255,0.92)";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#16324f";
+      ctx.fillStyle = "#16324f";
+      ctx.font = "800 78px Trebuchet MS, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      for (let inch = 0; inch <= 12; inch++) {
+        const y = h - 40 - (inch / 12) * (h - 80);
+        ctx.lineWidth = inch % 2 === 0 ? 10 : 5;
+        ctx.beginPath();
+        ctx.moveTo(20, y);
+        ctx.lineTo(inch % 2 === 0 ? 120 : 80, y);
+        ctx.stroke();
+        if (inch % 2 === 0) ctx.fillText(String(inch), 140, y);
+      }
+      ctx.font = "700 54px Trebuchet MS, sans-serif";
+      ctx.fillText("in", 250, 70);
+    }, 420, 1100);
+    const board = face(marks, 0.78, 1.85, 0.46, 1.05, 0.06);
+    g.add(board);
+    return g;
+  }
+  function cloudPuff(color, x, y, z, s) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), mat(color));
+    puff.position.set(x, y, z);
+    puff.scale.set(s, s * 0.72, s * 0.8);
+    return puff;
+  }
+  function buildClouds() {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.15, 10), "#5c3a24", 0, 0.55, 0);
+    add(g, new THREE.BoxGeometry(2.3, 0.08, 0.36), "#c49a6a", 0, 1.15, 0);
+    [[-0.78, "#f7fbff", 0.7], [0, "#f7fbff", 1], [0.78, "#9aa7b5", 1.15]].forEach(([x, color, s]) => {
+      g.add(cloudPuff(color, x, 1.55, 0.12, s));
+      g.add(cloudPuff(color, x + 0.18 * s, 1.72, 0.05, s * 0.75));
+      g.add(cloudPuff(color, x - 0.16 * s, 1.68, 0.16, s * 0.62));
+    });
+    const labels = canvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#f7fbff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#16324f";
+      ctx.font = "800 64px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Wispy", w * 0.2, h * 0.5);
+      ctx.fillText("Fluffy", w * 0.5, h * 0.5);
+      ctx.fillText("Thick gray", w * 0.82, h * 0.5);
+    }, 1024, 180);
+    g.add(face(labels, 2.15, 0.38, 0, 1.22, 0.2));
+    return g;
+  }
+  function buildCycle() {
+    const g = new THREE.Group();
+    add(g, new THREE.BoxGeometry(1.5, 0.1, 0.7), "#c49a6a", 0, 0.2, 0);
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), snowMat());
+    mound.scale.set(1.1, 0.7, 0.9);
+    mound.position.set(-0.35, 0.48, 0);
+    g.add(mound);
+    const icicle = add(g, new THREE.ConeGeometry(0.12, 0.58, 14), "#d7f4ff", 0.18, 0.55, 0.36);
+    icicle.rotation.x = Math.PI;
+    const drop = add(g, new THREE.SphereGeometry(0.075, 12, 10), "#2f9fd4", 0.18, 0.16, 0.4);
+    drop.name = "v55-drip";
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.42, 22), new THREE.MeshBasicMaterial({ color: "#7ec8ea", side: THREE.DoubleSide }));
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.position.set(0.28, 0.27, 0.12);
+    g.add(puddle);
+    const words = canvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#f7fbff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#16324f";
+      ctx.font = "800 58px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Snow", w * 0.22, h * 0.5);
+      ctx.fillText("Drip", w * 0.5, h * 0.5);
+      ctx.fillText("Puddle", w * 0.78, h * 0.5);
+    }, 900, 160);
+    g.add(face(words, 1.35, 0.24, 0, 0.72, 0.28));
+    return g;
+  }
+  function buildChart() {
+    const g = new THREE.Group();
+    add(g, new THREE.BoxGeometry(1.7, 1.35, 0.08), "#f7fbff", 0, 1.15, 0);
+    const bars = [["Mon", 2, -0.5, 0.46, "#7eb6f2"], ["Tue", 5, 0, 1.05, "#1d6ea8"], ["Wed", 3, 0.5, 0.66, "#9fd4f2"]];
+    bars.forEach(([, , x, h, color]) => {
+      const bar = add(g, new THREE.CylinderGeometry(0.12, 0.12, h, 16), color, x, 0.55 + h / 2, 0.12);
+      bar.scale.z = 0.75;
+    });
+    const labels = canvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#f7fbff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#16324f";
+      ctx.font = "800 72px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Mon  2", w * 0.2, h * 0.35);
+      ctx.fillText("Tue  5", w * 0.5, h * 0.35);
+      ctx.fillText("Wed  3", w * 0.8, h * 0.35);
+      ctx.font = "700 48px Trebuchet MS, sans-serif";
+      ctx.fillText("snowflakes", w * 0.5, h * 0.78);
+    }, 1024, 280);
+    g.add(face(labels, 1.55, 0.42, 0, 0.32, 0.16));
+    return g;
   }
   function proofStation(spot) {
     const g = new THREE.Group();
     g.name = "v55-proof-" + spot.id;
-    add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.35, 8), "#5c3a24", 0, 0.68, 0);
-    const lines = {
-      thermo: ["Red line on 2", "2 degrees"],
-      clouds: ["Thick gray cloud", "Snow is frozen water"],
-      cycle: ["Snow melts", "Water runs to the river"],
-      chart: ["Mon 2  Tue 5  Wed 3", "Tuesday is tallest"],
-      depth: ["Snow reaches 6", "6 inches deep"]
-    }[spot.id] || [];
-    g.add(proofBoard(spot.name, lines));
-    if (spot.id === "thermo") {
-      const tube = add(g, new THREE.CylinderGeometry(0.045, 0.045, 0.62, 8), "#f7fbff", 0.42, 1.45, 0.08);
-      tube.userData.keep = 1;
-      const bulb = add(g, new THREE.SphereGeometry(0.07, 8, 8), "#e23b3b", 0.42, 1.1, 0.08);
-      bulb.userData.keep = 1;
-    }
-    if (spot.id === "depth") {
-      add(g, new THREE.BoxGeometry(0.08, 1.15, 0.08), "#f4e2bc", -0.46, 0.7, 0.1);
-    }
-    if (spot.id === "chart") {
-      const bars = [[-0.28, 0.22], [0, 0.46], [0.28, 0.32]];
-      bars.forEach(([x, h]) => add(g, new THREE.BoxGeometry(0.16, h, 0.08), "#7eb6f2", x, 1.15 + h * 0.15, 0.12));
-    }
+    const prop = spot.id === "thermo" ? buildThermo() : spot.id === "depth" ? buildDepthPole() : spot.id === "clouds" ? buildClouds() : spot.id === "cycle" ? buildCycle() : buildChart();
+    const scale = { thermo: 1.2, depth: 1.45, clouds: 1.55, cycle: 1.7, chart: 1.35 }[spot.id] || 1;
+    prop.scale.setScalar(scale);
+    g.add(prop);
     return g;
+  }
+  function snowDisc(rings, segments) {
+    const positions = [];
+    const colors = [];
+    const indices = [];
+    function push(x, z) {
+      const h = snowH(x, z);
+      const r = Math.hypot(x, z);
+      const hill = 0.9 + Math.min(0.1, h / 8);
+      const edge = Math.min(1, Math.max(0, (r - 48) / 34));
+      const snow = 0.97 * hill;
+      positions.push(x, h, z);
+      colors.push(snow * (1 - edge) + 0.84 * edge, snow * (1 - edge) + 0.9 * edge, snow * (1 - edge) + 0.96 * edge);
+    }
+    push(0, 0);
+    for (let i = 1; i <= rings; i++) {
+      const rad = (i / rings) * 86;
+      for (let j = 0; j < segments; j++) {
+        const a = (j / segments) * Math.PI * 2;
+        push(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+    }
+    for (let j = 0; j < segments; j++) {
+      indices.push(0, 1 + ((j + 1) % segments), 1 + j);
+    }
+    for (let i = 1; i < rings; i++) {
+      const row = 1 + (i - 1) * segments;
+      const next = 1 + i * segments;
+      for (let j = 0; j < segments; j++) {
+        const j2 = (j + 1) % segments;
+        indices.push(row + j, next + j2, next + j);
+        indices.push(row + j, row + j2, next + j2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    return geo;
   }
   function buildFrost() {
     const root = new THREE.Group();
     root.name = "v55-world";
     const cols = [];
     function col(x, z, r, kind) { cols.push({ x: x, z: z, r: r, kind: kind }); }
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(88, 80), snowMat());
-    ground.rotation.x = -Math.PI / 2;
-    const pos = ground.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = -pos.getY(i);
-      const r = Math.hypot(x, z);
-      let h = Math.max(0, Math.sin(x * 0.04) * Math.cos(z * 0.036) * 5.4 + Math.sin((x + z) * 0.028) * 3.6 + Math.sin(x * 0.09) * 1.3);
-      const cabinD = Math.hypot(x - 18, z + 8);
-      const gateD = Math.hypot(x, z + 46);
-      if (Math.abs(x - 18) < 3.4 && Math.abs(z + 8) < 2.8) h = 0;
-      else if (cabinD < 9) h *= Math.max(0, (cabinD - 3.2) / 5.8);
-      if (gateD < 10) h *= gateD / 10;
-      const valley = Math.min(Math.hypot(x, z + 20), Math.hypot(x - 4, z - 8));
-      if (valley < 4.2) h *= valley / 4.2;
-      const shore = Math.hypot(x + 8, z + 28);
-      if (shore < 9) h *= Math.min(1, Math.max(0, shore - 2.5) / 6.5);
-      if (r > 46) h *= Math.max(0, 1 - (r - 46) / 36);
-      pos.setZ(i, h);
-    }
-    const shade = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = -pos.getY(i);
-      const r = Math.hypot(x, z);
-      const h = pos.getZ(i);
-      const hill = 0.9 + Math.min(0.1, h / 28);
-      const edge = Math.min(1, Math.max(0, (r - 48) / 34));
-      const snow = 0.97 * hill;
-      shade[i * 3] = snow * (1 - edge) + 0.84 * edge;
-      shade[i * 3 + 1] = snow * (1 - edge) + 0.9 * edge;
-      shade[i * 3 + 2] = snow * (1 - edge) + 0.96 * edge;
-    }
-    ground.geometry.setAttribute("color", new THREE.BufferAttribute(shade, 3));
+    const ground = new THREE.Mesh(snowDisc(26, 40), snowMat());
     ground.material.vertexColors = true;
-    pos.needsUpdate = true;
+    ground.material.side = THREE.DoubleSide;
     ground.geometry.computeVertexNormals();
     ground.name = "v55-ground";
     ground.receiveShadow = true;
@@ -450,7 +595,7 @@
     [[-6, -18, 7.5], [14, 6, 6.2], [-22, 10, 5.4]].forEach(([x, z, r], i) => {
       const pond = new THREE.Mesh(new THREE.CircleGeometry(r, 28), iceMat());
       pond.rotation.x = -Math.PI / 2;
-      pond.position.set(x, 0.16 + i * 0.02, z);
+      pond.position.set(x, snowH(x, z) + 0.06 + i * 0.01, z);
       pond.name = "v55-pond";
       root.add(pond);
       col(x, z, r * 0.72, "pond");
@@ -507,7 +652,8 @@
       drifts.push([center[0] + 1.2, center[1] + 0.4, 1.4 + (gi % 3) * 0.35]);
       drifts.push([center[0] - 0.6, center[1] - 2.2, 1.1]);
     });
-    const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.85, 0), mat("#d5e2ee"), rocks.length + 5);
+    [[20, -22, 4.4], [-20, -6, 5.2], [24, 10, 3.8], [-6, 30, 4.8], [16, 20, 3.6], [-28, 22, 4.2]].forEach((d) => drifts.push(d));
+    const rockMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 14, 12), mat("#d5e2ee"), rocks.length + 5);
     const caps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 8, 6), snowMat(), rocks.length + drifts.length + 10);
     rocks.forEach((r, i) => {
       dummy.position.set(r[0], r[2] * 0.45, r[1]);
@@ -531,8 +677,9 @@
     });
     let capI = rocks.length;
     drifts.forEach((d) => {
-      dummy.position.set(d[0], 0.22, d[1]);
-      dummy.scale.set(d[2], 0.35, d[2] * 0.8);
+      const big = d[2] > 2.2;
+      dummy.position.set(d[0], big ? snowH(d[0], d[1]) + 0.12 : 0.22, d[1]);
+      dummy.scale.set(d[2], big ? d[2] * 0.26 : 0.35, d[2] * (big ? 0.7 : 0.8));
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       caps.setMatrixAt(capI++, dummy.matrix);
@@ -556,6 +703,22 @@
     const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.15, "#2f9fd4");
     stream.name = "v55-stream";
     root.add(streamBank, stream);
+    const prints = [];
+    for (let i = 0; i < 16; i++) {
+      const z = -42 + i * 2.05;
+      const x = Math.sin(i * 0.65) * 0.28 + (i % 2 ? 0.16 : -0.16);
+      prints.push([x, z]);
+    }
+    const printMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshLambertMaterial({ color: "#d5e6f2" }), prints.length);
+    prints.forEach(([x, z], i) => {
+      dummy.position.set(x, snowH(x, z) + 0.02, z);
+      dummy.scale.set(1.05, 0.16, 0.55);
+      dummy.rotation.set(0, i * 0.15, 0);
+      dummy.updateMatrix();
+      printMesh.setMatrixAt(i, dummy.matrix);
+    });
+    printMesh.name = "v55-prints";
+    root.add(printMesh);
     [-2.15, 2.15].forEach((x) => {
       const post = add(root, new THREE.CylinderGeometry(0.1, 0.12, 1.5, 8), "#3d4e5c", x, 0.75, -44.2);
       post.name = "v55-turn-post";
@@ -602,6 +765,18 @@
     flakes.frustumCulled = false;
     root.add(flakes);
     root.userData.flakes = flakes;
+    const sparkGeo = new THREE.BufferGeometry();
+    const sparkPos = new Float32Array(140 * 3);
+    for (let i = 0; i < 140; i++) {
+      sparkPos[i * 3] = (Math.random() - 0.5) * 64;
+      sparkPos[i * 3 + 1] = 0.35 + Math.random() * 1.4;
+      sparkPos[i * 3 + 2] = (Math.random() - 0.5) * 64;
+    }
+    sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
+    const spark = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: "#fffef6", size: 0.065, transparent: true, opacity: 0.85, depthWrite: false }));
+    spark.name = "v55-sparkle";
+    spark.frustumCulled = false;
+    root.add(spark);
 
     AREAS.forEach(([name, x, z]) => {
       if (name === "Weather Watch") return;
@@ -691,10 +866,12 @@
     const v = new THREE.Vector3();
     let o = 0;
     parts.forEach((p) => {
-      tint.set(p.color);
+      const height = (p.geo.parameters && p.geo.parameters.height) || 1;
       const arr = p.geo.attributes.position;
       for (let i = 0; i < arr.count; i++) {
         v.fromBufferAttribute(arr, i);
+        const snowy = p.color !== "#6b4632" && v.y > height * 0.2;
+        tint.set(snowy ? "#f4fbff" : p.color);
         pos[o] = v.x * p.s;
         pos[o + 1] = v.y * p.s + p.y;
         pos[o + 2] = v.z * p.s;
@@ -1969,6 +2146,7 @@
     const el = document.getElementById("v55-lesson");
     if (!el || !lesson) return;
     el.classList.add("show");
+    el.classList.toggle("side", lesson.due === "proof");
     const teach = lesson.bank[lesson.i].teach;
     if (lesson.phase === "teach") {
       el.innerHTML = `<h2>Let's learn it</h2><p>${teach}</p><p>Practice next. It pays 0 coins.</p><button id="v55-next" type="button">Next</button>`;
@@ -2054,6 +2232,7 @@
       "#v55-map .area.on{background:#d7f6ff}",
       "#v55-lesson{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(720px,94vw);max-height:calc(100vh - 96px);overflow:auto;background:#fff;border:5px solid #7eb6f2;border-radius:16px;padding:12px 14px 16px;z-index:45;display:none;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c;box-sizing:border-box}",
       "#v55-lesson.show{display:block}",
+      "#v55-lesson.side{left:16px;right:auto;bottom:16px;transform:none;width:min(440px,42vw);max-height:calc(100vh - 120px)}",
       "#v55-lesson h2{margin:0 0 6px;font-size:26px}",
       "#v55-lesson p{margin:8px 0}",
       "#v55-lesson .pass{max-height:18vh;overflow:auto;background:#f4f8ff;border-radius:12px;padding:8px 10px}",

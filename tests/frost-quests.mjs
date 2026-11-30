@@ -61,7 +61,8 @@ const reading = await page.evaluate(() => {
     total: opened.total,
     due: opened.due,
     n: lesson.bank.length,
-    passage: text.indexOf("thermometer") >= 0 && text.indexOf("melts") >= 0
+    passage: text.indexOf("thermometer") >= 0 && text.indexOf("melts") >= 0,
+    silly: lesson.bank.concat([lesson.practiceBank]).some((q) => q.choices.some((c) => /gold|castle|swan|crown|biscuit/i.test(c)))
   };
 });
 const covered = await page.evaluate(() => new Promise((resolve) => {
@@ -75,7 +76,7 @@ const covered = await page.evaluate(() => new Promise((resolve) => {
   }));
 }));
 reading.covered = covered.paused && covered.show;
-check("Weather Watch shows a 3-question reading and pauses the world", reading.ok && reading.total === 3 && reading.due === "full" && reading.n === 3 && reading.passage && reading.covered, JSON.stringify(reading));
+check("Weather Watch shows a 3-question reading and pauses the world", reading.ok && reading.total === 3 && reading.due === "full" && reading.n === 3 && reading.passage && reading.covered && reading.silly === false, JSON.stringify(reading));
 
 const paid = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -121,7 +122,8 @@ const proofs = await page.evaluate(() => {
     }
     const pays = [];
     while (PE.v55.lesson()) pays.push(PE.v55.answer(PE.v55.key()).pay);
-    rows.push({ id: spot.id, n: lesson.bank.length, opened: opened.ok, taught, pays });
+    const silly = lesson.bank.concat([lesson.practiceBank]).some((q) => q.choices.some((c) => /gold|castle|swan|crown|biscuit/i.test(c)));
+    rows.push({ id: spot.id, n: lesson.bank.length, opened: opened.ok, taught, pays, silly });
   });
   const bag = PE.v55.bag();
   return {
@@ -134,7 +136,7 @@ const proofs = await page.evaluate(() => {
     price: PE.v55.price()
   };
 });
-const proofOk = proofs.rows.length === 5 && proofs.rows.every((row) => row.n === 3 && row.opened && row.pays.every((n) => n === 0)) && proofs.rows[0].taught && proofs.after === proofs.before && proofs.watcher === 1 && proofs.souvenir && proofs.medal && proofs.price === 40;
+const proofOk = proofs.rows.length === 5 && proofs.rows.every((row) => row.n === 3 && row.opened && row.pays.every((n) => n === 0) && row.silly === false) && proofs.rows[0].taught && proofs.after === proofs.before && proofs.watcher === 1 && proofs.souvenir && proofs.medal && proofs.price === 40;
 check("five proofs pay 0 and the passport souvenir is Master Weather Watcher", proofOk, JSON.stringify(proofs));
 
 const fit = await page.evaluate(() => {

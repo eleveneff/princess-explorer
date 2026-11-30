@@ -67,35 +67,57 @@ await page.evaluate(() => {
   PE.v55.cabin(false);
 });
 
-function frame(id) {
-  return page.evaluate((which) => {
+async function proofShot(id, file) {
+  const info = await page.evaluate((which) => {
     const PE = window.PrincessExplorer;
-    document.getElementById("v55-lesson")?.classList.remove("show");
+    const THREE = PE.gfx43.THREE;
     document.getElementById("v55-map")?.classList.remove("show");
+    while (PE.v55.lesson()) PE.v55.answer(PE.v55.key());
     PE.v55.cabin(false);
     PE.v55.release();
+    const opened = PE.v55.openProof(which);
     const station = PE.scene.getObjectByName("v55-proof-" + which);
     const x = station.position.x;
     const y = station.position.y;
     const z = station.position.z;
-    PE.princess.position.set(x - 1.45, y, z + 0.85);
-    PE.princess.rotation.y = 0.5;
+    PE.princess.position.set(x - 1.7, y, z + 0.15);
+    PE.princess.rotation.y = 0.55;
     const dog = PE.scene.getObjectByName("v34-biscuit");
-    if (dog) dog.position.set(x - 2.15, y, z + 0.15);
-    PE.camera.position.set(x + 0.35, y + 2.15, z + 4.6);
-    PE.camera.lookAt(x - 0.35, y + 1.35, z);
+    if (dog) dog.position.set(x - 2.5, y, z - 0.55);
+    const cam = PE.camera;
+    let chosen = null;
+    for (const dist of [4.6, 5.2, 5.8, 6.6]) {
+      cam.position.set(x - 1.15, y + 1.65, z + dist);
+      cam.lookAt(x - 0.15, y + 1.25, z);
+      cam.updateMatrixWorld(true);
+      function ndc(px, py, pz) {
+        const v = new THREE.Vector3(px, py, pz).project(cam);
+        return { x: Math.round((v.x * 0.5 + 0.5) * 1000) / 1000, y: Math.round((-v.y * 0.5 + 0.5) * 1000) / 1000 };
+      }
+      const feet = ndc(PE.princess.position.x, y + 0.02, PE.princess.position.z);
+      const head = ndc(PE.princess.position.x, y + 1.7, PE.princess.position.z);
+      const prop = ndc(x, y + 1.55, z);
+      const fit = feet.y > 0.4 && feet.y < 0.92 && head.y > 0.03 && head.y < feet.y - 0.1 && feet.x > 0.4 && prop.x > feet.x + 0.05 && prop.x < 0.94;
+      chosen = { dist, feet, head, prop, fit, opened: opened.ok, side: document.getElementById("v55-lesson").classList.contains("side") };
+      if (fit) break;
+    }
     PE.v55.look("hold");
     PE.renderer.render(PE.scene, PE.camera);
-    return { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2) };
+    return chosen;
   }, id);
+  console.log(id, JSON.stringify(info));
+  await new Promise((r) => setTimeout(r, 280));
+  await page.screenshot({ path: path.join(shot, file) });
 }
-console.log("thermo", JSON.stringify(await frame("thermo")));
-await page.screenshot({ path: path.join(shot, "ipad-frost-thermo.png") });
-console.log("depth", JSON.stringify(await frame("depth")));
-await page.screenshot({ path: path.join(shot, "ipad-frost-depth.png") });
+await proofShot("thermo", "ipad-frost-thermo.png");
+await proofShot("depth", "ipad-frost-depth.png");
+await proofShot("clouds", "ipad-frost-clouds.png");
+await proofShot("cycle", "ipad-frost-cycle.png");
+await proofShot("chart", "ipad-frost-chart.png");
 
 await page.evaluate(() => {
   const PE = window.PrincessExplorer;
+  while (PE.v55.lesson()) PE.v55.answer(PE.v55.key());
   PE.v55.proofs().forEach((spot) => {
     if (PE.v55.quest()[spot.id]) return;
     PE.v55.openProof(spot.id);
