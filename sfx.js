@@ -36,4 +36,22 @@
     }
   }
   window.PESfx = { play: play, muted: muted, files: files };
+  window.sportPill = function (label, icon, color) {
+    let el = document.getElementById("sport-pill");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "sport-pill";
+      document.body.appendChild(el);
+    }
+    if (!label) {
+      el.classList.remove("show");
+      el.textContent = "";
+      return;
+    }
+    el.style.background = color || "#1f8f4e";
+    el.innerHTML = '<span class="ico"></span><span></span>';
+    el.querySelector(".ico").textContent = icon || "";
+    el.querySelector("span:last-child").textContent = label;
+    el.classList.add("show");
+  };
 })();

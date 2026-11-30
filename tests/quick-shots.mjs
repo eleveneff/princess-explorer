@@ -62,6 +62,19 @@ await page.evaluate(() => {
 await new Promise((r) => setTimeout(r, 800));
 await page.screenshot({ path: path.join(shot, "ipad-mute.png") });
 
+async function waitPill(ms) {
+  const start = Date.now();
+  let last = "";
+  while (Date.now() - start < ms) {
+    last = await page.evaluate(() => {
+      const el = document.getElementById("sport-pill");
+      return el && el.classList.contains("show") ? el.textContent : "";
+    });
+    if (last) return last;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return last;
+}
 async function sport(id, file) {
   const info = await page.evaluate((which) => {
     const PE = window.PrincessExplorer;
@@ -75,8 +88,29 @@ async function sport(id, file) {
     PE.v35.start();
     return { opened, phase: PE.v35.phase };
   }, id);
-  console.log(id, JSON.stringify(info));
-  await new Promise((r) => setTimeout(r, 8000));
+  let label = await waitPill(12000);
+  if (id === "jiujitsu" && !/PERFECT|GOOD/.test(label)) {
+    const hit = await page.evaluate(() => {
+      const PE = window.PrincessExplorer;
+      const g = PE.v35.g;
+      const tiles = g && g.tiles || [];
+      let best = null;
+      tiles.forEach((tile) => {
+        if (!tile.userData || tile.userData.done) return;
+        const dt = tile.userData.hitT - g.t;
+        if (!best || Math.abs(dt) < Math.abs(best.dt)) best = { dir: tile.userData.dir, dt, tile };
+      });
+      if (!best) return { ok: false, tiles: tiles.length, phase: PE.v35.phase };
+      best.tile.userData.hitT = g.t;
+      const code = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[best.dir] || "ArrowUp";
+      window.dispatchEvent(new KeyboardEvent("keydown", { code, key: code, bubbles: true, cancelable: true }));
+      window.dispatchEvent(new KeyboardEvent("keyup", { code, key: code, bubbles: true, cancelable: true }));
+      return { ok: true, dir: best.dir, phase: PE.v35.phase };
+    });
+    console.log("dojo hit", JSON.stringify(hit));
+    label = await waitPill(4000);
+  }
+  console.log(id, JSON.stringify(info), "pill", label);
   await page.screenshot({ path: path.join(shot, file) });
 }
 await sport("fencing", "ipad-fencing.png");
