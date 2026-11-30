@@ -1439,19 +1439,7 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     el.classList.add("show");
     later(2200, () => el.classList.remove("show"));
     if (quiet()) return { ok: true, quiet: true };
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return { ok: true, quiet: true };
-      const ctx = new Ctx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = 660;
-      gain.gain.value = 0.04;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.12);
-    } catch (err) { /* no audio */ }
+    if (window.PESfx) PESfx.play("right");
     return { ok: true, quiet: false };
   }
 
