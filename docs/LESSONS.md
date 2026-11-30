@@ -80,3 +80,9 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - `THREE.NoColorSpace` is an empty string. Assign it directly on a normal map. A truthy check never stores it, and the map stays in sRGB.
 - In software-rendered CI, log the whole-frame fps for information. The pass/fail gate stays the per-camera render time in `tests/budgets.json`.
 - If a shot sweep flakes, retry only the viewport that failed. Do not rerun the shots that already wrote.
+
+## Quick wins (2026-11-30)
+- Right, wrong, coin, hit, and door cues are short Kenney CC0 files in `assets/sfx/`. The Sound button and `state.sound === false` both mute them. A muted game plays nothing.
+- A lesson card, the castle-gate quiz, or a canvas mini-game covers the screen, so the world render and the world update both stop. A 3D sport keeps its own render and skips the other kingdoms' frame hooks. Closing the card resumes the same loop.
+- Fencing shows PARRY, FEINT, or READY with a circle, diamond, or triangle next to the colored ring. Tennis shows NOW or WAIT with the landing ring. Jiu jitsu keeps the arrow tiles and adds a star or a circle to Perfect and Good.
+- Every location reading and math list already has at least 3 questions. A miss opens the teach-it card, then a practice question that does not change coins. The Royal Math Gate pays 6, then 7, then 7, which is 20 in total. No set was short, so no question text or price changed.
