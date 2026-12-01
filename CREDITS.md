@@ -13,7 +13,7 @@ Reference photos used to check this round. They are not drawn in the game.
 - Snow pines: “Snow Covered Pine Forest at Dalchork Wood, Sutherland” via Wikimedia Commons.
 - Aurora: “Aurora borealis” via Wikimedia Commons.
 
-Weather Watch lines were checked against NOAA JetStream: [The Color of Clouds](https://www.noaa.gov/jetstream/clouds/color-of-clouds) and [The Hydrologic Cycle](https://www.noaa.gov/jetstream/atmosphere/hydro).
+Weather Watch lines were checked against NOAA JetStream: [The Color of Clouds](https://www.noaa.gov/jetstream/clouds/color-of-clouds) and [The Hydrologic Cycle](https://www.noaa.gov/jetstream/atmosphere/hydro). The quest chain uses those same pages for gray clouds, snow as frozen precipitation, and meltwater running downhill. Thermometer changes, the snow chart, and the inch stick are primary counting, not new science claims. The cabin snow caps reuse the ambientCG snow map. No new image files.
 
 Short cues in `assets/sfx/` are CC0 from Kenney Interface Sounds (kenney.nl, also mirrored on OpenGameArt). Each file is under 30 KB.
 

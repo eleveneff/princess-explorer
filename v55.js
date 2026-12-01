@@ -18,46 +18,178 @@
     ["Aurora Ridge", 0, 40]
   ];
   const NEIGHBORS = ["Frostmere", "Coral Cove", "Sunmead", "Starhollow", "Bramblewood", "Glassharbor", "Moonorchard"];
-  const QS = [
+  const PASSAGE = "Aurora Snow reads the sky at Weather Watch. She looks at the thermometer first. A thick gray cloud can hide the sun and bring snow. Snow is water that froze in the cloud. When the sun warms the snow, it melts, and the water runs downhill to the river.";
+  const READING = [
     {
-      prompt: "Aurora's cloud turns gray. A cloud looks gray when what happens?",
-      choices: ["It gets thick and blocks the sunlight", "It is made of gold dust", "The wind has stopped", "The river has frozen"],
+      prompt: "What is the main idea?",
+      choices: ["Aurora reads the sky, the thermometer, and how snow melts into the river", "Aurora looks at the thermometer first", "The passage is about everything in Frostmere", "A thick cloud can hide the sun, so the whole sky is only about clouds"],
       answer: 0,
-      teach: "When a cloud gets thick, it blocks the sunlight, so the cloud looks gray. Weather watchers look at clouds so people can get ready."
+      teach: "The passage is about reading the sky. Aurora checks the thermometer, watches a thick cloud, and sees snow melt into the river. One of those facts alone is not the main idea."
     },
     {
-      prompt: "The windsock sticks straight out. What is the wind doing?",
-      choices: ["Blowing hard enough to fill the sock", "Barely moving", "Falling as snow", "Turning into rain"],
+      prompt: "In the sentence “When the sun warms the snow, it melts,” what does melts mean?",
+      choices: ["The snow turns into water", "The sun warms the snow", "Any snow in the story changes", "The snow turns into water and then stays a cloud"],
       answer: 0,
-      teach: "Wind is moving air. A windsock fills up and points the way the wind blows. Straight out means a strong wind. The thermometer beside it tells how cold it is."
+      teach: "Melts means the frozen snow becomes liquid water. The sun warming the snow is what happens first, not the meaning of melts."
     },
     {
-      prompt: "Snow falls on the mountain, then melts, and extra water runs downhill. What does that water do?",
-      choices: ["It feeds the rivers", "It becomes a crown", "It is only moonlight", "It stops the wind"],
+      prompt: "Why does Aurora look at the thermometer before she talks about the cloud?",
+      choices: ["The passage says she looks at the thermometer first", "A thermometer measures the cloud", "She studies the weather", "She looks at the thermometer because the cloud is already gray"],
       answer: 0,
-      teach: "Snow and rain fall from clouds. When the ground cannot hold more water, the extra water runs downhill. That water feeds rivers, like the one Amara rode."
+      teach: "The second sentence says she looks at the thermometer first. The thermometer does not measure the cloud."
     }
   ];
-  const PRACTICE = [
+  const READING_PRACTICE = {
+    prompt: "Which tool tells Aurora how cold it is?",
+    choices: ["The thermometer", "She looks at it before the cloud", "Anything she uses at Weather Watch", "The thermometer, because it also names the cloud"],
+    answer: 0,
+    teach: "A thermometer shows how warm or cold the air is. Looking at it first is a detail, not the tool."
+  };
+  const THERMO = [
     {
-      prompt: "A cloud gets thicker and the sun looks dim behind it. What color does the cloud look?",
-      choices: ["Gray", "Gold", "Bright green", "Clear as glass"],
+      prompt: "The red column reaches the 32 mark. The marks count by 2s in degrees F. What is the temperature?",
+      choices: ["32°F", "30°F", "A cold temperature", "The column is red"],
       answer: 0,
-      teach: "A thick cloud blocks light, so it looks gray."
+      teach: "Read the mark the red column has reached. The marks go 30, then 32. The column is on 32, so it is 32°F."
     },
     {
-      prompt: "The windsock hangs down and barely moves. What is the wind doing?",
-      choices: ["Almost still", "Blowing very hard", "Falling as snow", "Spinning the sun"],
+      prompt: "This morning the column was at 36°F. Now it is at 32°F. How did the temperature change?",
+      choices: ["It got 4 degrees colder", "It got 4 degrees warmer", "It was 36°F this morning", "The temperature changed"],
       answer: 0,
-      teach: "A limp windsock means the wind is quiet."
+      teach: "36 minus 32 is 4, and the column moved down, so it got 4 degrees colder. 4 degrees warmer uses the right amount in the wrong direction."
     },
     {
-      prompt: "Rain falls on the hill and runs down into the river. What is that moving water called?",
-      choices: ["Runoff", "A tiara", "Moonlight", "A thermometer"],
+      prompt: "Which temperature is colder?",
+      choices: ["28°F", "36°F, because 36 is a bigger number", "Both are written in degrees F", "A winter temperature"],
       answer: 0,
-      teach: "Water that runs downhill after rain or melting snow is runoff."
+      teach: "On this thermometer a smaller number is colder. 28°F is colder than 36°F."
     }
   ];
+  const THERMO_PRACTICE = {
+    prompt: "The red column moves from 34°F down to 30°F. What happened?",
+    choices: ["It got 4 degrees colder", "It got 4 degrees warmer", "It started at 34°F", "The air changed"],
+    answer: 0,
+    teach: "34 minus 30 is 4, and the column moved down. The air got 4 degrees colder."
+  };
+  const CLOUDS = [
+    {
+      prompt: "A cloud turns gray. What made it look gray?",
+      choices: ["It got thick and blocked the sunlight", "The cloud is in the sky", "Any cloud looks gray", "It blocked the sunlight, so it must be snowing"],
+      answer: 0,
+      teach: "A thick cloud blocks sunlight, so the cloud looks gray. Being in the sky is true of every cloud, and a gray cloud does not always mean snow yet."
+    },
+    {
+      prompt: "Snow is falling from the gray cloud. What kind of precipitation is snow?",
+      choices: ["Frozen water", "Water that falls from a cloud", "Any water in the sky", "Frozen water that has already melted"],
+      answer: 0,
+      teach: "Precipitation is water falling from a cloud. Snow is that water after it freezes. Rain is the liquid kind."
+    },
+    {
+      prompt: "Fluffy white clouds sit in a bright blue sky. What weather do they usually mean?",
+      choices: ["Fair weather", "Clouds in the sky", "Every kind of weather", "Fair weather that will turn into a snowstorm"],
+      answer: 0,
+      teach: "Fluffy white clouds in a bright sky usually mean fair weather. A thick gray cloud is the one that can bring snow or rain."
+    }
+  ];
+  const CLOUDS_PRACTICE = {
+    prompt: "Which cloud is most likely to bring snow?",
+    choices: ["A thick gray cloud", "A cloud you can see", "Every gray or white cloud", "A thick gray cloud that is only blocking a little sun"],
+    answer: 0,
+    teach: "A thick gray cloud blocks the sun and can bring snow or rain. A bright fluffy cloud usually means fair weather."
+  };
+  const CYCLE = [
+    {
+      prompt: "Snow on the hill melts and the ground cannot hold all the water. Where does the extra water go?",
+      choices: ["It runs downhill and feeds the river", "The snow melts", "All of the water in Frostmere", "It feeds the river, but only while it is still ice"],
+      answer: 0,
+      teach: "Melted snow that the ground cannot hold runs downhill. That water feeds rivers."
+    },
+    {
+      prompt: "The sun warms the river and water rises into the air. What can that water become?",
+      choices: ["A cloud", "Water in the air", "Any part of the water cycle", "A cloud that falls straight back as ice"],
+      answer: 0,
+      teach: "Water rises into the air, cools, and can form a cloud. That is part of the water cycle."
+    },
+    {
+      prompt: "Ice is frozen water. What is ice after it melts?",
+      choices: ["Liquid water", "Frozen water", "Water in any form", "Liquid water that is still an icicle"],
+      answer: 0,
+      teach: "Ice and snow are frozen water. When they melt, they become liquid water."
+    }
+  ];
+  const CYCLE_PRACTICE = {
+    prompt: "A puddle of melted snow runs down the path to the river. What is that moving water?",
+    choices: ["Runoff", "Melted snow", "All the water in the river", "Runoff that is still frozen on the path"],
+    answer: 0,
+    teach: "Water that runs downhill after snow melts is runoff. It can feed the river."
+  };
+  const CHART = [
+    {
+      prompt: "The chart shows Monday 2, Tuesday 5, and Wednesday 3. Which day had the most snowflakes?",
+      choices: ["Tuesday", "Wednesday, because it has more than Monday", "A day on the chart", "Monday, Tuesday, and Wednesday"],
+      answer: 0,
+      teach: "Find the tallest bar. Tuesday has 5, which is more than 2 or 3. Wednesday is higher than Monday, but it is not the highest."
+    },
+    {
+      prompt: "Tuesday has 5 snowflakes and Monday has 2. How many more does Tuesday have?",
+      choices: ["3 more", "5 more, Tuesday's whole bar", "Tuesday has 5 and Monday has 2", "Tuesday had more"],
+      answer: 0,
+      teach: "Compare the two bars. 5 minus 2 is 3, so Tuesday has 3 more. 5 is Tuesday's total, not the difference."
+    },
+    {
+      prompt: "Monday has 2 snowflakes and Wednesday has 3. How many is that together?",
+      choices: ["5 snowflakes", "3 snowflakes, the bigger day", "Monday has 2 and Wednesday has 3", "The days added up"],
+      answer: 0,
+      teach: "Add the two bars. 2 plus 3 is 5 snowflakes."
+    }
+  ];
+  const CHART_PRACTICE = {
+    prompt: "A tally shows 4 snowy mornings and 1 rainy morning. How many mornings is that?",
+    choices: ["5 mornings", "4 mornings, the snowy ones", "4 snowy marks and 1 rainy mark", "Several mornings"],
+    answer: 0,
+    teach: "Add every tally mark. 4 plus 1 is 5 mornings."
+  };
+  const DEPTH = [
+    {
+      prompt: "The pole is marked in inches. The snow in the drift reaches the 6. How deep is the snow?",
+      choices: ["6 inches", "4 inches, the mark just under the snow", "The pole is standing in the drift", "The snow is deep"],
+      answer: 0,
+      teach: "Read the mark level with the top of the snow. The snow reaches 6, so it is 6 inches deep."
+    },
+    {
+      prompt: "Yesterday the snow was 4 inches deep. Today it reaches 6 inches. How much new snow fell?",
+      choices: ["2 inches", "6 inches, today's whole depth", "Yesterday it was 4 inches", "More snow fell"],
+      answer: 0,
+      teach: "Find the change. 6 minus 4 is 2, so 2 inches of new snow fell. 6 is today's depth, not the new snow."
+    },
+    {
+      prompt: "One spot is 3 inches deep and another is 5 inches deep. How many inches is that altogether?",
+      choices: ["8 inches", "5 inches, the deeper spot", "One spot is 3 and the other is 5", "The two depths together"],
+      answer: 0,
+      teach: "Add the two measurements. 3 plus 5 is 8 inches."
+    }
+  ];
+  const DEPTH_PRACTICE = {
+    prompt: "The snow reaches the 5 on the pole. How deep is it?",
+    choices: ["5 inches", "4 inches, the mark below", "The pole shows inch marks", "A few inches of snow"],
+    answer: 0,
+    teach: "The number level with the snow is the depth. 5 means 5 inches."
+  };
+  const PROOF_PACKS = {
+    thermo: { title: "Read the thermometer", bank: THERMO, practice: THERMO_PRACTICE },
+    clouds: { title: "Name the clouds", bank: CLOUDS, practice: CLOUDS_PRACTICE },
+    cycle: { title: "Follow the melt", bank: CYCLE, practice: CYCLE_PRACTICE },
+    chart: { title: "Read the snow chart", bank: CHART, practice: CHART_PRACTICE },
+    depth: { title: "Measure the snow", bank: DEPTH, practice: DEPTH_PRACTICE }
+  };
+  const PROOF_SPOTS = [
+    { id: "thermo", name: "Read the thermometer", x: 13.2, z: -13.2 },
+    { id: "clouds", name: "Name the clouds", x: 5.5, z: 33.5 },
+    { id: "cycle", name: "Follow the melt", x: 7.2, z: -24.5 },
+    { id: "chart", name: "Read the snow chart", x: -12, z: 12 },
+    { id: "depth", name: "Measure the snow", x: -8, z: 18 }
+  ];
+  const CHAIN = ["read", "thermo", "clouds", "cycle", "chart", "depth"];
   const QUEST = [
     { id: "channel", name: "White Channel", x: 0, z: -36, prompt: "Press E to touch the ice", line: "The ice is smooth and bright." },
     { id: "penguins", name: "Penguin Shore", x: -8, z: -28, prompt: "Press E to spot a penguin", line: "You spotted a penguin on the ice." },
@@ -82,13 +214,17 @@
     const s = PE.state();
     if (!s.v55 || typeof s.v55 !== "object") return null;
     if (!s.v55.passport) s.v55.passport = { frostmere: 0 };
+    if (s.v55.passport.watcher == null) s.v55.passport.watcher = 0;
+    if (!s.v55.quest) s.v55.quest = {};
     if (!s.v55.world) s.v55.world = "home";
     return s.v55;
   }
   function ensure() {
     const s = PE.state();
-    if (!s.v55 || typeof s.v55 !== "object") s.v55 = { world: "home", pos: null, boat: 0, passport: { frostmere: 0 } };
-    if (!s.v55.passport) s.v55.passport = { frostmere: 0 };
+    if (!s.v55 || typeof s.v55 !== "object") s.v55 = { world: "home", pos: null, boat: 0, passport: { frostmere: 0, watcher: 0 }, quest: {} };
+    if (!s.v55.passport) s.v55.passport = { frostmere: 0, watcher: 0 };
+    if (s.v55.passport.watcher == null) s.v55.passport.watcher = 0;
+    if (!s.v55.quest) s.v55.quest = {};
     return s.v55;
   }
   function persist() { if (PE.save) PE.save(); }
@@ -202,47 +338,255 @@
     return new THREE.MeshLambertMaterial({ color: "#d5d0c8", map: loadTex("rock.jpg", 1, 1) });
   }
 
+  function snowH(x, z) {
+    const r = Math.hypot(x, z);
+    let h = Math.max(0, Math.sin(x * 0.031) * Math.cos(z * 0.027) * 2.1 + Math.sin((x * 0.7 + z) * 0.018) * 1.35);
+    const cabinD = Math.hypot(x - 18, z + 8);
+    const gateD = Math.hypot(x, z + 46);
+    if (Math.abs(x - 18) < 3.4 && Math.abs(z + 8) < 2.8) h = 0;
+    else if (cabinD < 9) h *= Math.max(0, (cabinD - 3.2) / 5.8);
+    if (gateD < 10) h *= gateD / 10;
+    const valley = Math.min(Math.hypot(x, z + 20), Math.hypot(x - 4, z - 8));
+    if (valley < 4.2) h *= valley / 4.2;
+    const shore = Math.hypot(x + 8, z + 28);
+    if (shore < 9) h *= Math.min(1, Math.max(0, shore - 2.5) / 6.5);
+    if (r > 46) h *= Math.max(0, 1 - (r - 46) / 36);
+    return h;
+  }
+  function canvasTex(draw, w, h) {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    draw(c.getContext("2d"), w, h);
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  function face(tex, w, h, x, y, z) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    mesh.position.set(x, y, z);
+    mesh.userData.tex = tex;
+    return mesh;
+  }
+  function buildThermo() {
+    const g = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.85, 28), mat("#f4fbff"));
+    shell.position.y = 1.55;
+    shell.scale.z = 0.42;
+    const capT = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 16), mat("#f4fbff"));
+    capT.position.y = 2.47;
+    capT.scale.z = 0.42;
+    const capB = capT.clone();
+    capB.position.y = 0.63;
+    g.add(shell, capT, capB);
+    const glass = add(g, new THREE.CylinderGeometry(0.07, 0.07, 1.85, 16), "#d7e7f2", -0.08, 1.55, 0.16);
+    glass.scale.z = 1;
+    const bulb = add(g, new THREE.SphereGeometry(0.16, 18, 14), "#e23b3b", -0.08, 0.52, 0.16);
+    bulb.name = "v55-thermo-bulb";
+    const red = add(g, new THREE.CylinderGeometry(0.04, 0.04, 0.08, 10), "#e23b3b", -0.08, 0.62, 0.2);
+    red.name = "v55-thermo-column";
+    const scale = canvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#f7fbff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#16324f";
+      ctx.fillStyle = "#16324f";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = "800 72px Trebuchet MS, sans-serif";
+      const y32 = h - 70 - ((32 - 20) / 20) * (h - 140);
+      ctx.fillStyle = "#e23b3b";
+      ctx.fillRect(78, y32, 48, (h - 88) - y32);
+      ctx.fillStyle = "#16324f";
+      ctx.strokeStyle = "#16324f";
+      for (let deg = 20; deg <= 40; deg += 2) {
+        const t = (deg - 20) / 20;
+        const y = h - 70 - t * (h - 140);
+        ctx.lineWidth = deg % 10 === 0 ? 10 : 6;
+        ctx.beginPath();
+        ctx.moveTo(36, y);
+        ctx.lineTo(deg % 2 === 0 ? 160 : 120, y);
+        ctx.stroke();
+        ctx.fillText(String(deg), 185, y);
+      }
+      ctx.font = "700 64px Trebuchet MS, sans-serif";
+      ctx.fillText("°F", 300, 78);
+    }, 512, 1280);
+    g.add(face(scale, 0.72, 1.9, 0.28, 1.55, 0.22));
+    return g;
+  }
+  function buildDepthPole() {
+    const g = new THREE.Group();
+    const drift = new THREE.Mesh(new THREE.SphereGeometry(1.15, 22, 14), snowMat());
+    drift.scale.set(1.45, 0.55, 1.15);
+    drift.position.set(0.05, 0.32, 0.1);
+    g.add(drift);
+    const pole = add(g, new THREE.CylinderGeometry(0.045, 0.05, 1.7, 12), "#f7fbff", 0, 0.85, 0);
+    pole.name = "v55-depth-pole";
+    for (let i = 0; i < 8; i++) {
+      add(g, new THREE.CylinderGeometry(0.05, 0.05, 0.08, 10), i % 2 ? "#e23b3b" : "#16324f", 0, 0.22 + i * 0.16, 0);
+    }
+    const marks = canvasTex((ctx, w, h) => {
+      ctx.fillStyle = "rgba(247,251,255,0.92)";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#16324f";
+      ctx.fillStyle = "#16324f";
+      ctx.font = "800 78px Trebuchet MS, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      for (let inch = 0; inch <= 12; inch++) {
+        const y = h - 40 - (inch / 12) * (h - 80);
+        ctx.lineWidth = inch % 2 === 0 ? 10 : 5;
+        ctx.beginPath();
+        ctx.moveTo(20, y);
+        ctx.lineTo(inch % 2 === 0 ? 120 : 80, y);
+        ctx.stroke();
+        if (inch % 2 === 0) ctx.fillText(String(inch), 140, y);
+      }
+      ctx.font = "700 54px Trebuchet MS, sans-serif";
+      ctx.fillText("in", 250, 70);
+    }, 420, 1100);
+    const board = face(marks, 0.78, 1.85, 0.46, 1.05, 0.06);
+    g.add(board);
+    return g;
+  }
+  function cloudPuff(color, x, y, z, s) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), mat(color));
+    puff.position.set(x, y, z);
+    puff.scale.set(s, s * 0.72, s * 0.8);
+    return puff;
+  }
+  function buildClouds() {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.15, 10), "#5c3a24", 0, 0.55, 0);
+    add(g, new THREE.BoxGeometry(2.3, 0.08, 0.36), "#c49a6a", 0, 1.15, 0);
+    [[-0.78, "#f7fbff", 0.7], [0, "#f7fbff", 1], [0.78, "#9aa7b5", 1.15]].forEach(([x, color, s]) => {
+      g.add(cloudPuff(color, x, 1.55, 0.12, s));
+      g.add(cloudPuff(color, x + 0.18 * s, 1.72, 0.05, s * 0.75));
+      g.add(cloudPuff(color, x - 0.16 * s, 1.68, 0.16, s * 0.62));
+    });
+    const labels = canvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#f7fbff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#16324f";
+      ctx.font = "800 64px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Wispy", w * 0.2, h * 0.5);
+      ctx.fillText("Fluffy", w * 0.5, h * 0.5);
+      ctx.fillText("Thick gray", w * 0.82, h * 0.5);
+    }, 1024, 180);
+    g.add(face(labels, 2.15, 0.38, 0, 1.22, 0.2));
+    return g;
+  }
+  function buildCycle() {
+    const g = new THREE.Group();
+    add(g, new THREE.BoxGeometry(1.5, 0.1, 0.7), "#c49a6a", 0, 0.2, 0);
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), snowMat());
+    mound.scale.set(1.1, 0.7, 0.9);
+    mound.position.set(-0.35, 0.48, 0);
+    g.add(mound);
+    const icicle = add(g, new THREE.ConeGeometry(0.12, 0.58, 14), "#d7f4ff", 0.18, 0.55, 0.36);
+    icicle.rotation.x = Math.PI;
+    const drop = add(g, new THREE.SphereGeometry(0.075, 12, 10), "#2f9fd4", 0.18, 0.16, 0.4);
+    drop.name = "v55-drip";
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.42, 22), new THREE.MeshBasicMaterial({ color: "#7ec8ea", side: THREE.DoubleSide }));
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.position.set(0.28, 0.27, 0.12);
+    g.add(puddle);
+    const words = canvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#f7fbff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#16324f";
+      ctx.font = "800 58px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Snow", w * 0.22, h * 0.5);
+      ctx.fillText("Drip", w * 0.5, h * 0.5);
+      ctx.fillText("Puddle", w * 0.78, h * 0.5);
+    }, 900, 160);
+    g.add(face(words, 1.35, 0.24, 0, 0.72, 0.28));
+    return g;
+  }
+  function buildChart() {
+    const g = new THREE.Group();
+    add(g, new THREE.BoxGeometry(1.7, 1.35, 0.08), "#f7fbff", 0, 1.15, 0);
+    const bars = [["Mon", 2, -0.5, 0.46, "#7eb6f2"], ["Tue", 5, 0, 1.05, "#1d6ea8"], ["Wed", 3, 0.5, 0.66, "#9fd4f2"]];
+    bars.forEach(([, , x, h, color]) => {
+      const bar = add(g, new THREE.CylinderGeometry(0.12, 0.12, h, 16), color, x, 0.55 + h / 2, 0.12);
+      bar.scale.z = 0.75;
+    });
+    const labels = canvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#f7fbff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#16324f";
+      ctx.font = "800 72px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Mon  2", w * 0.2, h * 0.35);
+      ctx.fillText("Tue  5", w * 0.5, h * 0.35);
+      ctx.fillText("Wed  3", w * 0.8, h * 0.35);
+      ctx.font = "700 48px Trebuchet MS, sans-serif";
+      ctx.fillText("snowflakes", w * 0.5, h * 0.78);
+    }, 1024, 280);
+    g.add(face(labels, 1.55, 0.42, 0, 0.32, 0.16));
+    return g;
+  }
+  function proofStation(spot) {
+    const g = new THREE.Group();
+    g.name = "v55-proof-" + spot.id;
+    const prop = spot.id === "thermo" ? buildThermo() : spot.id === "depth" ? buildDepthPole() : spot.id === "clouds" ? buildClouds() : spot.id === "cycle" ? buildCycle() : buildChart();
+    const scale = { thermo: 1.2, depth: 1.45, clouds: 1.55, cycle: 1.7, chart: 1.35 }[spot.id] || 1;
+    prop.scale.setScalar(scale);
+    g.add(prop);
+    return g;
+  }
+  function snowDisc(rings, segments) {
+    const positions = [];
+    const colors = [];
+    const indices = [];
+    function push(x, z) {
+      const h = snowH(x, z);
+      const r = Math.hypot(x, z);
+      const hill = 0.9 + Math.min(0.1, h / 8);
+      const edge = Math.min(1, Math.max(0, (r - 48) / 34));
+      const snow = 0.97 * hill;
+      positions.push(x, h, z);
+      colors.push(snow * (1 - edge) + 0.84 * edge, snow * (1 - edge) + 0.9 * edge, snow * (1 - edge) + 0.96 * edge);
+    }
+    push(0, 0);
+    for (let i = 1; i <= rings; i++) {
+      const rad = (i / rings) * 86;
+      for (let j = 0; j < segments; j++) {
+        const a = (j / segments) * Math.PI * 2;
+        push(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+    }
+    for (let j = 0; j < segments; j++) {
+      indices.push(0, 1 + ((j + 1) % segments), 1 + j);
+    }
+    for (let i = 1; i < rings; i++) {
+      const row = 1 + (i - 1) * segments;
+      const next = 1 + i * segments;
+      for (let j = 0; j < segments; j++) {
+        const j2 = (j + 1) % segments;
+        indices.push(row + j, next + j2, next + j);
+        indices.push(row + j, row + j2, next + j2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    return geo;
+  }
   function buildFrost() {
     const root = new THREE.Group();
     root.name = "v55-world";
     const cols = [];
     function col(x, z, r, kind) { cols.push({ x: x, z: z, r: r, kind: kind }); }
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(88, 80), snowMat());
-    ground.rotation.x = -Math.PI / 2;
-    const pos = ground.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = -pos.getY(i);
-      const r = Math.hypot(x, z);
-      let h = Math.max(0, Math.sin(x * 0.04) * Math.cos(z * 0.036) * 5.4 + Math.sin((x + z) * 0.028) * 3.6 + Math.sin(x * 0.09) * 1.3);
-      const cabinD = Math.hypot(x - 18, z + 8);
-      const gateD = Math.hypot(x, z + 46);
-      if (Math.abs(x - 18) < 3.4 && Math.abs(z + 8) < 2.8) h = 0;
-      else if (cabinD < 9) h *= Math.max(0, (cabinD - 3.2) / 5.8);
-      if (gateD < 10) h *= gateD / 10;
-      const valley = Math.min(Math.hypot(x, z + 20), Math.hypot(x - 4, z - 8));
-      if (valley < 4.2) h *= valley / 4.2;
-      const shore = Math.hypot(x + 8, z + 28);
-      if (shore < 9) h *= Math.min(1, Math.max(0, shore - 2.5) / 6.5);
-      if (r > 46) h *= Math.max(0, 1 - (r - 46) / 36);
-      pos.setZ(i, h);
-    }
-    const shade = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = -pos.getY(i);
-      const r = Math.hypot(x, z);
-      const h = pos.getZ(i);
-      const hill = 0.9 + Math.min(0.1, h / 28);
-      const edge = Math.min(1, Math.max(0, (r - 48) / 34));
-      const snow = 0.97 * hill;
-      shade[i * 3] = snow * (1 - edge) + 0.84 * edge;
-      shade[i * 3 + 1] = snow * (1 - edge) + 0.9 * edge;
-      shade[i * 3 + 2] = snow * (1 - edge) + 0.96 * edge;
-    }
-    ground.geometry.setAttribute("color", new THREE.BufferAttribute(shade, 3));
+    const ground = new THREE.Mesh(snowDisc(26, 40), snowMat());
     ground.material.vertexColors = true;
-    pos.needsUpdate = true;
+    ground.material.side = THREE.DoubleSide;
     ground.geometry.computeVertexNormals();
     ground.name = "v55-ground";
     ground.receiveShadow = true;
@@ -251,7 +595,7 @@
     [[-6, -18, 7.5], [14, 6, 6.2], [-22, 10, 5.4]].forEach(([x, z, r], i) => {
       const pond = new THREE.Mesh(new THREE.CircleGeometry(r, 28), iceMat());
       pond.rotation.x = -Math.PI / 2;
-      pond.position.set(x, 0.16 + i * 0.02, z);
+      pond.position.set(x, snowH(x, z) + 0.06 + i * 0.01, z);
       pond.name = "v55-pond";
       root.add(pond);
       col(x, z, r * 0.72, "pond");
@@ -277,6 +621,7 @@
         if (Math.hypot(x + 16, z - 8) < 6) continue;
         if (Math.hypot(x + 24, z - 16) < 6) continue;
         if (Math.hypot(x, z - 40) < 6) continue;
+        if (PROOF_SPOTS.some((spot) => Math.hypot(x - spot.x, z - spot.z) < 4.4)) continue;
         pines.push([x, z, 1.15 + (k % 5) * 0.28]);
       }
     });
@@ -307,7 +652,8 @@
       drifts.push([center[0] + 1.2, center[1] + 0.4, 1.4 + (gi % 3) * 0.35]);
       drifts.push([center[0] - 0.6, center[1] - 2.2, 1.1]);
     });
-    const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.85, 0), mat("#d5e2ee"), rocks.length + 5);
+    [[20, -22, 4.4], [-20, -6, 5.2], [24, 10, 3.8], [-6, 30, 4.8], [16, 20, 3.6], [-28, 22, 4.2]].forEach((d) => drifts.push(d));
+    const rockMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 14, 12), mat("#d5e2ee"), rocks.length + 5);
     const caps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 8, 6), snowMat(), rocks.length + drifts.length + 10);
     rocks.forEach((r, i) => {
       dummy.position.set(r[0], r[2] * 0.45, r[1]);
@@ -331,8 +677,9 @@
     });
     let capI = rocks.length;
     drifts.forEach((d) => {
-      dummy.position.set(d[0], 0.22, d[1]);
-      dummy.scale.set(d[2], 0.35, d[2] * 0.8);
+      const big = d[2] > 2.2;
+      dummy.position.set(d[0], big ? snowH(d[0], d[1]) + 0.12 : 0.22, d[1]);
+      dummy.scale.set(d[2], big ? d[2] * 0.26 : 0.35, d[2] * (big ? 0.7 : 0.8));
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       caps.setMatrixAt(capI++, dummy.matrix);
@@ -356,6 +703,22 @@
     const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.15, "#2f9fd4");
     stream.name = "v55-stream";
     root.add(streamBank, stream);
+    const prints = [];
+    for (let i = 0; i < 16; i++) {
+      const z = -42 + i * 2.05;
+      const x = Math.sin(i * 0.65) * 0.28 + (i % 2 ? 0.16 : -0.16);
+      prints.push([x, z]);
+    }
+    const printMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshLambertMaterial({ color: "#d5e6f2" }), prints.length);
+    prints.forEach(([x, z], i) => {
+      dummy.position.set(x, snowH(x, z) + 0.02, z);
+      dummy.scale.set(1.05, 0.16, 0.55);
+      dummy.rotation.set(0, i * 0.15, 0);
+      dummy.updateMatrix();
+      printMesh.setMatrixAt(i, dummy.matrix);
+    });
+    printMesh.name = "v55-prints";
+    root.add(printMesh);
     [-2.15, 2.15].forEach((x) => {
       const post = add(root, new THREE.CylinderGeometry(0.1, 0.12, 1.5, 8), "#3d4e5c", x, 0.75, -44.2);
       post.name = "v55-turn-post";
@@ -402,6 +765,18 @@
     flakes.frustumCulled = false;
     root.add(flakes);
     root.userData.flakes = flakes;
+    const sparkGeo = new THREE.BufferGeometry();
+    const sparkPos = new Float32Array(140 * 3);
+    for (let i = 0; i < 140; i++) {
+      sparkPos[i * 3] = (Math.random() - 0.5) * 64;
+      sparkPos[i * 3 + 1] = 0.35 + Math.random() * 1.4;
+      sparkPos[i * 3 + 2] = (Math.random() - 0.5) * 64;
+    }
+    sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
+    const spark = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: "#fffef6", size: 0.065, transparent: true, opacity: 0.85, depthWrite: false }));
+    spark.name = "v55-sparkle";
+    spark.frustumCulled = false;
+    root.add(spark);
 
     AREAS.forEach(([name, x, z]) => {
       if (name === "Weather Watch") return;
@@ -429,6 +804,12 @@
     const cabin = buildCabin();
     cabin.position.set(18, 0.7, -8);
     root.add(cabin);
+    PROOF_SPOTS.forEach((spot) => {
+      const station = proofStation(spot);
+      const y = snowH(spot.x, spot.z);
+      station.position.set(spot.x, y, spot.z);
+      root.add(station);
+    });
 
     const sky = skyDome("#1d5ec4", "#b7dcff");
     sky.name = "v55-sky";
@@ -485,10 +866,12 @@
     const v = new THREE.Vector3();
     let o = 0;
     parts.forEach((p) => {
-      tint.set(p.color);
+      const height = (p.geo.parameters && p.geo.parameters.height) || 1;
       const arr = p.geo.attributes.position;
       for (let i = 0; i < arr.count; i++) {
         v.fromBufferAttribute(arr, i);
+        const snowy = p.color !== "#6b4632" && v.y > height * 0.2;
+        tint.set(snowy ? "#f4fbff" : p.color);
         pos[o] = v.x * p.s;
         pos[o + 1] = v.y * p.s + p.y;
         pos[o + 2] = v.z * p.s;
@@ -765,6 +1148,14 @@
     roofR.position.z = 0.7;
     roofR.rotation.x = -0.45;
     shell.add(roofL, roofR);
+    const capMat = snowMat();
+    const capL = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.12, 2.2), capMat);
+    capL.position.set(0, 2.86, -0.85);
+    capL.rotation.x = 0.45;
+    const capR = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.12, 2.2), capMat);
+    capR.position.set(0, 2.86, 0.85);
+    capR.rotation.x = -0.45;
+    shell.add(capL, capR);
     add(shell, new THREE.BoxGeometry(0.7, 0.9, 0.7), "#6b4632", 1.4, 3.15, -0.2);
     const win = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.7), new THREE.MeshBasicMaterial({ color: "#d7f4ff", transparent: true, opacity: 0.8 }));
     win.position.set(0, 1.3, 1.72);
@@ -832,6 +1223,16 @@
     add(inside, new THREE.CylinderGeometry(0.05, 0.05, 0.4, 8), "#9fd4f2", 1.55, 1.15, -1.4);
     const vane = add(inside, new THREE.BoxGeometry(0.45, 0.05, 0.08), "#e7e2d4", 1.7, 1.7, -1.4);
     vane.name = "v55-vane";
+    const medal = new THREE.Group();
+    medal.name = "v55-medal";
+    medal.visible = false;
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 16), mat("#f2c14e"));
+    disc.rotation.x = Math.PI / 2;
+    const flake = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), mat("#f7fbff"));
+    flake.position.z = 0.04;
+    medal.add(disc, flake);
+    medal.position.set(1.15, 1.02, -1.15);
+    inside.add(medal);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.55), new THREE.MeshBasicMaterial({ color: "#fff4c8", transparent: true, opacity: 0.85 }));
     glass.position.set(-0.2, 1.55, -1.68);
     inside.add(glass);
@@ -1091,6 +1492,7 @@
       if (dog) dog.position.set(v.pos.x + 0.8, 0, v.pos.z + 0.4);
       if (byBoat) beginChannel();
       persist();
+      refreshMedal();
       camLock = null;
       fade(false, () => { busy = false; });
     });
@@ -1242,6 +1644,13 @@
     if (mode === "frostmere" && !interior && PE.princess) {
       const d = Math.hypot(PE.princess.position.x - 18, PE.princess.position.z + 8);
       if (d < 3.2) { setInterior(true); return true; }
+      const proof = nearProof();
+      if (proof) {
+        const done = bag() && bag().quest && bag().quest[proof.id];
+        if (done) gateNote(proof.name + " is already proved. 0 coins.");
+        else openProof(proof.id);
+        return true;
+      }
       const spot = nearSpot();
       if (spot) { claimSpot(spot); return true; }
     }
@@ -1331,7 +1740,10 @@
       const quest = document.getElementById("v55-quest");
       if (quest) {
         quest.style.display = "block";
-        quest.textContent = nxt ? "Next: " + nxt.name : "You visited every spot.";
+        const proof = nextProof();
+        const proofLine = proof ? "Proof: " + proof.name : "Master Weather Watcher";
+        const visitLine = nxt ? "Next: " + nxt.name : "You visited every spot.";
+        quest.textContent = proofLine + "\n" + visitLine;
       }
     }
     refreshGateNote();
@@ -1376,6 +1788,8 @@
     if (mode === "frostmere" && interior && nearDoor()) return "Press E to step outside";
     if (mode === "frostmere" && !interior && PE.princess && Math.hypot(PE.princess.position.x - 18, PE.princess.position.z + 8) < 3.2) return "Press E to go inside";
     if (mode === "frostmere" && nearReturn()) return "Press E to go home";
+    const proof = nearProof();
+    if (proof) return "Press E to prove it. 0 coins.";
     const spot = nearSpot();
     if (spot) return spot.prompt;
     return "";
@@ -1429,6 +1843,7 @@
     mesh.instanceMatrix.needsUpdate = true;
     fadeClose(PE.princess, cam);
     fadeClose(world && world.getObjectByName("v55-aurora"), cam);
+    PROOF_SPOTS.forEach((spot) => fadeClose(world.getObjectByName("v55-proof-" + spot.id), cam));
   }
   function fadeClose(root, cam) {
     if (!root || !cam || cam.y > 12) {
@@ -1610,6 +2025,19 @@
     renderer.render = function (scene, camera) {
       if (mode === "frostmere") {
         frameCam();
+        if (renderer.shadowMap && renderer._v55shadow == null) {
+          renderer._v55shadow = renderer.shadowMap.enabled;
+          renderer.shadowMap.enabled = false;
+        }
+        if (!renderer._v55lights) {
+          renderer._v55lights = [];
+          PE.scene.traverse((o) => {
+            if (!o.isLight || !o.shadow) return;
+            renderer._v55lights.push([o, !!o.castShadow, !!o.shadow.autoUpdate]);
+            o.castShadow = false;
+            o.shadow.autoUpdate = false;
+          });
+        }
         if (PE.scene.fog && PE.scene.fog.color) {
           PE.scene.fog.color.set("#d7ecff");
           const high = camLock === "aerial" || camLock === "map" || PE.camera.position.y > 18;
@@ -1617,6 +2045,17 @@
           PE.scene.fog.far = high ? 118 : 160;
         }
         return raw(scene, camera);
+      }
+      if (renderer._v55shadow != null && renderer.shadowMap) {
+        renderer.shadowMap.enabled = renderer._v55shadow;
+        renderer._v55shadow = null;
+      }
+      if (renderer._v55lights) {
+        renderer._v55lights.forEach(([o, cast, auto]) => {
+          o.castShadow = cast;
+          if (o.shadow) o.shadow.autoUpdate = auto;
+        });
+        renderer._v55lights = null;
       }
       const shot = PE.camera && PE.camera.userData.v55shot;
       if (shot) {
@@ -1647,82 +2086,132 @@
 
   function lessonDue() {
     const v = bag();
-    if (!v || !v.lessonClears) return "full";
-    if (v.lessonDay === today()) return "none";
-    return "tiny";
+    if (!v || v.lessonDay !== today()) return "full";
+    return "none";
+  }
+  function cue(name) { if (window.PESfx) PESfx.play(name); }
+  function nextProof() {
+    const q = (bag() && bag().quest) || {};
+    if (!q.read) return { id: "read", name: "Read the sky with Aurora" };
+    return PROOF_SPOTS.find((spot) => !q[spot.id]) || null;
+  }
+  function nearProof() {
+    if (mode !== "frostmere" || interior || !PE.princess) return null;
+    const p = PE.princess.position;
+    let best = null;
+    let bestD = 2.6;
+    PROOF_SPOTS.forEach((spot) => {
+      const d = Math.hypot(p.x - spot.x, p.z - spot.z);
+      if (d < bestD) { bestD = d; best = spot; }
+    });
+    return best;
+  }
+  function questDone(id) {
+    const v = ensure();
+    v.quest[id] = 1;
+    if (CHAIN.every((key) => v.quest[key])) {
+      v.souvenir = 1;
+      v.passport.watcher = 1;
+    }
+    refreshMedal();
+    persist();
+  }
+  function refreshMedal() {
+    const medal = world && world.getObjectByName("v55-medal");
+    const v = bag();
+    if (medal) medal.visible = !!(v && v.souvenir);
   }
   function openLesson() {
     if (lesson || mode !== "frostmere" || !interior) return { ok: false };
-    lesson = { i: 0, misses: 0, first: [1, 1, 1], phase: "ask", due: lessonDue(), note: "" };
-    lesson.shown = mix(QS[0]);
-    lesson.practice = mix(PRACTICE[0]);
+    lesson = {
+      which: "read", i: 0, first: [1, 1, 1], phase: "ask", due: lessonDue(),
+      bank: READING, practiceBank: READING_PRACTICE, title: "Weather Watch",
+      shown: mix(READING[0]), practice: mix(READING_PRACTICE)
+    };
     showLesson();
-    return { ok: true, total: 3 };
+    return { ok: true, total: 3, due: lesson.due };
+  }
+  function openProof(id) {
+    const pack = PROOF_PACKS[id];
+    if (!pack || lesson) return { ok: false };
+    lesson = {
+      which: id, i: 0, first: [1, 1, 1], phase: "ask", due: "proof",
+      bank: pack.bank, practiceBank: pack.practice, title: pack.title,
+      shown: mix(pack.bank[0]), practice: mix(pack.practice)
+    };
+    showLesson();
+    return { ok: true, total: 3, pay: 0, id };
   }
   function showLesson() {
     const el = document.getElementById("v55-lesson");
     if (!el || !lesson) return;
     el.classList.add("show");
-    const q = lesson.phase === "practice" || lesson.phase === "teach" ? lesson.practice : lesson.shown;
-    const teach = QS[lesson.i].teach;
+    el.classList.toggle("side", lesson.due === "proof");
+    const teach = lesson.bank[lesson.i].teach;
     if (lesson.phase === "teach") {
-      el.innerHTML = `<header><h2>Let's learn it</h2><button id="v55-next" type="button">Next</button></header><p>${teach}</p><p>Practice next. It pays 0 coins.</p>`;
+      el.innerHTML = `<h2>Let's learn it</h2><p>${teach}</p><p>Practice next. It pays 0 coins.</p><button id="v55-next" type="button">Next</button>`;
     } else if (lesson.phase === "practice") {
-      el.innerHTML = `<header><h2>Try one like it</h2></header><p>This practice does not change your coins.</p>` + (lesson.note ? `<p class="fb">${lesson.note}</p>` : "") + `<p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-p="${i}" type="button">${c}</button>`).join("");
+      const q = lesson.practice;
+      el.innerHTML = `<h2>Try one like it</h2><p>This practice does not change your coins.</p><p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-p="${i}" type="button">${c}</button>`).join("");
     } else {
-      el.innerHTML = `<header><h2>Weather Watch</h2><span>${lesson.i + 1} of 3</span></header><p>Aurora Snow reads the sky with you.</p><p>${lesson.shown.prompt}</p>` + lesson.shown.choices.map((c, i) => `<button data-q="${i}" type="button">${c}</button>`).join("");
+      const q = lesson.shown;
+      const payLine = lesson.due === "proof" ? "This proof pays 0 coins." : "The first clear today pays coins. Another set today pays 0.";
+      const pass = lesson.which === "read" ? `<p class="pass">${PASSAGE}</p>` : "";
+      el.innerHTML = `<h2>${lesson.title}</h2><p>${lesson.i + 1} of 3. ${payLine}</p>${pass}<p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-q="${i}" type="button">${c}</button>`).join("");
     }
   }
   function answerLesson(choice, practice) {
     if (!lesson) return { ok: false };
     if (practice || lesson.phase === "practice") {
       const right = choice === lesson.practice.answer;
-      lesson.note = right ? "Yes! That's the one." : "Not quite. Read the clue and try again.";
-      if (right) {
-        lesson.phase = "ask";
-        lesson.note = "";
-      }
+      cue(right ? "right" : "wrong");
+      if (right) lesson.phase = "ask";
       showLesson();
       return { ok: true, practice: true, pay: 0, right, score: coins(), feedback: right ? "yes" : "no" };
     }
     const right = choice === lesson.shown.answer;
     if (!right) {
-      lesson.misses += 1;
       lesson.first[lesson.i] = 0;
       lesson.phase = "teach";
+      cue("wrong");
       showLesson();
       return { ok: true, right: false, tutorial: true, score: coins() };
     }
-    let pay = lesson.first[lesson.i] ? 8 : 4;
-    if (lesson.due !== "full") pay = 0;
-    if (pay) PE.state().score = coins() + pay;
+    const slot = [8, 4, 4][lesson.i];
+    const pay = lesson.due === "full" && lesson.first[lesson.i] ? slot : 0;
+    if (pay) {
+      PE.state().score = coins() + pay;
+      cue("coin");
+    }
+    cue("right");
     hud();
     lesson.i += 1;
     if (lesson.i >= 3) return finishLesson(pay);
     lesson.phase = "ask";
-    lesson.shown = mix(QS[lesson.i]);
-    lesson.practice = mix(PRACTICE[lesson.i]);
+    lesson.shown = mix(lesson.bank[lesson.i]);
+    lesson.practice = mix(lesson.practiceBank);
     showLesson();
     persist();
     return { ok: true, right: true, pay, score: coins() };
   }
   function finishLesson(lastPay) {
+    const which = lesson.which || "read";
     const v = ensure();
-    let bonus = 0;
-    if (lesson.due === "full" && lesson.first.every((n) => n === 1)) bonus = 4;
-    if (lesson.due === "tiny") bonus = 2;
-    if (bonus) PE.state().score = coins() + bonus;
-    v.passport.frostmere = 1;
-    v.lessonClears = (v.lessonClears || 0) + 1;
-    v.lessonDay = today();
+    if (which === "read") {
+      v.passport.frostmere = 1;
+      v.lessonClears = (v.lessonClears || 0) + 1;
+      v.lessonDay = today();
+    }
+    questDone(which);
     hud();
-    persist();
     const score = coins();
+    const watcher = v.passport.watcher ? 1 : 0;
     lesson = null;
     talk = 0;
     const el = document.getElementById("v55-lesson");
     if (el) el.classList.remove("show");
-    return { ok: true, done: true, pay: lastPay, bonus, stamp: 1, score };
+    if (watcher) gateNote("Master Weather Watcher. 0 coins.");
+    return { ok: true, done: true, pay: lastPay, bonus: 0, stamp: which === "read" ? 1 : v.passport.frostmere || 0, watcher, score };
   }
 
   function css() {
@@ -1741,13 +2230,17 @@
       "#v55-map .pin{display:inline-block;margin:4px;padding:4px 8px;border-radius:10px;background:#fff}",
       "#v55-map .area{display:block;width:100%;text-align:left;margin:4px 0}",
       "#v55-map .area.on{background:#d7f6ff}",
-      "#v55-lesson{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(560px,94vw);max-height:42vh;overflow:auto;background:#fff;border:5px solid #7eb6f2;border-radius:16px;padding:12px;z-index:45;display:none;font-size:18px}",
+      "#v55-lesson{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(720px,94vw);max-height:calc(100vh - 96px);overflow:auto;background:#fff;border:5px solid #7eb6f2;border-radius:16px;padding:12px 14px 16px;z-index:45;display:none;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c;box-sizing:border-box}",
       "#v55-lesson.show{display:block}",
+      "#v55-lesson.side{left:16px;right:auto;bottom:16px;transform:none;width:min(440px,42vw);max-height:calc(100vh - 120px)}",
+      "#v55-lesson h2{margin:0 0 6px;font-size:26px}",
       "#v55-lesson p{margin:8px 0}",
+      "#v55-lesson .pass{max-height:18vh;overflow:auto;background:#f4f8ff;border-radius:12px;padding:8px 10px}",
+      "#v55-lesson button{display:block;width:100%;margin:6px 0;text-align:left}",
       "#v55-lesson .fb{font-weight:700}",
       "#v55-talk{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);max-width:min(480px,92vw);background:#fff;border:4px solid #7eb6f2;border-radius:16px;padding:12px 14px;z-index:44;display:none;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c}",
       "#v55-talk.show{display:block}",
-      "#v55-quest{position:fixed;left:16px;top:78px;z-index:16;background:#fffaf2;border:3px solid #7eb6f2;border-radius:12px;padding:8px 12px;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c;display:none}",
+      "#v55-quest{position:fixed;left:16px;top:132px;z-index:16;max-width:300px;background:#fffaf2;border:3px solid #7eb6f2;border-radius:12px;padding:8px 12px;font:700 16px Trebuchet MS,sans-serif;color:#1d3a5c;display:none;white-space:pre-line}",
       "#v55-e{display:none!important}"
     ].join("");
     document.head.appendChild(s);
@@ -1882,8 +2375,14 @@
       g.fill();
       g.fillText("You", px, py + 24);
     }
+    const watcher = v && v.passport && v.passport.watcher;
+    if (tab === "frost" && watcher) {
+      g.fillStyle = "#1d4e89";
+      g.font = "800 28px Trebuchet MS, sans-serif";
+      g.fillText("Master Weather Watcher", 430, 520);
+    }
     const note = document.createElement("p");
-    note.textContent = (mapMark ? mapMark + " is marked." : "Tap the painted map to mark a place.") + (lilyLine ? " Passport line: swan lilies." : "");
+    note.textContent = (mapMark ? mapMark + " is marked." : "Tap the painted map to mark a place.") + (stamp ? " Frostmere stamp." : "") + (watcher ? " Passport: Master Weather Watcher." : "") + (lilyLine ? " Passport line: swan lilies." : "");
     body.appendChild(note);
     canvas.addEventListener("click", (ev) => {
       const rect = canvas.getBoundingClientRect();
@@ -2082,7 +2581,7 @@
     sampleKeys: (n) => {
       const out = [];
       const count = n || 12;
-      for (let i = 0; i < count; i++) out.push(mix(QS[0]).answer);
+      for (let i = 0; i < count; i++) out.push(mix(READING[0]).answer);
       return out;
     },
     tab: () => mapTab,
@@ -2093,8 +2592,14 @@
     inside: () => interior,
     lesson: () => lesson,
     openLesson,
+    openProof: (id) => openProof(id),
+    proofs: () => PROOF_SPOTS.map((spot) => ({ id: spot.id, name: spot.name, x: spot.x, z: spot.z })),
+    chain: () => CHAIN.slice(),
+    quest: () => (bag() && bag().quest) || {},
+    souvenir: () => !!(bag() && bag().souvenir),
     answer: (choice) => answerLesson(choice, false),
-    fact: () => "JetStream: a cloud turns gray when it thickens and blocks sunlight, and runoff from rain or melting snow feeds rivers.",
+    fact: () => "JetStream: a thick cloud looks gray because it blocks sunlight, snow is frozen water, and meltwater runs downhill to the river.",
+    passage: () => PASSAGE,
     map: openMap,
     sky: skyLook,
     look: (name) => {

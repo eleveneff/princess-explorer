@@ -160,7 +160,7 @@ const done = await fresh.evaluate(() => {
   log.push(PE.v55.answer(PE.v55.key()));
   return { log, score: PE.state().score, stamp: PE.v55.bag().passport.frostmere, fact: PE.v55.fact() };
 });
-check("the stamp is free and a weather fact is exposed", done.stamp === 1 && done.score === 60 && /snow|wind/i.test(done.fact), JSON.stringify(done));
+check("the stamp is free and a weather fact is exposed", done.stamp === 1 && done.score === 48 && /snow|wind/i.test(done.fact), JSON.stringify(done));
 
 await fresh.evaluate(() => window.PrincessExplorer.v55.leave());
 await wait(1200);
