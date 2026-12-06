@@ -328,7 +328,7 @@
     return new THREE.MeshLambertMaterial({ color: "#ffffff", map: loadTex("snow.jpg", 6, 6) });
   }
   function iceMat() {
-    const m = new THREE.MeshPhongMaterial({ color: "#e7f7ff", map: loadTex("ice.jpg", 2, 2), shininess: 90, specular: new THREE.Color("#ffffff"), transparent: true, opacity: 0.92 });
+    const m = new THREE.MeshPhongMaterial({ color: "#d7eef8", map: loadTex("ice.jpg", 2, 2), shininess: 18, specular: new THREE.Color("#c5ddf0"), transparent: true, opacity: 0.9 });
     return m;
   }
   function woodMat() {
@@ -697,7 +697,7 @@
       caps.setMatrixAt(capI++, dummy.matrix);
     }
     root.add(rockMesh, caps);
-    const streamBank = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 3.55, "#3e5368");
+    const streamBank = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 3.55, "#c5d7e4");
     streamBank.name = "v55-stream-bank";
     streamBank.position.y = -0.06;
     const stream = frozenPath([[0, -44], [1, -30], [-2, -16], [0, -4], [3, 12], [6, 24]], 2.15, "#2f9fd4");
@@ -1114,11 +1114,17 @@
     grad.addColorStop(1, bot);
     g.fillStyle = grad;
     g.fillRect(0, 0, 32, 64);
-    g.fillStyle = "rgba(255,255,255,0.85)";
+    g.globalAlpha = 0.45;
+    const band = g.createLinearGradient(0, 8, 32, 28);
+    band.addColorStop(0, "rgba(120,255,190,0)");
+    band.addColorStop(0.4, "rgba(150,255,200,0.9)");
+    band.addColorStop(0.7, "rgba(255,170,210,0.75)");
+    band.addColorStop(1, "rgba(120,255,190,0)");
+    g.fillStyle = band;
     g.beginPath();
-    g.ellipse(10, 16, 6, 3, 0, 0, 7);
-    g.ellipse(20, 22, 5, 2.5, 0, 0, 7);
+    g.ellipse(16, 18, 14, 5, -0.4, 0, 7);
     g.fill();
+    g.globalAlpha = 1;
     const tex = new THREE.CanvasTexture(c);
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(90, 16, 12), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false }));
     mesh.frustumCulled = false;

@@ -1619,8 +1619,9 @@
     band.position.set(0, 0.72, -0.05);
     band.scale.set(1, 1.6, 1);
     g.add(band);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 0.5), pink);
-    seat.position.set(0, 0.84, -0.05);
+    const seat = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), pink);
+    seat.scale.set(1.15, 0.28, 0.85);
+    seat.position.set(0, 0.86, -0.05);
     g.add(seat);
     function wing(side) {
       const w = new THREE.Group();

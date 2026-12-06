@@ -523,7 +523,7 @@
     return paint((g, w, h) => {
       const cx = w / 2, cy = h / 2, r = w * 0.48;
       const grd = g.createRadialGradient(cx, cy * 0.96, r * 0.08, cx, cy, r);
-      grd.addColorStop(0, "#178ea2");
+      grd.addColorStop(0, "#3ec8d4");
       grd.addColorStop(0.38, "#3dcec8");
       grd.addColorStop(0.7, "#8ef3e6");
       grd.addColorStop(1, "#d8fffb");
@@ -655,7 +655,7 @@
     shelf.rotation.x = -Math.PI / 2;
     const beach = add(outdoor, new THREE.RingGeometry(16.2, 34, 48), sandMat, 0, 0.02, 12);
     beach.rotation.x = -Math.PI / 2;
-    const wet = add(outdoor, new THREE.RingGeometry(15.8, 22.4, 56), flat("#d7b56e"), 0, 0.035, 12);
+    const wet = add(outdoor, new THREE.RingGeometry(15.7, 17.6, 56), flat("#f0d7a8"), 0, 0.035, 12);
     wet.rotation.x = -Math.PI / 2;
     wet.name = "v56-sand-ring";
     const sea = add(outdoor, new THREE.CircleGeometry(16, 56), flat("#ffffff", lagoonTex()), 0, 0.05, 12);
