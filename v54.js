@@ -869,6 +869,7 @@
   const keys = {};
   window.addEventListener("keydown", (ev) => { keys[ev.code] = true; });
   window.addEventListener("keyup", (ev) => { keys[ev.code] = false; });
+  if (window.PEInput) PEInput.onReset(() => { for (const k in keys) keys[k] = false; });
 
   function axes() {
     let fwd = 0, side = 0;
@@ -1976,6 +1977,8 @@
     joy.addEventListener("pointermove", (e) => { if (e.pointerId === id) set(e.clientX, e.clientY); });
     joy.addEventListener("pointerup", clear);
     joy.addEventListener("pointercancel", clear);
+    joy.addEventListener("lostpointercapture", clear);
+    joy.addEventListener("touchcancel", clear);
   }
   document.querySelectorAll("canvas").forEach((c) => { c.style.touchAction = "none"; });
   bindJoy();
