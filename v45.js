@@ -695,7 +695,9 @@
     const peak = mesh(CONE, MAT.peak, crest[0], crestG + 4, crest[1], 8, 18, 7);
     peak.name = "stream-mountain";
     root.add(peak);
-    root.add(mesh(CONE, MAT.snow, crest[0], crestG + 12, crest[1], 2.6, 4, 2.4));
+    const snowcap = mesh(CONE, MAT.snow, crest[0], crestG + 12, crest[1], 2.6, 4, 2.4);
+    snowcap.name = "stream-snowcap";
+    root.add(snowcap);
     const UP_FAR = [];
     for (let r = 46; r <= fallR - 2; r += 3) UP_FAR.push(r === 46 ? [src[0], src[1]] : ray(r, swayAt(r)));
     const pond = DOWN[DOWN.length - 1];

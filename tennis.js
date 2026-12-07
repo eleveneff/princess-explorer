@@ -70,39 +70,45 @@
 
   function paintCourt(THREE) {
     const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 1024;
+    c.width = 720;
+    c.height = 1280;
     const g = c.getContext("2d");
-    g.fillStyle = "#3f9a56";
-    g.fillRect(0, 0, 512, 1024);
-    g.fillStyle = "#4eae68";
-    for (let y = 0; y < 1024; y += 28) g.fillRect(0, y, 512, 14);
-    g.strokeStyle = "#f7f4ee";
-    g.lineWidth = 10;
-    g.strokeRect(36, 36, 440, 952);
+    g.fillStyle = "#f3d7b0";
+    g.fillRect(0, 0, 720, 1280);
+    g.fillStyle = "#e7b89a";
+    g.fillRect(70, 70, 580, 1140);
+    const court = { x: 110, y: 120, w: 500, h: 1040 };
+    g.fillStyle = "#e08972";
+    g.fillRect(court.x, court.y, court.w, court.h);
+    g.fillStyle = "#d97862";
+    g.fillRect(court.x + 18, court.y + 18, court.w - 36, court.h - 36);
+    g.strokeStyle = "#fffaf4";
+    g.lineWidth = 8;
+    g.lineJoin = "round";
+    g.strokeRect(court.x, court.y, court.w, court.h);
+    const alley = court.w * (4.5 / 36);
+    g.strokeRect(court.x + alley, court.y, court.w - alley * 2, court.h);
+    const mid = court.y + court.h / 2;
     g.beginPath();
-    g.moveTo(36, 512);
-    g.lineTo(476, 512);
+    g.moveTo(court.x, mid);
+    g.lineTo(court.x + court.w, mid);
     g.stroke();
-    g.strokeRect(36, 250, 440, 524);
+    const service = court.h * (21 / 78);
+    g.strokeRect(court.x + alley, mid - service, court.w - alley * 2, service * 2);
     g.beginPath();
-    g.moveTo(256, 250);
-    g.lineTo(256, 774);
+    g.moveTo(court.x + court.w / 2, mid - service);
+    g.lineTo(court.x + court.w / 2, mid + service);
     g.stroke();
     g.lineWidth = 6;
     g.beginPath();
-    g.moveTo(148, 36);
-    g.lineTo(148, 250);
-    g.moveTo(364, 36);
-    g.lineTo(364, 250);
-    g.moveTo(148, 774);
-    g.lineTo(148, 988);
-    g.moveTo(364, 774);
-    g.lineTo(364, 988);
+    g.moveTo(court.x + court.w / 2, court.y);
+    g.lineTo(court.x + court.w / 2, court.y + 28);
+    g.moveTo(court.x + court.w / 2, court.y + court.h);
+    g.lineTo(court.x + court.w / 2, court.y + court.h - 28);
     g.stroke();
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     return tex;
   }
   function paintNet(THREE) {
@@ -133,7 +139,7 @@
     return tex;
   }
   function lambert(THREE, color) {
-    return new THREE.MeshLambertMaterial({ color: color });
+    return new THREE.MeshLambertMaterial({ color: color, side: THREE.DoubleSide });
   }
   function add(THREE, parent, geo, color, x, y, z) {
     const mesh = new THREE.Mesh(geo, lambert(THREE, color));
@@ -141,101 +147,315 @@
     parent.add(mesh);
     return mesh;
   }
-  function keepSkin(mat, dress) {
-    if (!mat || !mat.color) return mat;
-    const c = mat.clone();
-    const hex = c.color.getHexString();
-    const r = c.color.r, g = c.color.g, b = c.color.b;
-    const skin = hex === "ffdcc6" || (r > 0.9 && g > 0.7 && b > 0.55 && r > g);
-    if (skin || hex === "4a2a3c") return c;
-    if (hex === "ff8ec8" || hex === "fff5f8" || hex === "ff5fa2" || hex === "ff3f8e") c.color.set(dress);
-    return c;
+  function sph(THREE, r) {
+    return new THREE.SphereGeometry(r, 28, 20);
   }
-  function visor(THREE, parent, color, y) {
-    const band = add(THREE, parent, new THREE.TorusGeometry(0.13, 0.022, 10, 22), color, 0, y, 0.08);
-    band.rotation.x = Math.PI / 2.4;
-    const brim = add(THREE, parent, new THREE.SphereGeometry(0.08, 12, 8), color, 0, y - 0.02, 0.16);
-    brim.scale.set(1.1, 0.22, 0.55);
-    return band;
+  function lathe(THREE, pts, segs) {
+    const geo = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), segs || 40);
+    geo.computeVertexNormals();
+    return geo;
   }
-  function wrist(THREE, parent, color) {
-    [-0.28, 0.28].forEach((x) => add(THREE, parent, new THREE.SphereGeometry(0.045, 10, 8), color, x, 0.95, 0.08));
+  function pleat(geo, amount) {
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const a = Math.atan2(z, x);
+      const radius = Math.hypot(x, z);
+      const next = radius * (1 + Math.cos(a * 14) * amount);
+      pos.setX(i, Math.cos(a) * next);
+      pos.setZ(i, Math.sin(a) * next);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
   }
-  function racket(THREE, parent, color) {
+  let stringMap = null;
+  function stringTex(THREE) {
+    if (stringMap) return stringMap;
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 168;
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, 128, 168);
+    g.strokeStyle = "rgba(255,255,255,0.95)";
+    g.lineWidth = 2;
+    for (let x = 8; x < 128; x += 9) {
+      g.beginPath();
+      g.moveTo(x, 6);
+      g.lineTo(x, 162);
+      g.stroke();
+    }
+    for (let y = 8; y < 168; y += 9) {
+      g.beginPath();
+      g.moveTo(6, y);
+      g.lineTo(122, y);
+      g.stroke();
+    }
+    stringMap = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) stringMap.colorSpace = THREE.SRGBColorSpace;
+    return stringMap;
+  }
+  function makeRacket(THREE, frameColor, gripColor) {
     const g = new THREE.Group();
-    g.position.set(0.34, 0.62, 0.16);
-    add(THREE, g, new THREE.CylinderGeometry(0.02, 0.02, 0.42, 8), "#f4efe4", 0, 0.16, 0);
-    const hoop = add(THREE, g, new THREE.TorusGeometry(0.16, 0.02, 8, 18), color, 0, 0.48, 0);
-    hoop.rotation.y = Math.PI / 2;
-    parent.add(g);
-    parent.userData.rk = g;
+    const frame = add(THREE, g, new THREE.TorusGeometry(0.15, 0.015, 12, 36), frameColor, 0, 0.46, 0);
+    frame.scale.set(0.7, 1.18, 1);
+    frame.rotation.y = Math.PI / 2;
+    const strings = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.28), new THREE.MeshLambertMaterial({ map: stringTex(THREE), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    strings.position.set(0, 0.46, 0);
+    g.add(strings);
+    add(THREE, g, new THREE.CylinderGeometry(0.012, 0.02, 0.09, 14), frameColor, 0, 0.26, 0);
+    add(THREE, g, new THREE.CylinderGeometry(0.018, 0.022, 0.24, 16), gripColor || "#f6f1e8", 0, 0.1, 0);
+    [0.02, 0.1, 0.18].forEach((y) => {
+      const band = add(THREE, g, new THREE.TorusGeometry(0.022, 0.005, 8, 16), "#ffffff", 0, y, 0);
+      band.rotation.x = Math.PI / 2;
+    });
     return g;
+  }
+  function holdRacket(THREE, hand, frameColor, gripColor) {
+    const rk = makeRacket(THREE, frameColor, gripColor);
+    rk.traverse((o) => { o.userData.tennisBit = 1; });
+    rk.userData.tennisBit = 1;
+    rk.rotation.z = -0.35;
+    hand.add(rk);
+    return rk;
+  }
+  function smileAt(THREE, parent, x, y, z, color) {
+    const mesh = add(THREE, parent, new THREE.TorusGeometry(0.045, 0.008, 8, 18, Math.PI), color || "#c45a78", x, y, z);
+    mesh.rotation.z = Math.PI;
+    return mesh;
+  }
+  function ballTex(THREE) {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#d6f25a";
+    g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = "#ffffff";
+    g.lineWidth = 12;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(28, 36);
+    g.bezierCurveTo(110, 70, 110, 186, 28, 220);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(228, 36);
+    g.bezierCurveTo(146, 70, 146, 186, 228, 220);
+    g.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  function bit(mesh) {
+    mesh.userData.tennisBit = 1;
+    return mesh;
+  }
+  function legsOf(THREE, g, skin, sock, shoe, stripe) {
+    [-1, 1].forEach((s) => {
+      bit(add(THREE, g, new THREE.CylinderGeometry(0.055, 0.048, 0.5, 18), skin, s * 0.09, 0.4, 0));
+      bit(add(THREE, g, new THREE.CylinderGeometry(0.05, 0.046, 0.16, 16), sock, s * 0.09, 0.16, 0.02));
+      const shoeM = bit(add(THREE, g, sph(THREE, 0.07), shoe, s * 0.09, 0.07, 0.05));
+      shoeM.scale.set(1.05, 0.5, 1.55);
+      const mark = bit(add(THREE, g, sph(THREE, 0.035), stripe, s * 0.09, 0.08, 0.12));
+      mark.scale.set(1.1, 0.35, 0.6);
+    });
+  }
+  function armsOf(THREE, g, skin, sleeve, band, frame) {
+    const right = new THREE.Group();
+    right.position.set(-0.22, 0.98, 0);
+    right.rotation.x = -1.05;
+    g.add(right);
+    bit(add(THREE, right, sph(THREE, 0.07), sleeve, 0, -0.02, 0)).scale.set(1, 0.65, 1);
+    bit(add(THREE, right, new THREE.CylinderGeometry(0.04, 0.034, 0.28, 16), skin, 0, -0.2, 0.02));
+    const wrist = bit(add(THREE, right, new THREE.TorusGeometry(0.042, 0.012, 8, 16), band, 0, -0.32, 0.02));
+    wrist.rotation.x = Math.PI / 2;
+    const hand = new THREE.Group();
+    hand.position.set(0, -0.38, 0.04);
+    right.add(hand);
+    bit(add(THREE, hand, sph(THREE, 0.045), skin, 0, 0, 0));
+    const rk = holdRacket(THREE, hand, frame, "#f6f1e8");
+    rk.scale.setScalar(1.2);
+    rk.rotation.y = 0.5;
+    const left = new THREE.Group();
+    left.position.set(0.2, 0.98, 0);
+    g.add(left);
+    bit(add(THREE, left, sph(THREE, 0.07), sleeve, 0, -0.02, 0)).scale.set(1, 0.65, 1);
+    bit(add(THREE, left, new THREE.CylinderGeometry(0.04, 0.034, 0.28, 16), skin, 0, -0.2, 0));
+    const wristL = bit(add(THREE, left, new THREE.TorusGeometry(0.042, 0.012, 8, 16), band, 0, -0.32, 0));
+    wristL.rotation.x = Math.PI / 2;
+    g.userData.arm = right;
+    g.userData.rk = rk;
+  }
+  function outfitOf(THREE, g, top, trim, skirt) {
+    bit(add(THREE, g, lathe(THREE, [[0.14, 0], [0.18, 0.1], [0.16, 0.24], [0.12, 0.34]], 40), top, 0, 0.72, 0));
+    const collar = bit(add(THREE, g, new THREE.TorusGeometry(0.1, 0.016, 10, 24), trim, 0, 1.06, 0.05));
+    collar.rotation.x = Math.PI / 2.2;
+    const skirtGeo = lathe(THREE, [[0.16, 0.02], [0.2, -0.1], [0.3, -0.26], [0.38, -0.4]], 48);
+    pleat(skirtGeo, 0.02);
+    bit(add(THREE, g, skirtGeo, skirt, 0, 0.82, 0));
+  }
+  function faceOn(THREE, head, y, z, fur) {
+    [-1, 1].forEach((s) => {
+      bit(add(THREE, head, sph(THREE, 0.035), "#fffdf8", s * 0.055, y + 0.03, z));
+      bit(add(THREE, head, sph(THREE, 0.016), "#3a2a32", s * 0.055, y + 0.03, z + 0.02));
+      const cheek = bit(add(THREE, head, sph(THREE, 0.028), "#ffb3c7", s * 0.08, y - 0.03, z - 0.01));
+      cheek.scale.set(1, 0.7, 0.5);
+    });
+    bit(add(THREE, head, sph(THREE, 0.018), fur || "#e7a090", 0, y - 0.01, z + 0.01));
+    smileAt(THREE, head, 0, y - 0.055, z, "#c45a78");
   }
   function makeBunny(THREE, look) {
     const g = new THREE.Group();
     g.name = "opp-pip";
-    add(THREE, g, new THREE.SphereGeometry(0.34, 22, 16), look.fur, 0, 0.72, 0).scale.set(1, 1.05, 0.92);
-    add(THREE, g, new THREE.SphereGeometry(0.24, 20, 16), look.fur, 0, 1.22, 0.04);
+    g.userData.arm = null;
+    legsOf(THREE, g, look.fur, "#ffffff", "#f7f8fb", look.dress);
+    outfitOf(THREE, g, "#fffdf8", look.dress, look.dress);
+    armsOf(THREE, g, look.fur, "#fffdf8", look.band, look.dress);
+    const head = new THREE.Group();
+    head.position.set(0, 1.28, 0.02);
+    g.add(head);
+    bit(add(THREE, head, sph(THREE, 0.2), look.fur, 0, 0, 0));
     [-1, 1].forEach((s) => {
-      const ear = add(THREE, g, new THREE.SphereGeometry(0.06, 12, 10), look.fur, s * 0.1, 1.62, 0);
-      ear.scale.set(0.7, 2.4, 0.45);
-      const inner = add(THREE, g, new THREE.SphereGeometry(0.035, 10, 8), look.inner, s * 0.1, 1.6, 0.03);
-      inner.scale.set(0.45, 1.7, 0.2);
+      const ear = bit(add(THREE, head, sph(THREE, 0.06), look.fur, s * 0.08, 0.36, 0));
+      ear.scale.set(0.45, 2.8, 0.28);
+      const inner = bit(add(THREE, head, sph(THREE, 0.04), look.inner, s * 0.08, 0.36, 0.025));
+      inner.scale.set(0.22, 2.1, 0.12);
     });
-    add(THREE, g, new THREE.SphereGeometry(0.08, 12, 10), look.inner, 0, 0.7, -0.28);
-    const skirt = add(THREE, g, new THREE.SphereGeometry(0.38, 18, 14), look.dress, 0, 0.58, 0);
-    skirt.scale.set(1.15, 0.45, 1.15);
-    visor(THREE, g, look.band, 1.28);
-    wrist(THREE, g, look.trim);
-    racket(THREE, g, look.dress);
+    faceOn(THREE, head, 0.02, 0.17, "#f3a0b8");
+    const band = bit(add(THREE, head, new THREE.TorusGeometry(0.15, 0.018, 8, 22), look.band, 0, 0.08, 0.02));
+    band.rotation.x = Math.PI / 2.3;
+    const puff = bit(add(THREE, g, sph(THREE, 0.07), look.fur, 0, 0.55, -0.2));
+    puff.scale.set(0.8, 0.8, 1.1);
     return g;
   }
   function makeFox(THREE, look) {
     const g = new THREE.Group();
     g.name = "opp-fern";
-    add(THREE, g, new THREE.SphereGeometry(0.32, 22, 16), look.fur, 0, 0.7, 0).scale.set(1, 1.08, 0.9);
-    add(THREE, g, new THREE.SphereGeometry(0.22, 20, 16), look.fur, 0, 1.18, 0.06);
-    add(THREE, g, new THREE.SphereGeometry(0.1, 12, 10), look.inner, 0, 1.12, 0.2);
+    legsOf(THREE, g, look.fur, "#fff6ea", "#f7f8fb", look.band);
+    outfitOf(THREE, g, "#fffdf8", look.dress, look.dress);
+    armsOf(THREE, g, look.fur, "#fffdf8", look.trim, look.band);
+    const head = new THREE.Group();
+    head.position.set(0, 1.26, 0.04);
+    g.add(head);
+    bit(add(THREE, head, sph(THREE, 0.19), look.fur, 0, 0, 0));
+    const muzzle = bit(add(THREE, head, sph(THREE, 0.08), look.inner, 0, -0.02, 0.14));
+    muzzle.scale.set(1, 0.75, 1.1);
     [-1, 1].forEach((s) => {
-      const ear = add(THREE, g, new THREE.ConeGeometry(0.07, 0.2, 12), look.fur, s * 0.12, 1.42, 0);
-      add(THREE, g, new THREE.ConeGeometry(0.035, 0.1, 10), look.inner, s * 0.12, 1.4, 0.02);
+      const ear = bit(add(THREE, head, new THREE.ConeGeometry(0.06, 0.18, 16), look.fur, s * 0.09, 0.2, 0));
+      bit(add(THREE, head, new THREE.ConeGeometry(0.03, 0.1, 12), look.inner, s * 0.09, 0.18, 0.015));
     });
-    const tail = add(THREE, g, new THREE.SphereGeometry(0.1, 12, 10), look.fur, 0, 0.62, -0.32);
-    tail.scale.set(0.7, 0.7, 1.6);
-    add(THREE, g, new THREE.SphereGeometry(0.05, 10, 8), look.inner, 0, 0.62, -0.46);
-    const skirt = add(THREE, g, new THREE.SphereGeometry(0.36, 18, 14), look.dress, 0, 0.52, 0);
-    skirt.scale.set(1.2, 0.42, 1.2);
-    const band = add(THREE, g, new THREE.TorusGeometry(0.18, 0.03, 8, 18), look.band, 0, 1.32, 0);
-    band.rotation.x = Math.PI / 2.2;
-    wrist(THREE, g, look.trim);
-    racket(THREE, g, look.trim);
+    faceOn(THREE, head, 0.03, 0.16, "#3a2a32");
+    const visor = bit(add(THREE, head, new THREE.TorusGeometry(0.14, 0.016, 8, 20), look.band, 0, 0.07, 0.04));
+    visor.rotation.x = Math.PI / 2.45;
+    const brim = bit(add(THREE, head, sph(THREE, 0.05), look.band, 0, 0.05, 0.16));
+    brim.scale.set(1.3, 0.2, 0.55);
+    const tail = new THREE.Group();
+    tail.position.set(0.16, 0.58, -0.18);
+    tail.rotation.x = -0.6;
+    g.add(tail);
+    bit(add(THREE, tail, sph(THREE, 0.09), look.fur, 0, 0, 0)).scale.set(0.8, 0.8, 1.3);
+    bit(add(THREE, tail, sph(THREE, 0.07), look.fur, 0, 0.02, -0.12)).scale.set(0.75, 0.75, 1.2);
+    bit(add(THREE, tail, sph(THREE, 0.055), "#fffaf4", 0, 0.04, -0.22));
     return g;
   }
   function makeFriend(THREE, look) {
     const g = new THREE.Group();
     g.name = "opp-lila";
-    const PE = window.PrincessExplorer;
-    if (PE && PE.princess) {
-      const body = PE.princess.clone(true);
-      body.position.set(0, 0, 0);
-      body.rotation.set(0, 0, 0);
-      body.traverse((o) => {
-        if (!o.isMesh || !o.material) return;
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        const next = mats.map((m) => keepSkin(m, look.dress));
-        o.material = Array.isArray(o.material) ? next : next[0];
-      });
-      g.add(body);
-      const box = new THREE.Box3().setFromObject(body);
-      visor(THREE, g, look.band, box.max.y - 0.2);
-    } else {
-      add(THREE, g, new THREE.SphereGeometry(0.28, 20, 16), look.dress, 0, 0.7, 0);
-      add(THREE, g, new THREE.SphereGeometry(0.2, 20, 16), look.skin, 0, 1.25, 0);
-      visor(THREE, g, look.band, 1.42);
-    }
-    wrist(THREE, g, look.trim);
-    racket(THREE, g, look.dress);
+    const skin = "#ffd2b8";
+    const hair = "#8a4b2a";
+    legsOf(THREE, g, skin, "#ffffff", "#f7f8fb", look.band);
+    outfitOf(THREE, g, look.dress, "#fffdf8", look.dress);
+    armsOf(THREE, g, skin, look.dress, look.band, look.band);
+    const head = new THREE.Group();
+    head.position.set(0, 1.32, 0);
+    g.add(head);
+    bit(add(THREE, head, sph(THREE, 0.18), skin, 0, 0, 0));
+    const hairCap = bit(add(THREE, head, sph(THREE, 0.19), hair, 0, 0.04, -0.06));
+    hairCap.scale.set(1.02, 0.7, 0.82);
+    const pony = new THREE.Group();
+    pony.position.set(0.12, 0.02, -0.12);
+    head.add(pony);
+    bit(add(THREE, pony, sph(THREE, 0.06), hair, 0, 0, 0));
+    const tail = bit(add(THREE, pony, new THREE.CylinderGeometry(0.035, 0.02, 0.28, 14), hair, 0, -0.16, -0.04));
+    tail.rotation.x = 0.4;
+    bit(add(THREE, pony, sph(THREE, 0.04), hair, 0, -0.3, -0.08));
+    faceOn(THREE, head, 0.01, 0.2, "#e7a090");
+    const band = bit(add(THREE, head, new THREE.TorusGeometry(0.14, 0.016, 8, 20), look.band, 0, 0.06, 0.02));
+    band.rotation.x = Math.PI / 2.35;
     return g;
+  }
+  function wearPrincess(THREE) {
+    const princess = window.PrincessExplorer && window.PrincessExplorer.princess;
+    const ud = princess && princess.userData;
+    if (!princess || !ud || !ud.mats || ud._tennisOn) return;
+    const mats = ud.mats;
+    const hide = new Set([mats.main, mats.trim, mats.cape, mats.belt, mats.boot, mats.cuff, mats.bow].filter(Boolean));
+    const saved = [];
+    const underHat = (o) => {
+      let n = o;
+      while (n) {
+        if (n === ud.hat) return true;
+        n = n.parent;
+      }
+      return false;
+    };
+    princess.traverse((o) => {
+      if (!o.isMesh) return;
+      const gown = hide.has(o.material) || (o.material === mats.gold && !underHat(o));
+      if (gown) {
+        saved.push(o);
+        o.visible = false;
+      }
+    });
+    const hatScale = ud.hat ? ud.hat.scale.clone() : null;
+    if (ud.hat) ud.hat.scale.multiplyScalar(0.5);
+    const kit = new THREE.Group();
+    kit.name = "v-tennis-wear";
+    bit(add(THREE, kit, lathe(THREE, [[0.16, 0], [0.19, 0.1], [0.17, 0.24], [0.12, 0.34]], 40), "#fffdf8", 0, 0.88, 0));
+    const collar = bit(add(THREE, kit, new THREE.TorusGeometry(0.1, 0.016, 10, 24), "#ff5fa2", 0, 1.22, 0.06));
+    collar.rotation.x = Math.PI / 2.15;
+    const skirtGeo = lathe(THREE, [[0.18, 0.02], [0.26, -0.12], [0.38, -0.32], [0.46, -0.5]], 48);
+    pleat(skirtGeo, 0.02);
+    bit(add(THREE, kit, skirtGeo, "#fffdf8", 0, 1.02, 0));
+    princess.add(kit);
+    (ud.arms || []).forEach((arm) => {
+      bit(add(THREE, arm, sph(THREE, 0.08), "#fffdf8", 0, -0.05, 0)).scale.set(1.1, 0.55, 1);
+      const band = bit(add(THREE, arm, new THREE.TorusGeometry(0.048, 0.012, 8, 18), "#ff5fa2", 0, -0.3, 0));
+      band.rotation.x = Math.PI / 2;
+    });
+    const shoes = [];
+    princess.traverse((o) => {
+      if (o.isMesh && o.material === mats.boot) shoes.push(o);
+    });
+    shoes.forEach((boot) => {
+      const shoe = bit(add(THREE, boot.parent, sph(THREE, 0.09), "#f7f8fb", boot.position.x, boot.position.y + 0.03, boot.position.z + 0.03));
+      shoe.scale.set(1.2, 0.55, 1.7);
+      const stripe = bit(add(THREE, boot.parent, sph(THREE, 0.045), "#ff5fa2", boot.position.x, boot.position.y + 0.05, boot.position.z + 0.08));
+      stripe.scale.set(1.05, 0.28, 0.5);
+      const sock = bit(add(THREE, boot.parent, new THREE.CylinderGeometry(0.055, 0.05, 0.16, 16), "#ffffff", boot.position.x, boot.position.y + 0.16, boot.position.z));
+      sock.userData.tennisBit = 1;
+    });
+    const head = ud.head;
+    if (head) {
+      const band = bit(add(THREE, head, new THREE.TorusGeometry(0.13, 0.018, 8, 22), "#ff5fa2", 0, 0.1, 0.08));
+      band.rotation.x = Math.PI / 2.5;
+      const brim = bit(add(THREE, head, sph(THREE, 0.06), "#ff5fa2", 0, 0.08, 0.2));
+      brim.scale.set(1.35, 0.2, 0.6);
+    }
+    if (ud.handR) holdRacket(THREE, ud.handR, "#ff5fa2", "#f6f1e8");
+    ud._tennisOn = { saved, hat: ud.hat, hatScale, kit };
+  }
+  function restorePrincess() {
+    const princess = window.PrincessExplorer && window.PrincessExplorer.princess;
+    const pack = princess && princess.userData && princess.userData._tennisOn;
+    if (!pack) return;
+    pack.saved.forEach((o) => { o.visible = true; });
+    if (pack.hat && pack.hatScale) pack.hat.scale.copy(pack.hatScale);
+    if (pack.kit && pack.kit.parent) pack.kit.parent.remove(pack.kit);
+    const drop = [];
+    princess.traverse((o) => { if (o.userData && o.userData.tennisBit) drop.push(o); });
+    drop.forEach((o) => { if (o.parent) o.parent.remove(o); });
+    princess.userData._tennisOn = null;
   }
   function buildRoster(THREE, arena) {
     const makers = { princess: makeFriend, bunny: makeBunny, fox: makeFox };
@@ -251,16 +471,23 @@
   }
   function dressCourt(THREE, arena) {
     arena.traverse((o) => {
-      if (!o.isMesh || !o.geometry || !o.geometry.parameters || !o.material || !o.material.color) return;
-      if (o.material.color.getHexString() !== "ffffff") return;
+      if (!o.isMesh || !o.material || !o.material.color) return;
+      const hex = o.material.color.getHexString();
+      if (hex === "4f9e6b" || hex === "5fbf7f" || hex === "9be08a") o.visible = false;
+      if (!o.geometry || !o.geometry.parameters || hex !== "ffffff") return;
       const p = o.geometry.parameters;
       if (p.height != null && p.height < 0.2) o.visible = false;
       if (p.height != null && p.height > 0.6 && p.height < 1.1 && p.depth != null && p.depth < 0.1) o.visible = false;
     });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 21.2), new THREE.MeshLambertMaterial({ map: paintCourt(THREE) }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 28), new THREE.MeshLambertMaterial({ map: paintCourt(THREE) }));
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = 0.1;
+    floor.position.y = 0.11;
     floor.name = "v-tennis-floor";
+    const lawn = new THREE.Mesh(new THREE.CircleGeometry(18, 48), new THREE.MeshLambertMaterial({ color: "#b7d48a" }));
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.y = 0.07;
+    lawn.name = "v-tennis-lawn";
+    arena.add(lawn);
     const net = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 0.9), new THREE.MeshLambertMaterial({ map: paintNet(THREE), transparent: true, side: THREE.DoubleSide, alphaTest: 0.2 }));
     net.position.set(0, 0.62, 0);
     net.name = "v-tennis-net";
@@ -329,7 +556,23 @@
       const look = OPPONENTS[idx];
       state.match = freshMatch(look.name);
       state.match.line = look.line;
-      if (state.ball) state.ball.name = "v-tennis-ball";
+      const THREE = shell.THREE;
+      wearPrincess(THREE);
+      if (state.ball) {
+        state.ball.name = "v-tennis-ball";
+        state.ball.geometry = new THREE.SphereGeometry(0.18, 28, 20);
+        state.ball.material = new THREE.MeshLambertMaterial({ map: ballTex(THREE) });
+      }
+      if (!state.trail || !state.trail.length) {
+        state.trail = [];
+        for (let i = 0; i < 5; i++) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.1 - i * 0.012, 16, 12), new THREE.MeshLambertMaterial({ color: "#e4ff7a", transparent: true, opacity: 0.45 - i * 0.07, depthWrite: false }));
+          puff.position.y = -5;
+          state.dyn.add(puff);
+          state.trail.push(puff);
+        }
+      }
+      state.hist = [];
       state.cause = "";
       state.letT = 0;
       state.toss = 0;
@@ -374,8 +617,8 @@
           actor.position.x += step * Math.sign(aim - actor.position.x);
           actor.position.y = 0;
         }
-        if (actor.userData.rk) {
-          actor.userData.rk.rotation.z = state.bSwing > 0 ? -Math.sin((1 - state.bSwing / 0.3) * Math.PI) * 1.2 : 0;
+        if (actor.userData.arm) {
+          actor.userData.arm.rotation.x = state.bSwing > 0 ? -Math.sin((1 - state.bSwing / 0.3) * Math.PI) * 1.15 : -0.2;
         }
       }
       if (state.bSwing > 0) state.bSwing -= dt;
@@ -411,7 +654,17 @@
         y = Math.max(0.2, 2.2 * d * (1 - d) + d * 0.8);
       }
       if (flight.spin === "slice") y *= 0.85;
-      if (ball) ball.position.set(x, y, z);
+      if (ball) {
+        ball.position.set(x, y, z);
+        state.hist = state.hist || [];
+        state.hist.unshift([x, y, z]);
+        if (state.hist.length > 12) state.hist.pop();
+        (state.trail || []).forEach((puff, i) => {
+          const sample = state.hist[(i + 1) * 2];
+          if (sample) puff.position.set(sample[0], sample[1], sample[2]);
+          else puff.position.y = -5;
+        });
+      }
       if (state.shadow) state.shadow.position.set(x, 0.06, z);
       if (state.ring && flight.dir === 1) {
         state.ring.visible = true;
@@ -500,6 +753,7 @@
       paintBar(m);
     };
     game.onFinish = function (state) {
+      restorePrincess();
       const m = state && state.match;
       if (!m) return;
       const bar = document.getElementById("v-tennis-bar");
@@ -510,12 +764,23 @@
         card.insertAdjacentHTML("beforeend", recapHtml(m));
       }, 30);
     };
-    game.cam = function (state) {
+    game.cam = function (state, shell) {
       const ball = state.ball && state.ball.position;
-      const x = ball ? ball.x * 0.35 : 0;
-      const z = ball ? ball.z : 4;
-      return [x, 4.8, z + 8.2, x * 0.25, 1.05, z - 1.5];
+      const player = shell && shell.P;
+      const x = player ? player.x * 0.55 : (ball ? ball.x * 0.3 : 0);
+      const z = player ? player.z + 3.4 : 11.5;
+      const lookX = ball ? ball.x * 0.45 : 0;
+      const lookZ = ball ? ball.z : 0;
+      return [x, 3.5, z, lookX, 1.2, lookZ];
     };
+    if (window.PESports && !window.PESports._tennisWrap) {
+      const close = window.PESports.close;
+      window.PESports.close = function () {
+        restorePrincess();
+        return close.apply(this, arguments);
+      };
+      window.PESports._tennisWrap = 1;
+    }
   }
   window.PETennisRules = { freshMatch, scorePoint, pointText, statusLine, opponentReturns, clip, OPPONENTS };
   if (document.readyState === "complete") boot();

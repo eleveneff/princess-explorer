@@ -119,3 +119,6 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Status lines stay at 30 characters or fewer. Each lost point stores a cause, and the match card lists those causes at the end.
 - The court texture and the net are drawn on top of the old court. The old white line boxes and the solid net sheet are hidden so the lines stay crisp.
 - The sports camera already lerps. Tennis returns a target that follows the ball, and that same lerp smooths it. The renderer is created with antialias on.
+- A tennis outfit is worn only while the mini-game is open, then the gown, boots, and crown scale are put back. Lila is her own model, with a ponytail, not a recolor of the princess.
+- The blue trapezoid in the tennis sky is the low-segment cap of the home sky dome. Hide that dome, and the stream mountain, while the sports overlay is open. A smoother dome (64 by 48) keeps the cap from reading as a polygon when it is visible.
+- Court lines belong on a canvas texture: doubles alleys, singles sidelines, service boxes, and the center marks. A clay fill with a sand margin reads as a tennis court. Mowing stripes read as a football pitch.

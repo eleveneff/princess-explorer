@@ -94,9 +94,11 @@ for (const who of ["lila", "pip", "fern"]) {
     const arena = PE.scene.getObjectByName("v35-tennis");
     const mesh = arena.getObjectByName("opp-" + name);
     arena.userData.roster.forEach((m) => { m.visible = m === mesh; });
+    const ball = window.PESports && PESports.g && PESports.g.ball;
+    if (ball) ball.position.y = -6;
     const p = mesh.getWorldPosition(new PE.gfx43.THREE.Vector3());
-    PE.camera.position.set(p.x + 1.15, p.y + 1.25, p.z + 2.3);
-    PE.camera.lookAt(p.x, p.y + 1.05, p.z);
+    PE.camera.position.set(p.x + 1.35, p.y + 1.15, p.z + 2.15);
+    PE.camera.lookAt(p.x, p.y + 0.95, p.z);
     PE.renderer.render(PE.scene, PE.camera);
     return PE.renderer.domElement.toDataURL("image/png");
   }, who));
@@ -106,10 +108,34 @@ savePng("rally", await page.evaluate(() => {
   const PE = window.PrincessExplorer;
   const arena = PE.scene.getObjectByName("v35-tennis");
   const origin = arena.getWorldPosition(new PE.gfx43.THREE.Vector3());
+  const princess = PE.princess;
+  princess.position.set(origin.x, 0, origin.z + 7.6);
+  princess.rotation.y = Math.PI;
+  const arms = princess.userData.arms || [];
+  if (arms[0]) arms[0].rotation.x = -1.15;
+  if (arms[1]) arms[1].rotation.x = -0.35;
+  const opp = arena.getObjectByName("opp-lila") || arena.getObjectByName("opp-pip") || arena.getObjectByName("opp-fern");
+  if (opp) {
+    arena.userData.roster.forEach((m) => { m.visible = m === opp; });
+    opp.position.set(1.1, 0, -2.2);
+    opp.rotation.y = 0.2;
+    if (opp.userData.arm) opp.userData.arm.rotation.x = -1.35;
+  }
   const ball = window.PESports && PESports.g && PESports.g.ball;
-  if (ball) ball.position.set(origin.x, 2.2, origin.z);
-  PE.camera.position.set(origin.x + 6.2, 2.3, origin.z + 4.5);
-  PE.camera.lookAt(origin.x, 1.1, origin.z - 2);
+  if (ball) {
+    ball.position.set(0.85, 2.55, 5.4);
+    ball.visible = true;
+  }
+  const trail = (window.PESports && PESports.g && PESports.g.trail) || [];
+  [[0.55, 2.05, 6.2], [0.3, 1.6, 6.8], [0.1, 1.25, 7.3]].forEach((p, i) => {
+    if (trail[i]) {
+      trail[i].position.set(p[0], p[1], p[2]);
+      trail[i].visible = true;
+      trail[i].scale.setScalar(1.6);
+    }
+  });
+  PE.camera.position.set(origin.x + 0.2, 2.05, origin.z + 10.5);
+  PE.camera.lookAt(origin.x + 0.2, 1.35, origin.z + 3.2);
   PE.renderer.render(PE.scene, PE.camera);
   return PE.renderer.domElement.toDataURL("image/png");
 }));

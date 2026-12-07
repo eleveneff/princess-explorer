@@ -1577,7 +1577,7 @@
     PE.scene.background = new THREE.Color("#7eb6f2");
     PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
     const skyMat = new THREE.MeshBasicMaterial({ map: tex, color: "#ffffff", side: THREE.BackSide, depthWrite: false, fog: false });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(420, 28, 16), skyMat);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(420, 64, 48), skyMat);
     dome.name = "v54-sky";
     dome.frustumCulled = false;
     PE.scene.add(dome);
@@ -1940,10 +1940,15 @@
           }
         }
         const dome = PE.scene.userData.v54sky;
+        const sport = document.body.classList.contains("a35");
         if (dome && dome.position && PE.camera) {
           dome.position.copy(PE.camera.position);
-          dome.visible = !frost;
+          dome.visible = !frost && !sport;
         }
+        const peak = PE.scene.getObjectByName("stream-mountain");
+        const cap = PE.scene.getObjectByName("stream-snowcap");
+        if (peak) peak.visible = !sport;
+        if (cap) cap.visible = !sport;
         tintSky();
         PE.scene.background = PE.scene.userData.v54bg || (PE.scene.userData.v54bg = new THREE.Color("#5aa6ea"));
         if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
