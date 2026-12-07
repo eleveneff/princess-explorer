@@ -64,6 +64,18 @@ const arrived = await page.evaluate(() => {
   return { world: PE.v57.world(), score: PE.state().score, home: !PE.scene.getObjectByName("v54-world"), vale: !!PE.scene.getObjectByName("v57-world"), bloom: PE.v57.bloom() };
 });
 check("the 40-coin gate opens Blossomvale and parks home", arrived.world === "blossomvale" && arrived.score === 40 && arrived.home && arrived.vale && arrived.bloom === 1, JSON.stringify(arrived));
+const skin = await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  const rosa = PE.scene.getObjectByName("v57-rosalind");
+  let found = null;
+  if (rosa) rosa.traverse((o) => {
+    if (found || !o.isMesh || !o.material || !o.material.color) return;
+    const c = o.material.color;
+    if (c.r > 0.85 && c.g > 0.65 && c.g < c.r && c.b > 0.5 && c.b < c.g + 0.08) found = { r: +c.r.toFixed(3), g: +c.g.toFixed(3), b: +c.b.toFixed(3), hex: c.getHexString() };
+  });
+  return found;
+});
+check("Rosalind's skin is a warm natural tone", !!skin && skin.r > skin.g && skin.g >= skin.b && skin.hex !== "6aaa62", JSON.stringify(skin));
 
 const reading = await page.evaluate(() => {
   const PE = window.PrincessExplorer;

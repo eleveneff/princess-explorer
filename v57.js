@@ -10,6 +10,7 @@
   const HOUSE = { x: 14, z: -6 };
   const POND = { x: -8, z: -4 };
   const BED = { x: 2, z: 7 };
+  const FLY = { x: 10, z: 12 };
   const ROOM = { x: 220, z: 0 };
   const PASSAGE = "Rosalind keeps the meadow at Blossomvale. Bees visit the rainbow flowers and carry pollen from one bloom to the next. That pollen helps the flowers make seeds. A seed rests in the soil, then grows into a new plant. A plant needs sun, water, and soil. The pond is a habitat for ducks and frogs. Frogs eat insects, and those insects eat leaves.";
   const READING = [
@@ -93,26 +94,26 @@
   const ORCHARD = [
     {
       prompt: "One tree has 6 ripe plums and the next tree has 4. How many plums is that?",
-      choices: ["10 plums", "6 plums, the fuller tree", "6 and 4 are the two trees", "The orchard"],
+      choices: ["10 plums", "8 plums", "12 plums", "24 plums"],
       answer: 0,
-      teach: "Add the fruit on both trees. 6 plus 4 is 10."
+      teach: "Add the fruit on both trees. 6 plus 4 is 10. 8 is 4 plus 4, and 24 is 6 times 4."
     },
     {
       prompt: "You pick 3 plums from a branch that had 8. How many are left?",
-      choices: ["5 plums", "8 plums, the branch before you picked", "You picked 3", "Fewer plums"],
+      choices: ["5 plums", "8 plums", "11 plums", "24 plums"],
       answer: 0,
-      teach: "Subtract the ones you picked. 8 minus 3 is 5."
+      teach: "Subtract the ones you picked. 8 minus 3 is 5. 11 would be adding them."
     },
     {
       prompt: "Four baskets each hold 2 plums. How many plums is that?",
-      choices: ["8 plums", "4 plums, the number of baskets", "2 plums in a basket", "The baskets together"],
+      choices: ["8 plums", "6 plums", "10 plums", "12 plums"],
       answer: 0,
       teach: "Four groups of 2. 2 plus 2 plus 2 plus 2 is 8."
     }
   ];
   const ORCHARD_PRACTICE = {
     prompt: "A low branch has 5 plums and you pick 1. How many stay on the branch?",
-    choices: ["4 plums", "5 plums, the whole branch", "You picked 1", "The branch"],
+    choices: ["4 plums", "5 plums", "6 plums", "8 plums"],
     answer: 0,
     teach: "5 minus 1 is 4 plums still on the branch."
   };
@@ -342,14 +343,115 @@
     }
     return pos;
   }
+  function linearHex(hex) {
+    return new THREE.Color(hex);
+  }
   function bunnyGeo() {
     const pos = [];
-    pos.push(...triangles(new THREE.SphereGeometry(0.28, 10, 8), 0, 0.28, 0));
-    pos.push(...triangles(new THREE.SphereGeometry(0.16, 8, 6), 0, 0.52, 0.12));
-    pos.push(...triangles(new THREE.ConeGeometry(0.05, 0.28, 6), -0.06, 0.78, 0));
-    pos.push(...triangles(new THREE.ConeGeometry(0.05, 0.28, 6), 0.06, 0.78, 0));
+    const body = new THREE.SphereGeometry(0.32, 16, 12);
+    const head = new THREE.SphereGeometry(0.18, 14, 10);
+    const ear = new THREE.SphereGeometry(0.07, 10, 8);
+    ear.scale(0.65, 2.4, 0.45);
+    pos.push(...triangles(body, 0, 0.32, 0));
+    pos.push(...triangles(head, 0, 0.58, 0.16));
+    pos.push(...triangles(ear, -0.08, 0.92, 0.06));
+    pos.push(...triangles(ear, 0.08, 0.92, 0.06));
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function flowerGeo() {
+    const pos = [];
+    const col = [];
+    const stem = linearHex("#3f8f45");
+    const petal = linearHex("#ff8eb4");
+    const heart = linearHex("#ffe08a");
+    function paint(geo, x, y, z, sx, sy, sz, color) {
+      const src = geo.index ? geo.toNonIndexed() : geo;
+      const attr = src.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < attr.count; i++) {
+        v.fromBufferAttribute(attr, i);
+        pos.push(v.x * sx + x, v.y * sy + y, v.z * sz + z);
+        col.push(color.r, color.g, color.b);
+      }
+    }
+    paint(new THREE.CylinderGeometry(0.03, 0.04, 0.42, 6), 0, 0.21, 0, 1, 1, 1, stem);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      paint(new THREE.SphereGeometry(0.1, 8, 6), Math.cos(a) * 0.12, 0.46, Math.sin(a) * 0.12, 1.3, 0.45, 1, petal);
+    }
+    paint(new THREE.SphereGeometry(0.06, 8, 6), 0, 0.5, 0, 1, 1, 1, heart);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function cherryGeo() {
+    const pos = [];
+    const col = [];
+    const wood = linearHex("#8a5a32");
+    const pinks = [linearHex("#f7b7c8"), linearHex("#f48eae"), linearHex("#ffd0dc")];
+    function paint(geo, x, y, z, s, color) {
+      const src = geo.index ? geo.toNonIndexed() : geo;
+      const attr = src.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < attr.count; i++) {
+        v.fromBufferAttribute(attr, i);
+        pos.push(v.x * s + x, v.y * s + y, v.z * s + z);
+        col.push(color.r, color.g, color.b);
+      }
+    }
+    paint(new THREE.CylinderGeometry(0.12, 0.2, 1.6, 8), 0, 0.8, 0, 1, wood);
+    paint(new THREE.SphereGeometry(0.72, 12, 10), 0, 1.85, 0, 1, pinks[0]);
+    paint(new THREE.SphereGeometry(0.48, 10, 8), 0.42, 2.15, 0.1, 1, pinks[1]);
+    paint(new THREE.SphereGeometry(0.4, 10, 8), -0.38, 2.05, -0.08, 1, pinks[2]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function meadowDisc() {
+    const rings = 16;
+    const segs = 28;
+    const pos = [];
+    const col = [];
+    const idx = [];
+    function push(x, z) {
+      let h = Math.max(0, Math.sin(x * 0.08) * Math.cos(z * 0.07) * 0.7);
+      [[HOUSE.x, HOUSE.z, 8], [POND.x, POND.z, 7], [BED.x, BED.z, 5], [0, -34, 6], [24, 16, 6]].forEach(([px, pz, pr]) => {
+        const d = Math.hypot(x - px, z - pz);
+        if (d < pr) h *= d / pr;
+      });
+      pos.push(x, h, z);
+      const tint = new THREE.Color(Math.sin(x * 0.35) * Math.cos(z * 0.3) > 0.45 ? "#c5e39a" : "#7dce6a");
+      col.push(tint.r, tint.g, tint.b);
+    }
+    push(0, 0);
+    for (let i = 1; i <= rings; i++) {
+      const rad = (i / rings) * 44;
+      for (let j = 0; j < segs; j++) {
+        const a = (j / segs) * Math.PI * 2;
+        push(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+    }
+    for (let j = 0; j < segs; j++) idx.push(0, 1 + ((j + 1) % segs), 1 + j);
+    for (let i = 1; i < rings; i++) {
+      const row = 1 + (i - 1) * segs;
+      const next = 1 + i * segs;
+      for (let j = 0; j < segs; j++) {
+        const j2 = (j + 1) % segs;
+        idx.push(row + j, next + j2, next + j);
+        idx.push(row + j, row + j2, next + j2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
     geo.computeVertexNormals();
     return geo;
   }
@@ -387,10 +489,14 @@
       const c = m.clone();
       const hex = c.color.getHexString();
       const r = c.color.r, g = c.color.g, b = c.color.b;
-      const blonde = r > 0.72 && g > 0.45 && g < 0.92 && b < 0.55 && r > b + 0.2;
-      const pink = r > 0.75 && b > 0.4 && r - g > 0.12;
-      if (blonde) c.color.set("#a56b3c");
-      else if (pink || hex === "ff5fa2" || hex === "ff8cc6" || hex === "ff3f8e") c.color.set("#6aaa62");
+      const skin = hex === "ffdcc6" || (r > 0.9 && g > 0.7 && b > 0.55 && r > g && g > b * 0.9);
+      if (skin || hex === "4a2a3c") return c;
+      if (hex === "ff8ec8" || hex === "ff5fa2" || hex === "ff8cc6" || hex === "ff3f8e") c.color.set("#6aaa62");
+      else if (hex === "fff5f8") c.color.set("#f4efe4");
+      if (m.vertexColors && m.color) {
+        const linear = new THREE.Color(c.color.getHex());
+        c.color.copy(linear);
+      }
       return c;
     });
     mesh.material = Array.isArray(mesh.material) ? next : next[0];
@@ -419,10 +525,13 @@
   }
   function blossomArch() {
     const g = new THREE.Group();
-    const yard = new THREE.Mesh(new THREE.CircleGeometry(6.2, 28), lambert("#8dce72"));
-    yard.rotation.x = -Math.PI / 2;
-    yard.position.y = 0.04;
-    g.add(yard);
+    for (let i = 0; i < 10; i++) {
+      const bloom = new THREE.Mesh(flowerGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      const a = (i / 8) * Math.PI * 2;
+      bloom.position.set(Math.cos(a) * 2.4, 0, Math.sin(a) * 2.4);
+      bloom.scale.setScalar(0.7);
+      g.add(bloom);
+    }
     const trunk = lambert("#8a5a32");
     const bloom = lambert("#f4a0b8");
     [-1.7, 1.7].forEach((x) => {
@@ -452,6 +561,7 @@
     });
     const board = sign("Blossom Arch", "Blossomvale");
     board.position.set(3.4, 0, 2.2);
+    board.rotation.y = -2.2;
     g.add(board);
     return g;
   }
@@ -463,9 +573,12 @@
     const outdoor = new THREE.Group();
     outdoor.name = "v57-outdoor";
     root.add(outdoor);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(46, 48), lambert("#b7e39a"));
-    ground.rotation.x = -Math.PI / 2;
+    const groundMat = new THREE.MeshBasicMaterial({ color: "#6dbf62", side: THREE.DoubleSide, fog: false });
+    const ground = new THREE.Mesh(meadowDisc(), groundMat);
     ground.name = "v57-ground";
+    ground.frustumCulled = false;
+    ground.renderOrder = 1;
+    ground.userData.v51floor = true;
     outdoor.add(ground);
     const pond = new THREE.Mesh(new THREE.CircleGeometry(4.2, 28), lambert("#7ec8ea"));
     pond.rotation.x = -Math.PI / 2;
@@ -477,37 +590,30 @@
     bank.position.set(POND.x, 0.05, POND.z);
     outdoor.add(bank);
     const trees = [];
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2;
-      const rad = 16 + (i % 3) * 6;
-      const x = Math.cos(a) * rad;
-      const z = Math.sin(a) * rad * 0.85;
-      if (Math.hypot(x - HOUSE.x, z - HOUSE.z) < 7) continue;
-      if (Math.hypot(x - BED.x, z - BED.z) < 5) continue;
-      if (Math.hypot(x - POND.x, z - POND.z) < 7) continue;
-      if (Math.hypot(x, z + 34) < 6) continue;
-      if (Math.hypot(x - 24, z - 16) < 6) continue;
-      trees.push([x, z, 0.9 + (i % 4) * 0.18]);
-    }
+    [[-18, 10], [8, 20], [-10, 20], [16, -12], [-20, -8], [6, -16]].forEach((center, gi) => {
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.4 + gi;
+        const x = center[0] + Math.cos(a) * (1.1 + k * 0.45);
+        const z = center[1] + Math.sin(a) * (1.1 + k * 0.4);
+        if (Math.hypot(x - HOUSE.x, z - HOUSE.z) < 6) continue;
+        if (Math.hypot(x - BED.x, z - BED.z) < 4.5) continue;
+        if (Math.hypot(x - POND.x, z - POND.z) < 6) continue;
+        trees.push([x, z, 1.35 + (k % 3) * 0.22]);
+      }
+    });
     const dummy = new THREE.Object3D();
-    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 1.5, 8), lambert("#8a5a32"), Math.max(1, trees.length));
-    const treeMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 12, 10), lambert("#f4a0b8"), Math.max(1, trees.length));
+    const treeMesh = new THREE.InstancedMesh(cherryGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, trees.length));
     treeMesh.name = "v57-blossoms";
     treeMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(treeMesh.count * 3).fill(1), 3);
     trees.forEach((p, i) => {
-      dummy.position.set(p[0], 0.75, p[1]);
+      dummy.position.set(p[0], 0, p[1]);
       dummy.scale.set(p[2], p[2], p[2]);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      trunks.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(p[0], 1.85 * p[2], p[1]);
-      dummy.scale.set(p[2], p[2] * 0.85, p[2]);
+      dummy.rotation.y = i * 0.7;
       dummy.updateMatrix();
       treeMesh.setMatrixAt(i, dummy.matrix);
-      col(p[0], p[1], 0.7);
+      col(p[0], p[1], 0.85);
     });
-    outdoor.add(trunks, treeMesh);
-    root.userData.trunks = trunks;
+    outdoor.add(treeMesh);
     root.userData.trees = trees;
     root.userData.treeMesh = treeMesh;
     const colors = ["#ff8eb4", "#ffe08a", "#9fd0ff", "#d7b0f2", "#ffb07a", "#fff6ea"];
@@ -515,14 +621,13 @@
     soil.rotation.x = -Math.PI / 2;
     soil.position.set(BED.x, 0.03, BED.z);
     outdoor.add(soil);
-    const flowerGeo = new THREE.SphereGeometry(0.34, 10, 8);
     const flowers = [];
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 36) * Math.PI * 2;
-      const rad = 1.2 + (i % 5) * 0.55;
-      flowers.push([BED.x + Math.cos(a) * rad, BED.z + Math.sin(a) * rad * 0.8, colors[i % colors.length]]);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const rad = 0.8 + (i % 4) * 0.45;
+      flowers.push([BED.x + Math.cos(a) * rad, BED.z + Math.sin(a) * rad * 0.75, colors[i % colors.length]]);
     }
-    const flowerMesh = new THREE.InstancedMesh(flowerGeo, lambert("#ffffff"), flowers.length);
+    const flowerMesh = new THREE.InstancedMesh(flowerGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }), flowers.length);
     flowerMesh.name = "v57-bed";
     flowerMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(flowers.length * 3), 3);
     const tint = new THREE.Color();
@@ -542,6 +647,61 @@
     const bedSign = sign("Rainbow bed", "Grows each day");
     bedSign.position.set(BED.x + 3.2, 0, BED.z + 0.4);
     outdoor.add(bedSign);
+    const tufts = [];
+    const wild = [];
+    for (let i = 0; i < 40; i++) {
+      const a = i * 0.9;
+      const rad = 8 + (i % 6) * 3.2;
+      const x = Math.cos(a) * rad;
+      const z = Math.sin(a) * rad * 0.8;
+      if (Math.hypot(x - POND.x, z - POND.z) < 6) continue;
+      tufts.push([x, z]);
+      if (i % 2 === 0) wild.push([x + 0.6, z + 0.3]);
+    }
+    const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(0.12, 0.38, 6), lambert("#3f9a48"), Math.max(1, tufts.length));
+    grass.name = "v57-grass";
+    tufts.forEach((p, i) => {
+      dummy.position.set(p[0], 0.16, p[1]);
+      dummy.scale.set(1, 1, 1);
+      dummy.rotation.set(0, i, 0);
+      dummy.updateMatrix();
+      grass.setMatrixAt(i, dummy.matrix);
+    });
+    const wildMesh = new THREE.InstancedMesh(flowerGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, wild.length));
+    wildMesh.name = "v57-wild";
+    wild.forEach((p, i) => {
+      dummy.position.set(p[0], 0.02, p[1]);
+      dummy.rotation.y = i;
+      dummy.scale.set(0.7, 0.7, 0.7);
+      dummy.updateMatrix();
+      wildMesh.setMatrixAt(i, dummy.matrix);
+    });
+    outdoor.add(grass, wildMesh);
+    const stones = [[0, -28], [1, -22], [2, -16], [4, -10], [8, -8], [12, -6], [2, 2], [2, 7], [16, 4], [20, 10], [-4, -8], [-8, -4]];
+    const path = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 0.6, 0.08, 8), lambert("#e7d7b0"), stones.length);
+    path.name = "v57-path";
+    stones.forEach((p, i) => {
+      dummy.position.set(p[0], 0.05, p[1]);
+      dummy.scale.set(1, 1, 1);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      path.setMatrixAt(i, dummy.matrix);
+    });
+    const posts = [];
+    for (let i = 0; i < 14; i++) {
+      const a = -0.4 + i * 0.18;
+      posts.push([Math.cos(a) * 26, Math.sin(a) * 22]);
+    }
+    const fence = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.1, 0.9, 6), lambert("#c4a574"), posts.length);
+    fence.name = "v57-fence";
+    posts.forEach((p, i) => {
+      dummy.position.set(p[0], 0.45, p[1]);
+      dummy.scale.set(1, 1, 1);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      fence.setMatrixAt(i, dummy.matrix);
+    });
+    outdoor.add(path, fence);
     const orchard = [];
     for (let i = 0; i < 8; i++) orchard.push([22 + (i % 4) * 2.2, 14 + Math.floor(i / 4) * 2.4, 0.75]);
     const fruitTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.14, 1.2, 6), lambert("#8a5a32"), orchard.length);
@@ -558,7 +718,24 @@
       fruit.setMatrixAt(i, dummy.matrix);
       col(p[0], p[1], 0.6);
     });
-    outdoor.add(fruitTrunk, fruit);
+    const plums = [];
+    [[0, 6], [1, 4]].forEach(([tree, count]) => {
+      const base = orchard[tree];
+      for (let n = 0; n < count; n++) {
+        const a = (n / count) * Math.PI * 2;
+        plums.push([base[0] + Math.cos(a) * 0.35, base[1] + Math.sin(a) * 0.28]);
+      }
+    });
+    const plumMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), lambert("#9b3d6a"), plums.length);
+    plumMesh.name = "v57-plums";
+    plums.forEach((p, i) => {
+      dummy.position.set(p[0], 1.15, p[1]);
+      dummy.scale.set(1, 1, 1);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      plumMesh.setMatrixAt(i, dummy.matrix);
+    });
+    outdoor.add(fruitTrunk, fruit, plumMesh);
     const orchardSign = sign("Plum orchard", "Count the fruit");
     orchardSign.position.set(19.2, 0, 12.2);
     orchardSign.rotation.y = Math.PI;
@@ -599,7 +776,7 @@
     wingSign.name = "v57-wing-sign";
     outdoor.add(wingSign);
     const bunnies = [[2.2, 2.4], [3.1, 3.2], [4.0, 2.2], [4.8, 3.4], [5.6, 2.6]];
-    const herd = new THREE.InstancedMesh(bunnyGeo(), lambert("#f4efe8"), bunnies.length);
+    const herd = new THREE.InstancedMesh(bunnyGeo(), lambert("#f7f3ee"), bunnies.length);
     herd.name = "v57-herd";
     bunnies.forEach((p, i) => {
       dummy.position.set(p[0], 0, p[1]);
@@ -648,37 +825,87 @@
     room.name = "v57-room";
     room.visible = false;
     room.position.set(ROOM.x, 0, ROOM.z);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(6.2, 28), woodMat());
-    floor.rotation.x = -Math.PI / 2;
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.12, 10), woodMat());
     floor.position.y = 0.02;
     room.add(floor);
-    const wall = add(room, new THREE.CylinderGeometry(6.4, 6.4, 3.6, 24, 1, true), "#f6ead8", 0, 1.8, 0);
-    wall.material.side = THREE.BackSide;
-    const rug = add(room, new THREE.CircleGeometry(2.2, 20), "#f7c1d4", 0, 0.06, 0.2);
-    rug.rotation.x = -Math.PI / 2;
+    const decorPos = [];
+    const decorCol = [];
+    function decor(geo, x, y, z, color) {
+      const tint = linearHex(color);
+      const src = geo.index ? geo.toNonIndexed() : geo;
+      const attr = src.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < attr.count; i++) {
+        v.fromBufferAttribute(attr, i);
+        decorPos.push(v.x + x, v.y + y, v.z + z);
+        decorCol.push(tint.r, tint.g, tint.b);
+      }
+    }
+    ["#6b4632", "#8a5a32", "#a67c52"].forEach((tone, i) => {
+      const y = 0.45 + i * 0.82;
+      decor(new THREE.BoxGeometry(3.6, 0.74, 0.16), -2.3, y, -3.35, tone);
+      decor(new THREE.BoxGeometry(2.4, 0.74, 0.16), 3.1, y, -3.35, tone);
+      decor(new THREE.BoxGeometry(0.16, 0.74, 6.4), -4.2, y, -0.2, tone);
+      decor(new THREE.BoxGeometry(0.16, 0.74, 6.4), 4.2, y, -0.2, tone);
+    });
+    decor(new THREE.BoxGeometry(1.7, 0.12, 0.18), 0.9, 0.72, -3.35, "#5c3a24");
+    decor(new THREE.BoxGeometry(1.7, 0.12, 0.18), 0.9, 2.28, -3.35, "#5c3a24");
+    decor(new THREE.SphereGeometry(0.34, 10, 8), 0.45, 1.5, -3.85, "#f4a0b8");
+    decor(new THREE.SphereGeometry(0.26, 10, 8), 1.15, 1.75, -3.95, "#ffd0dc");
+    decor(new THREE.SphereGeometry(0.2, 8, 6), 0.9, 1.15, -3.8, "#f7b7c8");
+    decor(new THREE.BoxGeometry(8.6, 0.14, 6.6), 0, 2.78, -0.2, "#e7c9a4");
+    decor(new THREE.BoxGeometry(1.7, 0.04, 1.15), -0.6, 0.08, -1.15, "#e07a9a");
+    decor(new THREE.SphereGeometry(0.22, 12, 10), -1.05, 0.22, -1.05, "#fff6ea");
+    decor(new THREE.SphereGeometry(0.22, 12, 10), -0.2, 0.22, -1.25, "#d7ecc0");
+    decor(new THREE.BoxGeometry(1.25, 0.08, 0.28), -1.7, 1.12, -3.15, "#5c3a24");
+    decor(new THREE.SphereGeometry(0.13, 8, 6), -2.05, 1.3, -3.1, "#3f9a48");
+    decor(new THREE.SphereGeometry(0.13, 8, 6), -1.45, 1.3, -3.1, "#6aaa62");
+    decor(new THREE.BoxGeometry(0.42, 0.38, 0.26), -1.7, 0.32, -2.45, "#9fd0ff");
+    decor(new THREE.SphereGeometry(0.08, 8, 6), -1.7, 0.56, -2.45, "#3f9a48");
+    decor(new THREE.SphereGeometry(0.11, 8, 6), -0.4, 2.45, -1.5, "#ffe08a");
+    decor(new THREE.SphereGeometry(0.11, 8, 6), 0.7, 2.45, -1.7, "#ffe08a");
+    decor(new THREE.CylinderGeometry(0.025, 0.025, 1.05, 5), 0.15, 2.05, -3.2, "#3f8f45");
+    decor(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 5), 1.65, 2.15, -3.2, "#3f8f45");
+    const shell = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    shell.geometry.setAttribute("position", new THREE.Float32BufferAttribute(decorPos, 3));
+    shell.geometry.setAttribute("color", new THREE.Float32BufferAttribute(decorCol, 3));
+    shell.geometry.computeVertexNormals();
+    shell.name = "v57-room-shell";
+    shell.frustumCulled = false;
+    room.add(shell);
     const boardC = document.createElement("canvas");
     boardC.width = 512; boardC.height = 320;
     const bg = boardC.getContext("2d");
-    bg.fillStyle = "#245c32";
+    bg.fillStyle = "#fff6ee";
     bg.fillRect(0, 0, 512, 320);
-    bg.fillStyle = "#f4fff4";
+    bg.strokeStyle = "#6b4632";
+    bg.lineWidth = 12;
+    bg.strokeRect(16, 16, 480, 288);
+    bg.fillStyle = "#3a2430";
     bg.font = "700 36px Trebuchet MS, sans-serif";
-    bg.fillText("seed", 40, 120);
-    bg.fillText("sprout", 40, 180);
-    bg.fillText("flower", 40, 240);
+    bg.textAlign = "center";
+    [["seed", 90, "#c4a06a"], ["sprout", 250, "#6aaa62"], ["flower", 410, "#f4a0b8"]].forEach(([label, x, color]) => {
+      bg.fillStyle = color;
+      bg.beginPath();
+      bg.arc(x, 140, label === "flower" ? 36 : 22, 0, 7);
+      bg.fill();
+      bg.fillStyle = "#3a2430";
+      bg.fillText(label, x, 240);
+    });
     const boardTex = new THREE.CanvasTexture(boardC);
     if (THREE.SRGBColorSpace) boardTex.colorSpace = THREE.SRGBColorSpace;
-    const chalk = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), new THREE.MeshLambertMaterial({ map: boardTex }));
-    chalk.position.set(0, 1.8, -5.7);
+    const chalk = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), new THREE.MeshLambertMaterial({ map: boardTex }));
+    chalk.position.set(-1.7, 1.85, -3.22);
     room.add(chalk);
     const rosa = buildRosalind();
-    rosa.position.set(2.1, 0, -0.8);
-    rosa.rotation.y = 0.6;
+    rosa.position.set(2.05, 0, -0.35);
+    rosa.rotation.y = -0.9;
     room.add(rosa);
     root.add(room);
     const skyMat = new THREE.MeshBasicMaterial({ color: "#8fd4f8", side: THREE.BackSide, depthWrite: false, fog: false });
     const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 20, 12), skyMat);
     sky.name = "v57-sky";
+    sky.renderOrder = -1;
     root.add(sky);
     root.userData.cols = cols;
     root.userData.sky = sky;
@@ -704,7 +931,8 @@
       if (el && /Unlock Blossomvale/.test(el.textContent || "")) note("");
       return;
     }
-    note(coins() < GATE_PRICE ? "Unlock Blossomvale: 40 coins. Not enough coins." : "Unlock Blossomvale: 40 coins");
+    if (coins() >= GATE_PRICE) { note(""); return; }
+    note("Unlock Blossomvale: 40 coins. Not enough coins.");
   }
   function payGate() {
     if (gateOpen()) return true;
@@ -757,8 +985,8 @@
     const step = 0.45 + Math.min(6, (bag() && bag().bloom) || 0) * 0.12;
     const dummy = new THREE.Object3D();
     flowers.forEach((f, i) => {
-      dummy.position.set(f[0], 0.12 + step * 0.08, f[1]);
-      dummy.scale.set(step, step * 0.7, step);
+      dummy.position.set(f[0], 0.02, f[1]);
+      dummy.scale.set(step, step, step);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     });
@@ -1058,78 +1286,101 @@
     if (watcher) note("Master Gardener. 0 coins.");
     return { ok: true, done: true, pay: lastPay, stamp: v.passport.vale || 0, gardener: watcher, score: coins() };
   }
+  function wingMat(hue) {
+    const c = document.createElement("canvas");
+    c.width = 128; c.height = 96;
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, 128, 96);
+    g.fillStyle = hue;
+    g.beginPath();
+    g.ellipse(64, 48, 52, 34, 0, 0, 7);
+    g.fill();
+    g.fillStyle = "#fffaf2";
+    g.beginPath();
+    g.arc(42, 40, 10, 0, 7);
+    g.arc(78, 58, 8, 0, 7);
+    g.fill();
+    g.strokeStyle = "#5a4030";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(64, 20);
+    g.lineTo(64, 76);
+    g.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, alphaTest: 0.15 });
+  }
   function openPlay() {
     playing = true;
     caught = 0;
     flies = [];
+    const old = world && world.getObjectByName("v57-glade");
+    if (old && world) world.remove(old);
+    const colors = ["#ff8eb4", "#ffe08a", "#9fd0ff", "#d7b0f2", "#ffb07a"];
+    const root = new THREE.Group();
+    root.name = "v57-glade";
+    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.5, 12), new THREE.MeshLambertMaterial({ color: "#d7f3ff", transparent: true, opacity: 0.6 }));
+    jar.position.set(FLY.x + 1.15, 0.42, FLY.z + 1.05);
+    jar.name = "v57-jar";
+    const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 8), lambert("#c4a06a"));
+    cork.position.set(FLY.x + 1.15, 0.7, FLY.z + 1.05);
+    root.add(jar, cork);
     for (let i = 0; i < 6; i++) {
-      flies.push({ x: 80 + Math.random() * 640, y: 80 + Math.random() * 360, vx: 0.4 + Math.random() * 0.5, hue: i, caught: false });
+      const flower = new THREE.Mesh(flowerGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      const a = (i / 6) * Math.PI * 2;
+      flower.position.set(FLY.x + Math.cos(a) * 1.5, 0, FLY.z + Math.sin(a) * 1.5);
+      root.add(flower);
     }
-    const el = document.getElementById("v57-play");
-    if (el) el.classList.add("show");
-    const canvas = document.getElementById("v57-fly");
-    if (canvas) {
-      canvas.width = 900;
-      canvas.height = 520;
+    const now = performance.now();
+    for (let i = 0; i < 5; i++) {
+      const b = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.04, 0.12, 4, 8) : new THREE.SphereGeometry(0.06, 8, 6), lambert("#5a4030"));
+      const mat = wingMat(colors[i]);
+      const left = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.36), mat);
+      const right = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.36), mat);
+      left.position.x = -0.28;
+      right.position.x = 0.28;
+      b.add(body, left, right);
+      b.position.set(FLY.x + (i - 2) * 0.72, 1.2, FLY.z + 0.45);
+      b.visible = false;
+      root.add(b);
+      flies.push({ group: b, left, right, caught: false, born: now + i * 700, home: b.position.clone() });
     }
-    if (playLoop) cancelAnimationFrame(playLoop);
-    const step = () => {
-      if (!playing) return;
-      drawFlies();
-      playLoop = requestAnimationFrame(step);
-    };
-    playLoop = requestAnimationFrame(step);
-    note("Catch 5 butterflies. This game pays 0 coins.");
+    if (world) world.add(root);
+    note("Apprentice. The jar is here. Catch 5 butterflies. No timer. 0 coins.");
   }
-  function drawFlies() {
-    const canvas = document.getElementById("v57-fly");
-    if (!canvas) return;
-    const g = canvas.getContext("2d");
-    g.clearRect(0, 0, canvas.width, canvas.height);
-    const sky = g.createLinearGradient(0, 0, 0, canvas.height);
-    sky.addColorStop(0, "#bfe6ff");
-    sky.addColorStop(1, "#e7f8d8");
-    g.fillStyle = sky;
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    g.fillStyle = "#7dce6e";
-    g.fillRect(0, 430, canvas.width, 90);
-    flies.forEach((f) => {
-      if (f.caught) return;
-      f.x += f.vx;
-      f.y += Math.sin(f.x * 0.02 + f.hue) * 0.6;
-      if (f.x > canvas.width - 40) f.vx = -Math.abs(f.vx);
-      if (f.x < 40) f.vx = Math.abs(f.vx);
-      const colors = ["#ff8eb4", "#ffe08a", "#9fd0ff", "#d7b0f2", "#ffb07a", "#fff"];
-      g.fillStyle = colors[f.hue % colors.length];
-      g.beginPath();
-      g.ellipse(f.x - 10, f.y, 14, 8, -0.4, 0, 7);
-      g.ellipse(f.x + 10, f.y, 14, 8, 0.4, 0, 7);
-      g.fill();
-      g.fillStyle = "#5a4030";
-      g.beginPath();
-      g.arc(f.x, f.y, 4, 0, 7);
-      g.fill();
+  function flapButterflies() {
+    if (!playing) return;
+    const now = performance.now();
+    flies.forEach((f, i) => {
+      if (!f.group) return;
+      if (now < f.born) { f.group.visible = false; return; }
+      f.group.visible = true;
+      const flap = Math.sin(now * 0.014 + i) * 0.8;
+      f.left.rotation.y = 0.4 + flap;
+      f.right.rotation.y = -0.4 - flap;
+      if (!f.caught) {
+        f.group.position.x = f.home.x + Math.sin(now * 0.001 + i) * 0.35;
+        f.group.position.y = f.home.y + Math.cos(now * 0.0016 + i) * 0.12;
+      }
     });
-    g.fillStyle = "#fffaf2";
-    g.fillRect(24, 18, 220, 48);
-    g.fillStyle = "#5a3040";
-    g.font = "700 22px Trebuchet MS, sans-serif";
-    g.fillText("Jar " + caught + " / 5    0 coins", 36, 50);
+    note("Apprentice. Jar " + caught + " / 5. 0 coins.");
   }
   function catchFly(x, y) {
-    if (!playing) return { ok: false };
-    const canvas = document.getElementById("v57-fly");
-    if (!canvas) return { ok: false };
-    const rect = canvas.getBoundingClientRect();
-    const px = (x - rect.left) * (canvas.width / rect.width);
-    const py = (y - rect.top) * (canvas.height / rect.height);
+    if (!playing) return { ok: false, pay: 0 };
+    const now = performance.now();
     let hit = false;
     flies.forEach((f) => {
-      if (f.caught || hit) return;
-      if (Math.hypot(f.x - px, f.y - py) < 36) {
+      if (f.caught || hit || now < f.born || !f.group || !PE.camera) return;
+      const v = f.group.getWorldPosition(new THREE.Vector3());
+      v.project(PE.camera);
+      const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      if (Math.hypot(sx - x, sy - y) < 90) {
         f.caught = true;
         hit = true;
         caught += 1;
+        f.group.position.set(FLY.x + 1.3, 0.45 + caught * 0.02, FLY.z + 0.4);
         cue("right");
       }
     });
@@ -1140,12 +1391,16 @@
     }
     return { ok: true, caught, pay: 0, score: coins() };
   }
-  function closePlay() {
+  function closePlay(keep) {
     playing = false;
     if (playLoop) cancelAnimationFrame(playLoop);
     playLoop = 0;
     const el = document.getElementById("v57-play");
     if (el) el.classList.remove("show");
+    if (!keep && world) {
+      const glade = world.getObjectByName("v57-glade");
+      if (glade) world.remove(glade);
+    }
   }
   function herdStep() {
     const herd = world && world.userData.herd;
@@ -1188,38 +1443,42 @@
       const cx = ax + abx * t, cz = az + abz * t;
       const along = Math.hypot(tree[0] - cx, tree[1] - cz);
       const nearCam = Math.hypot(tree[0] - ax, tree[1] - az);
-      const hide = (along < 1.8 && t < 0.96) || nearCam < 2.2;
-      const trunks = world.userData.trunks;
-      dummy.position.set(tree[0], hide ? -40 : 1.85 * tree[2], tree[1]);
-      dummy.scale.set(tree[2], tree[2] * 0.85, tree[2]);
+      const hide = (along < 1.8 && t < 0.96) || nearCam < 2.4;
+      dummy.position.set(tree[0], hide ? -40 : 0, tree[1]);
+      dummy.scale.set(tree[2], tree[2], tree[2]);
+      dummy.rotation.y = i * 0.7;
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      if (trunks) {
-        dummy.position.set(tree[0], hide ? -40 : 0.75, tree[1]);
-        dummy.scale.set(tree[2], tree[2], tree[2]);
-        dummy.updateMatrix();
-        trunks.setMatrixAt(i, dummy.matrix);
-      }
     });
     mesh.instanceMatrix.needsUpdate = true;
-    if (world.userData.trunks) world.userData.trunks.instanceMatrix.needsUpdate = true;
   }
   function frameCam() {
     if (!PE.camera || !PE.princess) return;
     const sky = world && world.userData.sky;
     if (sky) sky.position.copy(PE.camera.position);
     if (camLock === "aerial" || camLock === "map") {
-      PE.camera.position.set(0, 42, 26);
-      PE.camera.lookAt(0, 0, 0);
+      PE.camera.position.set(2, 24, 20);
+      PE.camera.lookAt(2, 0, 2);
       return;
     }
     if (camLock === "gate") {
       const lawn = PE.scene.getObjectByName("v54-world");
       if (lawn) lawn.visible = true;
+      const grass = PE.scene.getObjectByName("v54-lawn");
+      if (grass) {
+        grass.visible = true;
+        grass.userData.v51floor = 1;
+        const saved = grass.userData.v51fade;
+        if (saved && saved.material) {
+          grass.material = saved.material;
+          if (saved.raycast) grass.raycast = saved.raycast;
+          delete grass.userData.v51fade;
+        }
+      }
       if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#8fd4f8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#8fd4f8");
       const y = groundAt(GATE.x, GATE.z);
-      PE.camera.position.set(GATE.x - 8, y + 2.4, GATE.z + 6);
+      PE.camera.position.set(GATE.x + 7, y + 2.5, GATE.z - 4.5);
       PE.camera.lookAt(GATE.x, y + 1.7, GATE.z);
       return;
     }
@@ -1229,13 +1488,18 @@
       return;
     }
     if (camLock === "orchard") {
-      PE.camera.position.set(14, 3.4, 7);
-      PE.camera.lookAt(23, 1.3, 15);
+      PE.camera.position.set(27, 2.3, 10.5);
+      PE.camera.lookAt(22.4, 1.35, 14.2);
+      return;
+    }
+    if (camLock === "wing") {
+      PE.camera.position.set(FLY.x - 0.2, 1.25, FLY.z + 2.5);
+      PE.camera.lookAt(FLY.x + 0.5, 1.05, FLY.z + 0.2);
       return;
     }
     if (interior || camLock === "class") {
-      PE.camera.position.set(ROOM.x + 0.4, 2.15, ROOM.z + 6.4);
-      PE.camera.lookAt(ROOM.x, 1.35, ROOM.z - 0.8);
+      PE.camera.position.set(ROOM.x - 0.4, 1.55, ROOM.z + 3.6);
+      PE.camera.lookAt(ROOM.x + 0.4, 1.45, ROOM.z - 2.6);
       return;
     }
     const p = PE.princess.position;
@@ -1298,7 +1562,8 @@
   }
   function poll() {
     if (PE.camera) PE.camera.userData.v51hold = mode === "blossomvale";
-    const covered = playing || (document.getElementById("v57-lesson") && document.getElementById("v57-lesson").classList.contains("show"));
+    const covered = document.getElementById("v57-lesson") && document.getElementById("v57-lesson").classList.contains("show");
+    if (playing) flapButterflies();
     if (mode === "blossomvale" && !covered && !busy) {
       releaseCastle();
       herdStep();
@@ -1322,9 +1587,16 @@
     if (quest && mode !== "blossomvale") quest.style.display = "none";
     refreshGateNote();
     const bar = document.getElementById("prompt");
+    const promptText = document.getElementById("prompt-text");
     if (mode === "blossomvale") {
       if (bar) { bar.classList.add("hidden"); bar.style.pointerEvents = "none"; }
-    } else if (bar) bar.style.pointerEvents = "";
+    } else if (bar) {
+      bar.style.pointerEvents = "";
+      if ((nearHomeGate() || camLock === "gate") && promptText) {
+        bar.classList.remove("hidden");
+        promptText.textContent = gateOpen() ? "Blossom Arch. Press E to enter." : "Blossom Arch, 40 coins.";
+      }
+    }
     const act = document.getElementById("act");
     const hint = document.getElementById("act-hint");
     const label = actionLabel();
@@ -1546,7 +1818,7 @@
     look: (name) => {
       camLock = name;
       if (name === "class") setInterior(true);
-      else if (name === "ground" || name === "aerial" || name === "map" || name === "gate" || name === "bed" || name === "orchard") setInterior(false);
+      else if (name === "ground" || name === "aerial" || name === "map" || name === "gate" || name === "bed" || name === "orchard" || name === "wing") setInterior(false);
       frameCam();
       if (PE.renderer && PE.renderer._v54raw) PE.renderer._v54raw(PE.scene, PE.camera);
     },
