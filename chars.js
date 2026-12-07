@@ -246,7 +246,7 @@
       });
       const nose = bit(add(THREE, head, sph(THREE, 0.02), "#3a2a32", 0, -0.02, 0.22));
     nose.userData.part = "nose";
-      cuteEyes(THREE, head, 0.03, 0.15, 0.05);
+      cuteEyes(THREE, head, 0.02, 0.16, 0.055);
       softSmile(THREE, head, -0.055, 0.18);
       const visor = bit(add(THREE, head, new THREE.TorusGeometry(0.15, 0.016, 8, 22), look.band, 0, 0.08, 0.02));
       visor.rotation.x = Math.PI / 2.4;
@@ -375,7 +375,9 @@
       const hex = o.material && o.material.color && o.material.color.getHexString();
       if (p && p.radius > 0.15 && p.tube && (hex === "ff4fa0" || hex === "ff5fa2")) o.visible = false;
     });
-      ud._tennisOn = { saved, hat: ud.hat, hatScale, kit };
+      const braidWas = ud.braid ? ud.braid.visible : false;
+      if (ud.braid) ud.braid.visible = false;
+      ud._tennisOn = { saved, hat: ud.hat, hatScale, kit, braid: ud.braid, braidWas };
     }
     function restorePrincess() {
       const princess = window.PrincessExplorer && window.PrincessExplorer.princess;
@@ -384,6 +386,7 @@
       pack.saved.forEach((o) => { o.visible = true; });
       if (pack.hat && pack.hatScale) pack.hat.scale.copy(pack.hatScale);
       if (pack.kit && pack.kit.parent) pack.kit.parent.remove(pack.kit);
+      if (pack.braid) pack.braid.visible = pack.braidWas !== false;
       const drop = [];
       princess.traverse((o) => { if (o.userData && o.userData.tennisBit) drop.push(o); });
       drop.forEach((o) => { if (o.parent) o.parent.remove(o); });
