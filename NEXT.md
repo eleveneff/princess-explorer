@@ -1,41 +1,16 @@
-# NEXT — Frostmere round 1
+# NEXT — Blossomvale
 
-Branch `cursor/frostmere-round-1-ff01`. Draft PR only. Do not merge.
+Branch `cursor/blossomvale-ff01`. Draft PR only. Do not merge.
 
 Read `docs/LESSONS.md` before the next round and append one dated line per new lesson.
 
 ## This round
 
-- `docs/plan-frostmere.md` is the plan. `docs/LESSONS.md` is the shared builder file.
-- `v55.js` is Frostmere: Aurora Gate both ways. The gate costs 40 coins once (saved; later trips are free). Frost Lock is still 20 once. Home unloads while Frostmere is up. Maps, Weather Watch, Aurora Snow, the snowflake passport, and optional `state.v55`.
-- Weather Watch was checked against NOAA JetStream (cloud color and the hydrologic cycle). No new sound this round.
-- Home polish in `v54.js`: the bridge deck is flat, the soffit rises 1/6 of the span, and the swan is a lathed hull with wings, a neck, and a seat. `v51.js` no longer fades that boat.
-- Frostmere ground uses vendored ambientCG snow and ice. Pines are one instanced grove mesh, with drifts, snow-capped rocks, and a pale ice path. Named spots (Fox Run, Glint Basin, Penguin Shore) are open circles. The cabin camera sits near head height with a wider indoor view, wood walls, a shelf, and the fireplace glow. Meshes within about 0.6 m of the lens fade. The home Aurora Gate sits on the sampled hill, and its ice spikes stay on the side posts so the portal is clear. Press E talks to Aurora. The weather lesson pays once a day. Spot visits pay 1 coin each, once. Exit to Fountain leaves the kingdom. The cabin floor is warm wood with a rug.
+- `v57.js` is Blossomvale, and it is the kingdom kit Sunridge should copy. Swap the passage, the proofs, the colors, and the gate. Keep the 40-coin gate, the parked home world, the 8/4/4 reading, the 0-coin proofs, the teach-it plus practice, and the souvenir.
+- The Blossom Arch is on the northeast lawn at (30, -20), clear of Frostmere (-46, -52) and Coral Cove (2, 56). Rosalind teaches in a treehouse that is larger inside than the trunk outside. The rainbow bed grows one step each new visit day. Sir Biscuit walks the bunnies toward the pond.
+- The butterfly net is a 3-in-a-row gate (6, then 7, then 7, which is 20) the first clear that day. The catching game pays 0. `#v57-lesson` and `#v57-play` pause the 3D world and clear stuck keys.
+- Master Gardener is `passport.gardener`. Daily Three can draw the meadow reading and the habitat word from the shared bank.
 
-## Not built yet
+## Next kingdom
 
-- Round 2 skating at Mirror Rink.
-- Round 3 sledding and animals.
-- Round 4 aurora, Daily Three facts, tablet pass.
-- New sound (Kenney, Freesound CC0, OpenGameArt), with a mute toggle.
-
-## Checks
-
-Frostmere draw calls: ground 276, aerial 276, cabin 305. Budgets are 380, 280, and 310. Home river suite reported 389 draw calls. Home prompts stay hidden in Frostmere, and Frostmere prompts stay off at home. Foxes, penguins, and polar bears are one instanced sculpt each.
-
-| Suite | Result |
-| --- | --- |
-| v55 | 26 passed, 0 failed |
-| v54 | 14 passed, 0 failed |
-| v53 | 39 passed, 0 failed |
-| v52 | 13 passed, 0 failed |
-| castle-polish | 20 passed, 0 failed |
-| v51-camera | 8 passed, 0 failed |
-| v47 | 20 passed, 0 failed |
-| v47-qc | 11 passed, 0 failed |
-| v46 | 11 passed, 0 failed |
-| v45 | 29 passed, 0 failed |
-| garden | 22 passed, 0 failed |
-| garden-e | 8 passed, 0 failed |
-
-Headless SwiftShader tablet fps stays very low (v54 reported 1 fps at 4× throttle). That is the software renderer, not a phone.
+- Sunridge: colonial and Revolutionary War history, same Primary Level 3 reading, same kingdom kit. Do not build it in this branch.

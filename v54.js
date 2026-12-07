@@ -1183,6 +1183,7 @@
     if (shot) return;
     if (PE.v55 && PE.v55.world && PE.v55.world() === "frostmere") return;
     if (PE.v56 && PE.v56.world && PE.v56.world() === "cove") return;
+    if (PE.v57 && PE.v57.world && PE.v57.world() === "blossomvale") return;
     const on = PE.care.boat.on && PE.care.boat.on();
     const castle = PE.v3 && PE.v3.castle;
     if (on && castle && castle.inCastle && castle.exitCastle) castle.exitCastle();
@@ -1919,6 +1920,7 @@
     renderer.render = function (scene, camera) {
       if (painting) return render(scene, camera);
       if (PE.v56 && PE.v56.world && PE.v56.world() === "cove") return render(scene, camera);
+      if (PE.v57 && PE.v57.world && PE.v57.world() === "blossomvale") return render(scene, camera);
       presentChase();
       tameLabels();
       const indoors = PE.v3 && PE.v3.castle && PE.v3.castle.inCastle;

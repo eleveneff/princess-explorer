@@ -29,7 +29,7 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) reset("visibilitychange"); });
   window.addEventListener("pointercancel", () => reset("pointercancel"), true);
   window.addEventListener("touchcancel", () => reset("touchcancel"), true);
-  const watch = ["panel", "mg", "learn-layer", "door41", "a35", "v55-lesson", "v56-lesson", "v56-card", "grown-panel", "settings", "howto", "v45-panel", "shop", "intro"];
+  const watch = ["panel", "mg", "learn-layer", "door41", "a35", "v55-lesson", "v56-lesson", "v56-card", "v57-lesson", "v57-play", "grown-panel", "settings", "howto", "v45-panel", "shop", "intro"];
   function onMut(records) {
     const hit = records.some((rec) => rec.target && rec.target.id && watch.indexOf(rec.target.id) >= 0);
     if (hit) reset("overlay");
