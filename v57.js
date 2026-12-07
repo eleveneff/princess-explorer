@@ -663,29 +663,39 @@
     root.userData.flowerMesh = flowerMesh;
     const bedSign = sign("Rainbow bed", "Grows each day");
     bedSign.position.set(BED.x + 3.2, 0, BED.z + 0.4);
+    bedSign.rotation.y = Math.atan2(4 - bedSign.position.x, 16 - bedSign.position.z);
     outdoor.add(bedSign);
     const tufts = [];
     const wild = [];
-    [[-14, 14], [10, 16], [-6, -14], [16, -6], [6, -18], [-18, -2]].forEach((center, ci) => {
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2 + ci;
-        const rad = 0.4 + (k % 3) * 0.45;
+    const bushes = [];
+    const logs = [];
+    [[-16, 16], [12, 18], [-8, -16], [18, -8], [4, -20], [-20, 0], [-4, 16], [8, 4], [-12, -8], [20, 8], [-2, -8], [14, 10], [0, 2], [-10, 8], [6, -2], [-6, 12], [16, 2], [-14, -4]].forEach((center, ci) => {
+      for (let k = 0; k < 11; k++) {
+        const a = (k / 11) * Math.PI * 2 + ci * 0.4;
+        const rad = 0.35 + (k % 4) * 0.38;
         const x = center[0] + Math.cos(a) * rad;
         const z = center[1] + Math.sin(a) * rad;
-        if (Math.hypot(x - POND.x, z - POND.z) < 5.5) continue;
+        if (Math.hypot(x - POND.x, z - POND.z) < 5.6) continue;
+        if (Math.hypot(x - BED.x, z - BED.z) < 3.4) continue;
         wild.push([x, z]);
-        tufts.push([x + 0.35, z - 0.2]);
+        if (k % 2 === 0) tufts.push([x + 0.28, z - 0.18, 0.85 + (k % 3) * 0.35]);
       }
+      if (ci % 2 === 0) bushes.push([center[0] + 1.4, center[1] - 0.6, 0.7 + (ci % 3) * 0.15]);
     });
-    for (let i = 0; i < 36; i++) {
-      const a = i * 0.7;
-      tufts.push([Math.cos(a) * (10 + (i % 5) * 3), Math.sin(a) * (9 + (i % 4) * 3)]);
+    for (let i = 0; i < 80; i++) {
+      const a = i * 0.55;
+      const rad = 7 + (i % 7) * 2.4;
+      const x = Math.cos(a) * rad;
+      const z = Math.sin(a) * rad * 0.86;
+      if (Math.hypot(x - POND.x, z - POND.z) < 5.6) continue;
+      tufts.push([x, z, 0.7 + (i % 4) * 0.28]);
     }
-    const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(0.12, 0.38, 6), lambert("#3f9a48"), Math.max(1, tufts.length));
+    [[-6, 2, 0.4], [11, -2, 1.2], [-14, 4, 0.2], [6, 14, 2.1], [18, 4, 0.8]].forEach((p) => logs.push(p));
+    const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 0.62, 5), lambert("#3c8f46"), Math.max(1, tufts.length));
     grass.name = "v57-grass";
     tufts.forEach((p, i) => {
-      dummy.position.set(p[0], 0.16, p[1]);
-      dummy.scale.set(1, 1, 1);
+      dummy.position.set(p[0], 0.22 * p[2], p[1]);
+      dummy.scale.set(1, p[2], 1);
       dummy.rotation.set(0, i, 0);
       dummy.updateMatrix();
       grass.setMatrixAt(i, dummy.matrix);
@@ -694,27 +704,55 @@
     wildMesh.name = "v57-wild";
     wild.forEach((p, i) => {
       dummy.position.set(p[0], 0.02, p[1]);
-      dummy.rotation.y = i;
-      dummy.scale.set(0.7, 0.7, 0.7);
+      dummy.rotation.y = i * 0.4;
+      dummy.scale.set(0.85, 0.85, 0.85);
       dummy.updateMatrix();
       wildMesh.setMatrixAt(i, dummy.matrix);
     });
-    outdoor.add(grass, wildMesh);
+    const bushMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 14, 12), lambert("#4f9a52"), Math.max(1, bushes.length));
+    bushMesh.name = "v57-bushes";
+    bushes.forEach((p, i) => {
+      dummy.position.set(p[0], 0.32 * p[2], p[1]);
+      dummy.scale.set(p[2], p[2] * 0.72, p[2]);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      bushMesh.setMatrixAt(i, dummy.matrix);
+    });
+    const logMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.14, 1.3, 8), lambert("#8a5a32"), logs.length);
+    logMesh.name = "v57-logs";
+    logs.forEach((p, i) => {
+      dummy.position.set(p[0], 0.14, p[1]);
+      dummy.rotation.set(0, 0, Math.PI / 2);
+      dummy.rotation.y = p[2];
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      logMesh.setMatrixAt(i, dummy.matrix);
+    });
+    outdoor.add(grass, wildMesh, bushMesh, logMesh);
     const stones = [];
-    function walk(ax, az, bx, bz, n) {
+    function walk(ax, az, bx, bz) {
+      const d = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(2, Math.round(d / 1.15));
       for (let i = 0; i <= n; i++) stones.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
     }
-    walk(0, -30, 2, 6, 8);
-    walk(2, 6, 14, -4, 5);
-    walk(2, 6, 22, 14, 6);
-    walk(2, 6, -8, -4, 4);
-    walk(-8, -4, 10, 12, 5);
+    walk(0, -30, -3, -10);
+    walk(-3, -10, 2, 7);
+    walk(2, 7, 14, -6);
+    walk(14, -6, 22, 14);
+    walk(2, 7, 10, 12);
+    walk(10, 12, 22, 14);
+    walk(-3, -10, -14, -8);
+    walk(-14, -8, -16, 10);
+    walk(-16, 10, 10, 12);
+    for (let i = stones.length - 1; i >= 0; i--) {
+      if (Math.hypot(stones[i][0] - POND.x, stones[i][1] - POND.z) < 5.4) stones.splice(i, 1);
+    }
     const border = [];
     for (let i = 0; i < 28; i++) {
       const a = (i / 28) * Math.PI * 2;
       border.push([Math.cos(a) * 30, Math.sin(a) * 26]);
     }
-    const path = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 0.6, 0.08, 8), lambert("#e7d7b0"), stones.length);
+    const path = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.46, 0.08, 8), lambert("#e4c98a"), stones.length);
     path.name = "v57-path";
     stones.forEach((p, i) => {
       dummy.position.set(p[0], 0.05, p[1]);
@@ -724,8 +762,8 @@
       path.setMatrixAt(i, dummy.matrix);
     });
     const posts = [];
-    for (let i = 0; i < 14; i++) {
-      const a = -0.4 + i * 0.18;
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
       posts.push([Math.cos(a) * 26, Math.sin(a) * 22]);
     }
     const fence = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.1, 0.9, 6), lambert("#c4a574"), posts.length);
@@ -746,7 +784,16 @@
       dummy.updateMatrix();
       rim.setMatrixAt(i, dummy.matrix);
     });
-    outdoor.add(path, fence, rim);
+    const hedge = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 12, 10), lambert("#3f8a48"), posts.length);
+    hedge.name = "v57-hedge";
+    posts.forEach((p, i) => {
+      dummy.position.set(p[0] * 0.96, 0.28, p[1] * 0.96);
+      dummy.scale.set(1, 0.7, 1);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      hedge.setMatrixAt(i, dummy.matrix);
+    });
+    outdoor.add(path, fence, rim, hedge);
     const orchard = [];
     for (let i = 0; i < 8; i++) orchard.push([22 + (i % 4) * 2.2, 14 + Math.floor(i / 4) * 2.4, 0.75]);
     const fruitTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.14, 1.2, 6), lambert("#8a5a32"), orchard.length);
@@ -785,7 +832,7 @@
     outdoor.add(fruitTrunk, fruit, plumMesh);
     const orchardSign = sign("Plum orchard", "Count the fruit");
     orchardSign.position.set(19.2, 0, 12.2);
-    orchardSign.rotation.y = Math.PI;
+    orchardSign.rotation.y = Math.atan2(4 - 19.2, 16 - 12.2);
     outdoor.add(orchardSign);
     const burrow = new THREE.Group();
     burrow.name = "v57-burrow";
@@ -813,13 +860,15 @@
     });
     const paint = new THREE.CanvasTexture(canvas);
     if (THREE.SRGBColorSpace) paint.colorSpace = THREE.SRGBColorSpace;
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshLambertMaterial({ map: paint }));
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.85), new THREE.MeshLambertMaterial({ map: paint }));
     sheet.position.set(0, 1.15, 0);
+    sheet.rotation.y = Math.atan2(14, 10);
     nook.add(sheet);
     nook.position.set(-10, 0, 6);
     outdoor.add(nook);
     const wingSign = sign("Butterfly net", "3 in a row");
-    wingSign.position.set(10, 0, 12);
+    wingSign.position.set(7.2, 0, 9.2);
+    wingSign.rotation.y = Math.atan2(4 - 7.2, 16 - 9.2);
     wingSign.name = "v57-wing-sign";
     outdoor.add(wingSign);
     const bunnies = [[2.2, 2.4], [3.1, 3.2], [4.0, 2.2], [4.8, 3.4], [5.6, 2.6]];
@@ -856,6 +905,7 @@
     house.add(door);
     const houseSign = sign("Treehouse", "Rosalind's class");
     houseSign.position.set(3.2, 0, 1.6);
+    houseSign.rotation.y = Math.atan2(4 - (HOUSE.x + 3.2), 16 - (HOUSE.z + 1.6));
     house.add(houseSign);
     house.position.set(HOUSE.x, 0, HOUSE.z);
     outdoor.add(house);
@@ -1351,29 +1401,81 @@
     if (watcher) note("Master Gardener. 0 coins.");
     return { ok: true, done: true, pay: lastPay, stamp: v.passport.vale || 0, gardener: watcher, score: coins() };
   }
-  function wingMat(hue) {
+  function wingMat(kind) {
     const c = document.createElement("canvas");
-    c.width = 128; c.height = 96;
+    c.width = 128; c.height = 160;
     const g = c.getContext("2d");
-    g.clearRect(0, 0, 128, 96);
-    g.fillStyle = hue;
+    g.clearRect(0, 0, 128, 160);
     g.beginPath();
-    g.ellipse(64, 48, 52, 34, 0, 0, 7);
-    g.fill();
-    g.fillStyle = "#fffaf2";
-    g.beginPath();
-    g.arc(42, 40, 10, 0, 7);
-    g.arc(78, 58, 8, 0, 7);
-    g.fill();
-    g.strokeStyle = "#5a4030";
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(64, 20);
-    g.lineTo(64, 76);
-    g.stroke();
+    g.moveTo(10, 78);
+    g.bezierCurveTo(18, 18, 96, 8, 118, 62);
+    g.bezierCurveTo(124, 96, 96, 148, 36, 142);
+    g.bezierCurveTo(8, 132, 4, 100, 10, 78);
+    g.closePath();
+    if (kind === "monarch") {
+      g.fillStyle = "#ff8a1f";
+      g.fill();
+      g.strokeStyle = "#1c120c";
+      g.lineWidth = 8;
+      g.stroke();
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(16, 80); g.lineTo(90, 40);
+      g.moveTo(16, 86); g.lineTo(100, 78);
+      g.moveTo(18, 96); g.lineTo(78, 120);
+      g.stroke();
+      g.fillStyle = "#f4f1ea";
+      [ [100, 36], [108, 58], [96, 70] ].forEach((p) => { g.beginPath(); g.arc(p[0], p[1], 4, 0, 7); g.fill(); });
+    } else if (kind === "morpho") {
+      g.fillStyle = "#2f6dff";
+      g.fill();
+      g.strokeStyle = "#12306e";
+      g.lineWidth = 7;
+      g.stroke();
+      g.strokeStyle = "#9ec0ff";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(24, 70); g.bezierCurveTo(50, 40, 80, 50, 100, 86);
+      g.stroke();
+    } else if (kind === "swallowtail") {
+      g.fillStyle = "#ffe14a";
+      g.fill();
+      g.strokeStyle = "#1c120c";
+      g.lineWidth = 7;
+      g.stroke();
+      g.fillStyle = "#1c120c";
+      g.fillRect(28, 48, 10, 70);
+      g.fillRect(52, 36, 8, 78);
+      g.fillStyle = "#e23b4a";
+      g.beginPath(); g.arc(78, 108, 7, 0, 7); g.fill();
+      g.fillStyle = "#2f6dff";
+      g.beginPath(); g.arc(78, 108, 3, 0, 7); g.fill();
+    } else {
+      g.fillStyle = "#ff8eb4";
+      g.fill();
+      g.strokeStyle = "#a84868";
+      g.lineWidth = 6;
+      g.stroke();
+      g.fillStyle = "#fff6ea";
+      [ [48, 60], [78, 78], [62, 108] ].forEach((p) => { g.beginPath(); g.arc(p[0], p[1], 8, 0, 7); g.fill(); });
+    }
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, alphaTest: 0.15 });
+    return new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, alphaTest: 0.35 });
+  }
+  function butterflyNet() {
+    const g = new THREE.Group();
+    g.name = "v57-net";
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.028, 0.9, 8), lambert("#8a5a32"));
+    handle.position.y = 0.45;
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 8, 24), lambert("#e7d7b0"));
+    hoop.position.y = 0.98;
+    hoop.rotation.x = 0.55;
+    const bag = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12, 0, Math.PI * 2, 0, Math.PI / 1.7), new THREE.MeshLambertMaterial({ color: "#f3fff6", transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
+    bag.position.y = 0.9;
+    bag.scale.y = 1.15;
+    g.add(handle, hoop, bag);
+    return g;
   }
   function openPlay() {
     playing = true;
@@ -1381,40 +1483,71 @@
     flies = [];
     const old = world && world.getObjectByName("v57-glade");
     if (old && world) world.remove(old);
-    const colors = ["#ff8eb4", "#ffe08a", "#9fd0ff", "#d7b0f2", "#ffb07a"];
+    const kinds = ["monarch", "morpho", "swallowtail", "pink", "monarch"];
     const root = new THREE.Group();
     root.name = "v57-glade";
-    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.5, 12), new THREE.MeshLambertMaterial({ color: "#d7f3ff", transparent: true, opacity: 0.6 }));
-    jar.position.set(FLY.x + 1.15, 0.42, FLY.z + 1.05);
+    const glass = new THREE.MeshLambertMaterial({ color: "#bfefff", transparent: true, opacity: 0.72 });
+    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.46, 16), glass);
+    jar.position.set(FLY.x + 0.72, 0.28, FLY.z + 1.15);
     jar.name = "v57-jar";
-    const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 8), lambert("#c4a06a"));
-    cork.position.set(FLY.x + 1.15, 0.7, FLY.z + 1.05);
-    root.add(jar, cork);
-    for (let i = 0; i < 6; i++) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.018, 8, 20), lambert("#f4fbff"));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(FLY.x + 0.72, 0.5, FLY.z + 1.15);
+    const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.07, 12), lambert("#c4a06a"));
+    cork.position.set(FLY.x + 0.72, 0.56, FLY.z + 1.15);
+    root.add(jar, rim, cork);
+    const net = butterflyNet();
+    net.position.set(FLY.x - 0.85, 0, FLY.z + 1.05);
+    net.rotation.y = 0.4;
+    root.add(net);
+    for (let i = 0; i < 5; i++) {
       const flower = new THREE.Mesh(flowerGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }));
-      const a = (i / 6) * Math.PI * 2;
-      flower.position.set(FLY.x + Math.cos(a) * 1.5, 0, FLY.z + Math.sin(a) * 1.5);
+      const a = (i / 5) * Math.PI * 2;
+      flower.position.set(FLY.x + Math.cos(a) * 0.9, 0, FLY.z + 0.4 + Math.sin(a) * 0.7);
+      flower.scale.setScalar(0.65);
       root.add(flower);
     }
     const now = performance.now();
-    for (let i = 0; i < 5; i++) {
+    kinds.forEach((kind, i) => {
       const b = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.04, 0.12, 4, 8) : new THREE.SphereGeometry(0.06, 8, 6), lambert("#5a4030"));
-      const mat = wingMat(colors[i]);
-      const foreL = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.3), mat);
-      const foreR = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.3), mat);
-      const hindL = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.22), mat);
-      const hindR = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.22), mat);
-      foreL.position.set(-0.24, 0.08, 0);
-      foreR.position.set(0.24, 0.08, 0);
-      hindL.position.set(-0.16, -0.1, 0.02);
-      hindR.position.set(0.16, -0.1, 0.02);
-      b.add(body, foreL, foreR, hindL, hindR);
-      b.position.set(FLY.x + (i - 2) * 0.7, 1.15, FLY.z - 0.2);
+      const bodyMat = lambert("#2a1c14");
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 12), bodyMat);
+      body.scale.set(0.85, 2.4, 0.85);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10), bodyMat);
+      head.position.y = 0.055;
+      [-1, 1].forEach((side) => {
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.055, 6), bodyMat);
+        ant.position.set(side * 0.01, 0.09, 0);
+        ant.rotation.z = side * 0.5;
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.005, 8, 6), bodyMat);
+        tip.position.set(side * 0.022, 0.115, 0);
+        b.add(ant, tip);
+      });
+      const mat = wingMat(kind);
+      function wing(upper, side) {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(upper ? 0.2 : 0.14, upper ? 0.15 : 0.11), mat);
+        mesh.position.x = side * (upper ? 0.1 : 0.07);
+        mesh.scale.x = side;
+        const hinge = new THREE.Group();
+        hinge.add(mesh);
+        hinge.rotation.z = side * (upper ? 0.95 : 0.58);
+        hinge.position.y = upper ? 0.02 : -0.02;
+        hinge.userData.base = hinge.rotation.z;
+        b.add(hinge);
+        return hinge;
+      }
+      const foreL = wing(true, 1);
+      const foreR = wing(true, -1);
+      const hindL = wing(false, 1);
+      const hindR = wing(false, -1);
+      b.add(body, head);
+      b.scale.setScalar(0.85);
+      b.position.set(FLY.x + (i - 2) * 0.38, 0.95, FLY.z + 0.55);
+      b.rotation.x = -0.55;
       b.visible = false;
       root.add(b);
-      flies.push({ group: b, foreL, foreR, hindL, hindR, caught: false, born: now + i * 500, home: b.position.clone() });
-    }
+      flies.push({ group: b, foreL, foreR, hindL, hindR, caught: false, born: now + i * 400, home: b.position.clone(), phase: i * 1.3 });
+    });
     if (world) world.add(root);
     if (world) world.traverse((o) => { if (o.name === "v57-sign") o.visible = false; });
     note("Apprentice. The jar is here. Catch 5 butterflies. No timer. 0 coins.");
@@ -1426,16 +1559,18 @@
       if (!f.group) return;
       if (now < f.born) { f.group.visible = false; return; }
       f.group.visible = true;
-      const flap = Math.sin(now * 0.014 + i) * 0.7;
-      if (f.foreL) {
-        f.foreL.rotation.y = 0.35 + flap;
-        f.foreR.rotation.y = -0.35 - flap;
-        f.hindL.rotation.y = 0.25 + flap * 0.8;
-        f.hindR.rotation.y = -0.25 - flap * 0.8;
-      }
+      const t = now * 0.001;
+      const flap = Math.sin(t * 7 + f.phase) * 0.22;
+      [f.foreL, f.foreR, f.hindL, f.hindR].forEach((hinge) => {
+        if (!hinge) return;
+        const lift = hinge.userData.base > 0 ? 1 : -1;
+        hinge.rotation.z = hinge.userData.base + flap * lift;
+      });
       if (!f.caught) {
-        f.group.position.x = f.home.x + Math.sin(now * 0.001 + i) * 0.35;
-        f.group.position.y = f.home.y + Math.cos(now * 0.0016 + i) * 0.12;
+        f.group.position.x = f.home.x + Math.sin(t * 0.7 + f.phase) * 0.28;
+        f.group.position.y = f.home.y + Math.sin(t * 1.3 + f.phase) * 0.12;
+        f.group.position.z = f.home.z + Math.cos(t * 0.55 + f.phase) * 0.22;
+        f.group.rotation.y = Math.sin(t * 0.45 + f.phase) * 0.5;
       }
     });
     note("Apprentice. Jar " + caught + " / 5. 0 coins.");
@@ -1576,8 +1711,8 @@
       return;
     }
     if (camLock === "wing") {
-      PE.camera.position.set(FLY.x + 0.15, 1.4, FLY.z + 3.1);
-      PE.camera.lookAt(FLY.x + 0.2, 1.1, FLY.z - 0.2);
+      PE.camera.position.set(FLY.x + 0.1, 1.35, FLY.z + 3.15);
+      PE.camera.lookAt(FLY.x, 0.85, FLY.z + 0.7);
       return;
     }
     if (interior || camLock === "class") {
