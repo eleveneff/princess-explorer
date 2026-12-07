@@ -110,3 +110,12 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - The butterfly net is a 3-in-a-row gate that pays 6, then 7, then 7, which is 20, and only the first clear that day. The catching game pays 0. `#v57-lesson` and `#v57-play` are in `worldCovered` and in the input-reset watch list, so the 3D world pauses and stuck keys clear.
 - The rainbow bed stores `bloom` and `bloomDay`. A new visit day adds one step, up to 6. Daily Three can draw the meadow reading and the habitat vocab item from the shared bank.
 - Life-science lines follow the USDA Forest Service pollination page: bees carry pollen, and that pollen lets flowers make seeds. A habitat is the place a living thing lives. Plants need sun, water, and soil. Counting on the proofs is primary arithmetic, not a new science claim.
+
+## Tennis match (2026-12-07)
+- Upgrade the existing Tennis Rally object. Do not add a second tennis game. The id stays `tennis`, the 3-in-a-row gate still pays 20, and the mini-game coin cap stays 10 a game and 30 a day.
+- A short match is first to 2 games, with love, 15, 30, 40, deuce, and advantage. One opponent per match, rotating Lila, Pip, and Fern. The next opponent is `state.tennisOpp`, an optional save field.
+- Placement is a new axis. Standing to one side of the landing ring sends the return wide. The timing window stays the same size. A wide shot can beat the opponent, but a miss is locked out for 4.5 seconds so the opponent does not miss every ball.
+- A ball that clips the net is a let. The point pauses and the serve is replayed. The score does not go backwards.
+- Status lines stay at 30 characters or fewer. Each lost point stores a cause, and the match card lists those causes at the end.
+- The court texture and the net are drawn on top of the old court. The old white line boxes and the solid net sheet are hidden so the lines stay crisp.
+- The sports camera already lerps. Tennis returns a target that follows the ball, and that same lerp smooths it. The renderer is created with antialias on.
