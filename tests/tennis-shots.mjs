@@ -97,8 +97,9 @@ for (const who of ["lila", "pip", "fern"]) {
     const ball = window.PESports && PESports.g && PESports.g.ball;
     if (ball) ball.position.y = -6;
     const p = mesh.getWorldPosition(new PE.gfx43.THREE.Vector3());
-    PE.camera.position.set(p.x + 1.35, p.y + 1.15, p.z + 2.15);
-    PE.camera.lookAt(p.x, p.y + 0.95, p.z);
+    const shot = mesh.userData.shot || { cam: [1.2, 1.1, 2], look: [0, 1, 0] };
+    PE.camera.position.set(p.x + shot.cam[0], p.y + shot.cam[1], p.z + shot.cam[2]);
+    PE.camera.lookAt(p.x + shot.look[0], p.y + shot.look[1], p.z + shot.look[2]);
     PE.renderer.render(PE.scene, PE.camera);
     return PE.renderer.domElement.toDataURL("image/png");
   }, who));
@@ -123,15 +124,16 @@ savePng("rally", await page.evaluate(() => {
   }
   const ball = window.PESports && PESports.g && PESports.g.ball;
   if (ball) {
-    ball.position.set(0.85, 2.55, 5.4);
+    ball.position.set(0.55, 2.15, 3.6);
     ball.visible = true;
   }
   const trail = (window.PESports && PESports.g && PESports.g.trail) || [];
-  [[0.55, 2.05, 6.2], [0.3, 1.6, 6.8], [0.1, 1.25, 7.3]].forEach((p, i) => {
+  trail.forEach((puff) => { puff.visible = false; puff.position.y = -5; });
+  [[0.4, 1.85, 4.5], [0.28, 1.55, 5.3]].forEach((p, i) => {
     if (trail[i]) {
       trail[i].position.set(p[0], p[1], p[2]);
       trail[i].visible = true;
-      trail[i].scale.setScalar(1.6);
+      trail[i].scale.setScalar(0.55);
     }
   });
   PE.camera.position.set(origin.x + 0.2, 2.05, origin.z + 10.5);
