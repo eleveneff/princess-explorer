@@ -37,6 +37,7 @@ A raw save object, the value stored under `princess-explorer-save-v1` with no en
 | `v47` | Learn & Build progress. |
 | `v55.passport` | Frostmere stamp, and `watcher` when the Master Weather Watcher souvenir is earned. |
 | `v56.passport` | Coral Cove stamp. |
+| `v57.passport` | Blossomvale stamp, and `gardener` when the Master Gardener souvenir is earned. |
 
 Other keys (`pos`, `streak`, `ver`, kingdom fields) travel with the file. Leave them in place.
 

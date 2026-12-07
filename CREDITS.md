@@ -15,6 +15,14 @@ Reference photos used to check this round. They are not drawn in the game.
 
 Weather Watch lines were checked against NOAA JetStream: [The Color of Clouds](https://www.noaa.gov/jetstream/clouds/color-of-clouds) and [The Hydrologic Cycle](https://www.noaa.gov/jetstream/atmosphere/hydro). The quest chain uses those same pages for gray clouds, snow as frozen precipitation, and meltwater running downhill. Thermometer changes, the snow chart, and the inch stick are primary counting, not new science claims. The cabin snow caps reuse the ambientCG snow map. No new image files.
 
+Blossomvale reuses the ambientCG wood already in `assets/frost/` for the treehouse floor. The blossoms, flowers, animals, and signs are original rounded shapes. No new image files. Life-science lines were checked against the USDA Forest Service pollination page: [What is Pollination](https://www.fs.usda.gov/wildflowers/pollinators/What_is_Pollination.shtml). Bees move pollen, and that pollen lets a flower make seeds. A habitat is where a living thing lives. Plants need sun, water, and soil. The counting proofs are primary arithmetic.
+
+Reference photos used to check this round. They are not drawn in the game.
+
+- Cherry meadow: “Cherry blossoms, Tidal Basin, Washington, D.C.” via Wikimedia Commons.
+- Treehouse: “Tree house in the woods” via Wikimedia Commons.
+- Flower garden: “Flower garden in bloom” via Wikimedia Commons.
+
 Short cues in `assets/sfx/` are CC0 from Kenney Interface Sounds (kenney.nl, also mirrored on OpenGameArt). Each file is under 30 KB.
 
 | File | Kenney source | Used for |
