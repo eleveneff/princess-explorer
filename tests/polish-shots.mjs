@@ -7,8 +7,9 @@ import http from "http";
 import fs from "fs";
 import path from "path";
 
-const tag = process.argv[2] === "after" || process.argv[2] === "faces" ? "after" : "before";
+const tag = process.argv[2] === "after" || process.argv[2] === "faces" || process.argv[2] === "swan" ? "after" : "before";
 const facesOnly = process.argv[2] === "faces";
+const swanOnly = process.argv[2] === "swan";
 const require = createRequire(import.meta.url);
 const puppeteer = require("/tmp/pe-tools/node_modules/puppeteer-core");
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -39,11 +40,15 @@ await page.evaluate(() => {
   const PE = window.PrincessExplorer;
   PE.state().howPlayed = 1;
   const prev = PE.renderer.render.bind(PE.renderer);
-  const lock = { on: false, px: 0, py: 0, pz: 0, lx: 0, ly: 0, lz: 0, dog: null };
+  const lock = { on: false, px: 0, py: 0, pz: 0, lx: 0, ly: 0, lz: 0, dog: null, near: 0 };
   PE.renderer.render = function (scene, camera) {
     if (lock.on) {
       camera.position.set(lock.px, lock.py, lock.pz);
       camera.lookAt(lock.lx, lock.ly, lock.lz);
+      if (lock.near && camera.near !== lock.near) {
+        camera.near = lock.near;
+        camera.updateProjectionMatrix();
+      }
       const dog = PE.scene.getObjectByName("v34-biscuit");
       if (dog && lock.dog) {
         dog.position.set(lock.dog[0], lock.dog[1], lock.dog[2]);
@@ -61,6 +66,7 @@ async function snap(name, setup) {
   await page.screenshot({ path: path.join(shot, tag + "-" + name + ".png") });
   console.log(tag, name, JSON.stringify(info));
 }
+if (!swanOnly) {
 await snap("face-front", () => {
   const PE = window.PrincessExplorer;
   const castle = PE.v3 && PE.v3.castle;
@@ -69,7 +75,7 @@ await snap("face-front", () => {
   PE.princess.position.set(6.1, y, 5.9);
   PE.princess.rotation.y = 0;
   const dog = PE.scene.getObjectByName("v34-biscuit");
-  window.__lockCam({ px: 6.35, py: y + 1.25, pz: 8.9, lx: 6.5, ly: y + 0.85, lz: 6.15, dog: [7.35, y, 7.15, -0.8] });
+  window.__lockCam({ px: 6.35, py: y + 1.08, pz: 9.25, lx: 6.5, ly: y + 1.2, lz: 6.15, dog: [7.35, y, 7.15, -0.8] });
   return { y, calls: PE.renderer.info.render.calls };
 });
 await snap("face-threeq", () => {
@@ -77,7 +83,7 @@ await snap("face-threeq", () => {
   const y = PE.princess.position.y;
   PE.princess.rotation.y = 1.15;
   const dog = PE.scene.getObjectByName("v34-biscuit");
-  window.__lockCam({ px: 8.1, py: y + 1.2, pz: 7.9, lx: 6.4, ly: y + 0.9, lz: 6.0, dog: [7.15, y, 6.85, 0.9] });
+  window.__lockCam({ px: 8.15, py: y + 1.02, pz: 8.25, lx: 6.4, ly: y + 1.24, lz: 6.0, dog: [7.15, y, 6.85, 0.9] });
   return { calls: PE.renderer.info.render.calls };
 });
 if (facesOnly) {
@@ -119,16 +125,34 @@ await snap("cove", () => {
 });
 await page.evaluate(() => window.PrincessExplorer.v56.leave(true));
 await wait(1400);
+}
 await snap("swan", () => {
   const PE = window.PrincessExplorer;
+  document.querySelectorAll("div").forEach((el) => {
+    const text = el.textContent || "";
+    if (text.indexOf("Welcome!") >= 0 && text.length < 180) el.style.display = "none";
+  });
   window.__lockCam({ on: false });
   if (PE.v54.look) PE.v54.look("bridge");
   const boat = PE.scene.getObjectByName("care-swan-boat") || PE.scene.getObjectByName("v54-ride-swan");
   const p = new PE.gfx43.THREE.Vector3();
   if (boat) boat.getWorldPosition(p);
   else p.set(0, 0, 11);
-  window.__lockCam({ on: true, px: p.x + 7.2, py: p.y + 2.1, pz: p.z + 1.4, lx: p.x, ly: p.y + 1.15, lz: p.z });
-  return { calls: PE.renderer.info.render.calls, boat: !!boat, x: +p.x.toFixed(1), z: +p.z.toFixed(1) };
+  const samples = PE.v54.samples();
+  let i = 0, bd = 1e9;
+  samples.forEach((s, n) => {
+    const d = Math.hypot(s.x - p.x, s.z - p.z);
+    if (d < bd) { i = n; bd = d; }
+  });
+  const a = samples[Math.max(0, i - 3)];
+  const b = samples[Math.min(samples.length - 1, i + 3)];
+  let tx = b.x - a.x, tz = b.z - a.z;
+  const tlen = Math.hypot(tx, tz) || 1;
+  tx /= tlen; tz /= tlen;
+  if (tx * p.x + tz * p.z < 0) { tx = -tx; tz = -tz; }
+  const px = p.x + tx * 6.8, pz = p.z + tz * 6.8;
+  window.__lockCam({ on: true, px, py: p.y + 3.05, pz, lx: p.x, ly: p.y + 1.85, lz: p.z });
+  return { calls: PE.renderer.info.render.calls, boat: !!boat, x: +p.x.toFixed(1), z: +p.z.toFixed(1), camx: +px.toFixed(1), camz: +pz.toFixed(1), tx: +tx.toFixed(2), tz: +tz.toFixed(2) };
 });
 await browser.close();
 server.close();

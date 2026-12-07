@@ -328,8 +328,7 @@
     return new THREE.MeshLambertMaterial({ color: "#ffffff", map: loadTex("snow.jpg", 6, 6) });
   }
   function iceMat() {
-    const m = new THREE.MeshPhongMaterial({ color: "#d7eef8", map: loadTex("ice.jpg", 2, 2), shininess: 18, specular: new THREE.Color("#c5ddf0"), transparent: true, opacity: 0.9 });
-    return m;
+    return new THREE.MeshLambertMaterial({ color: "#eef6fb", polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   }
   function woodMat() {
     return new THREE.MeshLambertMaterial({ color: "#ffffff", map: loadTex("wood.jpg", 2, 1) });
@@ -351,6 +350,10 @@
     const shore = Math.hypot(x + 8, z + 28);
     if (shore < 9) h *= Math.min(1, Math.max(0, shore - 2.5) / 6.5);
     if (r > 46) h *= Math.max(0, 1 - (r - 46) / 36);
+    [[-6, -18, 7.5], [14, 6, 6.2], [-22, 10, 5.4]].forEach(([px, pz, pr]) => {
+      const d = Math.hypot(x - px, z - pz);
+      if (d < pr + 0.8) h *= Math.min(1, Math.max(0, (d - (pr - 1.6)) / 2.2));
+    });
     return h;
   }
   function canvasTex(draw, w, h) {

@@ -9,7 +9,7 @@
   const HOUSE = { x: 0, z: 26 };
   const POOLS = { x: 12, z: 10 };
   const SHELLS = { x: -10, z: 4 };
-  const LOOK = { x: 2.2, z: 23.2 };
+  const LOOK = { x: 6.2, z: 31.2 };
   const SHRINE = { x: 8, z: 2 };
   const ROOM = { x: 220, z: 0 };
   const READING = [
@@ -884,11 +884,22 @@
     const hut = add(outdoor, new THREE.CylinderGeometry(1.7, 1.85, 2.3, 16), flat("#f6e2c4"), HOUSE.x - 0.2, 1.15, HOUSE.z - 3.1);
     hut.name = "v56-hut";
     add(outdoor, new THREE.ConeGeometry(2.15, 1.35, 16), flat("#e07a62"), HOUSE.x - 0.2, 2.85, HOUSE.z - 3.1);
-    add(outdoor, new THREE.BoxGeometry(0.7, 1.15, 0.08), flat("#8d5a34"), HOUSE.x - 0.2, 0.7, HOUSE.z - 4.85);
+    const doorZ = HOUSE.z - 5.08;
+    const door = new THREE.Group();
+    door.name = "v56-door";
+    door.position.set(HOUSE.x - 0.2, 0, doorZ);
+    add(door, new THREE.BoxGeometry(0.7, 1.12, 0.06), flat("#8d5a34"), 0, 0.56, 0);
+    add(door, new THREE.BoxGeometry(0.08, 1.2, 0.08), flat("#6a432c"), -0.39, 0.6, 0.02);
+    add(door, new THREE.BoxGeometry(0.08, 1.2, 0.08), flat("#6a432c"), 0.39, 0.6, 0.02);
+    add(door, new THREE.BoxGeometry(0.86, 0.08, 0.08), flat("#6a432c"), 0, 1.16, 0.02);
+    add(door, new THREE.SphereGeometry(0.045, 8, 6), flat("#f0d078"), 0.2, 0.54, 0.05);
+    const doormat = add(door, new THREE.BoxGeometry(0.92, 0.04, 0.48), flat("#c4894f"), 0, 0.06, -0.42);
+    doormat.name = "v56-doormat";
+    outdoor.add(door);
     const houseSign = board("Map house", Math.PI);
-    houseSign.position.set(HOUSE.x + 2.2, 1.5, HOUSE.z - 4.6);
+    houseSign.position.set(HOUSE.x + 2.6, 1.55, HOUSE.z - 4.9);
     outdoor.add(houseSign);
-    const look = add(outdoor, new THREE.CylinderGeometry(1.1, 1.2, 0.2, 12), wood, LOOK.x, 0.2, LOOK.z);
+    const look = add(outdoor, new THREE.CylinderGeometry(0.7, 0.74, 0.06, 16), wood, LOOK.x, 0.05, LOOK.z);
     look.name = "v56-lookout";
     function conch() {
       const body = new THREE.SphereGeometry(0.2, 8, 6);
@@ -1329,7 +1340,7 @@
     if (camLock === "aerial" || camLock === "map") { aim(16, 26, -34, 0, 0.4, 16); return; }
     if (camLock === "phone") { aim(1.6, 5.4, 1.6, 0.8, 1.2, 22); return; }
     if (interior || camLock === "lesson" || camLock === "math") { aim(ROOM.x + 0.6, 1.85, ROOM.z + 3.8, ROOM.x, 1.9, ROOM.z - 3.4); return; }
-    if (camLock === "exterior") { aim(HOUSE.x + 7.2, 2.4, HOUSE.z - 8.4, HOUSE.x, 2.2, HOUSE.z + 0.4); return; }
+    if (camLock === "exterior") { aim(HOUSE.x + 6.8, 4.6, HOUSE.z - 14.8, HOUSE.x - 0.1, 3.15, HOUSE.z - 1.6); return; }
     if (camLock === "shrine") { aim(SHRINE.x + 2.6, 1.7, SHRINE.z + 3.0, SHRINE.x, 1.05, SHRINE.z); return; }
     if (camLock === "shrine-close") { aim(SHRINE.x + 1.65, 1.2, SHRINE.z + 1.9, SHRINE.x, 0.95, SHRINE.z); return; }
     if (camLock === "compass") { aim(1.2, 3.6, 6.4, 2.4, 0.15, 1.8); return; }
