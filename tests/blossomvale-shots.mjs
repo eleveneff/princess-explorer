@@ -75,9 +75,12 @@ await snap("gate-approach", () => {
   const lawn = PE.scene.getObjectByName("v54-world");
   if (lawn) lawn.visible = true;
   const g = PE.v57.gate();
-  const y = PE.groundH ? +PE.groundH(g.x - 2.4, g.z + 1.5) || 0 : 0;
-  PE.princess.position.set(g.x - 2.4, y, g.z + 1.5);
-  PE.princess.rotation.y = Math.atan2(1.5, 2.4);
+  const span = Math.hypot(g.x, g.z) || 1;
+  const ix = -g.x / span;
+  const iz = -g.z / span;
+  const y = PE.groundH ? +PE.groundH(g.x + ix * 2.2 + 1.8, g.z + iz * 2.2) || 0 : 0;
+  PE.princess.position.set(g.x + ix * 2.2 + 1.8, y, g.z + iz * 2.2);
+  PE.princess.rotation.y = Math.atan2(-iz, -ix);
   window.__shot = "gate";
   PE.v57.look("gate");
   PE.renderer.render(PE.scene, PE.camera);
@@ -141,6 +144,10 @@ await page.evaluate(() => {
 await wait(2800);
 await snap("butterfly-game", () => {
   const PE = window.PrincessExplorer;
+  const quest = document.getElementById("v57-quest");
+  if (quest) quest.style.display = "none";
+  const sign = PE.scene.getObjectByName("v57-wing-sign");
+  if (sign) sign.visible = false;
   window.__shot = "wing";
   PE.v57.look("wing");
   if (PE.renderer && PE.renderer._v54raw) PE.renderer._v54raw(PE.scene, PE.camera);
