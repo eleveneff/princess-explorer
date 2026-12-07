@@ -869,6 +869,7 @@
   const keys = {};
   window.addEventListener("keydown", (ev) => { keys[ev.code] = true; });
   window.addEventListener("keyup", (ev) => { keys[ev.code] = false; });
+  if (window.PEInput) PEInput.onReset(() => { for (const k in keys) keys[k] = false; });
 
   function axes() {
     let fwd = 0, side = 0;
@@ -1602,25 +1603,33 @@
   }
   function makeSwan() {
     const g = new THREE.Group();
-    const white = new THREE.MeshBasicMaterial({ color: "#ffffff" });
-    const trim = new THREE.MeshBasicMaterial({ color: "#e7a23a" });
-    const pink = new THREE.MeshBasicMaterial({ color: "#f4b7c8" });
-    const ink = new THREE.MeshBasicMaterial({ color: "#243044" });
+    const white = new THREE.MeshStandardMaterial({ color: "#f7fbff", roughness: 0.62, metalness: 0, emissive: "#e7f1f8", emissiveIntensity: 0.42 });
+    const hullMat = new THREE.MeshStandardMaterial({ color: "#f4f8fc", roughness: 0.68, metalness: 0, emissive: "#e4eef6", emissiveIntensity: 0.5, side: THREE.DoubleSide });
+    const trim = new THREE.MeshStandardMaterial({ color: "#e7a23a", roughness: 0.46, metalness: 0.04, emissive: "#c9842a", emissiveIntensity: 0.18 });
+    const pink = new THREE.MeshStandardMaterial({ color: "#f7c3d2", roughness: 0.62, metalness: 0, emissive: "#f0b0c4", emissiveIntensity: 0.2 });
     const profile = [
-      [0.08, 0.04], [0.72, 0.12], [1.15, 0.32], [1.28, 0.55], [1.05, 0.78], [0.55, 0.9], [0.2, 0.82]
+      [0.16, 0.02], [0.82, 0.1], [1.2, 0.3], [1.26, 0.48], [1.08, 0.64], [0.96, 0.74]
     ].map(([x, y]) => new THREE.Vector2(x, y));
-    const hull = new THREE.Mesh(new THREE.LatheGeometry(profile, 24), white);
-    hull.scale.set(1.05, 0.85, 1.9);
-    hull.position.set(0, 0.06, -0.1);
+    const hull = new THREE.Mesh(new THREE.LatheGeometry(profile, 28), hullMat);
+    hull.scale.set(1.05, 0.9, 1.85);
+    hull.position.set(0, 0.05, -0.05);
     hull.name = "v54-swan-hull";
     g.add(hull);
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.045, 8, 24), trim);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.08, 12, 32), trim);
     band.rotation.x = Math.PI / 2;
-    band.position.set(0, 0.72, -0.05);
-    band.scale.set(1, 1.6, 1);
+    band.position.set(0, 0.72, -0.02);
+    band.scale.set(1.02, 1.72, 1);
+    band.name = "v54-swan-rim";
     g.add(band);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 0.5), pink);
-    seat.position.set(0, 0.84, -0.05);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.045, 8, 28), white);
+    lip.rotation.x = Math.PI / 2;
+    lip.position.set(0, 0.64, -0.02);
+    lip.scale.set(1.0, 1.58, 1);
+    g.add(lip);
+    const seat = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12), pink);
+    seat.scale.set(1.25, 0.2, 1.0);
+    seat.position.set(0, 0.44, -0.1);
+    seat.name = "v54-swan-seat";
     g.add(seat);
     function wing(side) {
       const w = new THREE.Group();
@@ -1975,6 +1984,8 @@
     joy.addEventListener("pointermove", (e) => { if (e.pointerId === id) set(e.clientX, e.clientY); });
     joy.addEventListener("pointerup", clear);
     joy.addEventListener("pointercancel", clear);
+    joy.addEventListener("lostpointercapture", clear);
+    joy.addEventListener("touchcancel", clear);
   }
   document.querySelectorAll("canvas").forEach((c) => { c.style.touchAction = "none"; });
   bindJoy();

@@ -1830,6 +1830,7 @@
     };
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("keyup", onKey, true);
+    if (window.PEInput) PEInput.onReset(() => { for (const k in held) held[k] = false; });
     let last = performance.now();
     function loop(now) {
       const dt = Math.min(0.05, (now - last) / 1000);
