@@ -163,6 +163,44 @@
     mesh.receiveShadow = true;
     return mesh;
   }
+  function slopeBanks(list) {
+    const bands = [-0.25, 0.7, 1.8, 3.4, 5.2, 6.8];
+    const lift = [0.18, 0.46, 0.9, 1.2, 0.58, 0.18];
+    const green = [[0.28, 0.55, 0.28], [0.34, 0.66, 0.28], [0.42, 0.74, 0.3], [0.48, 0.78, 0.32], [0.36, 0.68, 0.28], [0.3, 0.58, 0.26]];
+    const n = list.length;
+    const rows = bands.length;
+    const pos = [];
+    const col = [];
+    const idx = [];
+    function pushSide(sign) {
+      const base = pos.length / 3;
+      list.forEach((s, i) => {
+        bands.forEach((d, b) => {
+          pos.push(s.x + s.nx * sign * (HALF + d), lift[b], s.z + s.nz * sign * (HALF + d));
+          const g = green[b];
+          const wobble = 0.04 * Math.sin(i * 1.7 + b);
+          col.push(g[0] + wobble, g[1] + wobble, g[2]);
+        });
+        if (i === n - 1) return;
+        for (let b = 0; b < rows - 1; b++) {
+          const a = base + i * rows + b;
+          idx.push(a, a + rows, a + 1, a + 1, a + rows, a + rows + 1);
+        }
+      });
+    }
+    pushSide(1);
+    pushSide(-1);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: "#ffffff", vertexColors: true, side: THREE.DoubleSide }));
+    mesh.name = "v54-slope";
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    return mesh;
+  }
 
   function rideMap(url, rx, ry) {
     const t = new THREE.TextureLoader().load(url);
@@ -275,8 +313,7 @@
     lawn.receiveShadow = true;
     shapeHills(lawn);
     root.add(lawn);
-    root.add(ribbon(samples, HALF + 6.2, 0.02, "#67b85a", "v54-shore"));
-    root.add(ribbon(samples, HALF + 1.35, 0.07, "#4f9a45", "v54-bank"));
+    root.add(slopeBanks(samples));
     root.add(ribbon(samples, HALF * 0.55, 0.04, "#1f6f4a", "v54-bed"));
     const water = ribbon(samples, HALF, 0.3, "#ffffff", "v54-water");
     water.material.dispose();
@@ -785,12 +822,13 @@
       rockMesh.userData.spots = rockList.map((item) => ({ x: item.x, z: item.z }));
     }
     if (rockList.length) {
-      const foam = new THREE.InstancedMesh(new THREE.TorusGeometry(1.15, 0.09, 8, 20), new THREE.MeshBasicMaterial({ color: "#f7fbff" }), rockList.length);
+      const foam = new THREE.InstancedMesh(new THREE.TorusGeometry(1.28, 0.24, 10, 28), new THREE.MeshBasicMaterial({ color: "#ffffff" }), rockList.length);
       foam.name = "v54-foam";
+      foam.frustumCulled = false;
       rockList.forEach((item, i) => {
-        dummy.position.set(item.x, 0.16, item.z);
+        dummy.position.set(item.x, 0.4, item.z);
         dummy.rotation.set(Math.PI / 2, 0, 0);
-        dummy.scale.set(1.15, 1.15, 1.15);
+        dummy.scale.set(1.25, 1.25, 1.25);
         dummy.updateMatrix();
         foam.setMatrixAt(i, dummy.matrix);
       });
@@ -1544,7 +1582,25 @@
       reeds.setMatrixAt(i, dummy.matrix);
     });
     reeds.name = "v54-reeds";
+    reeds.frustumCulled = false;
     root.add(reeds);
+    const bloomAt = [];
+    samples.forEach((s, i) => {
+      if (i % 8 !== 3 || Math.hypot(s.x, s.z) < 15) return;
+      bloomAt.push([s.x + s.nx * (HALF + 0.55), s.z + s.nz * (HALF + 0.55), i]);
+      bloomAt.push([s.x - s.nx * (HALF + 0.45), s.z - s.nz * (HALF + 0.45), i + 1]);
+    });
+    const blooms = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 7, 5), new THREE.MeshLambertMaterial({ color: "#f4a3c4" }), Math.max(1, bloomAt.length));
+    bloomAt.forEach((p, i) => {
+      dummy.position.set(p[0], 0.58, p[1]);
+      dummy.rotation.set(0, p[2], 0);
+      dummy.scale.set(1, 0.72, 1);
+      dummy.updateMatrix();
+      blooms.setMatrixAt(i, dummy.matrix);
+    });
+    blooms.name = "v54-bank-flowers";
+    blooms.frustumCulled = false;
+    root.add(blooms);
     const pads = new THREE.InstancedMesh(new THREE.CircleGeometry(0.32, 7), new THREE.MeshLambertMaterial({ color: "#3d9a55" }), Math.max(1, padsAt.length));
     padsAt.forEach((p, i) => {
       dummy.position.set(p[0], 0.23, p[1]);
@@ -2019,7 +2075,7 @@
     return name;
   }
 
-  const rideNames = ["v54-lawn", "v54-trunks", "v54-leaves-0", "v54-leaves-1", "v54-leaves-2", "v54-palms", "v54-palm-tops", "v54-beds", "v54-blooms", "v54-paths", "v54-mounds", "v54-walls", "v54-coral", "v54-reeds", "v54-picnic-0", "v54-picnic-1", "v54-picnic-2", "v54-picnic-3"];
+  const rideNames = ["v54-lawn", "v54-trunks", "v54-leaves-0", "v54-leaves-1", "v54-leaves-2", "v54-palms", "v54-palm-tops", "v54-beds", "v54-blooms", "v54-paths", "v54-mounds", "v54-walls", "v54-coral", "v54-picnic-0", "v54-picnic-1", "v54-picnic-2", "v54-picnic-3"];
   function rideCull(on) {
     if (!PE.scene) return;
     PE.scene.children.forEach((child) => {
@@ -2034,7 +2090,7 @@
         child.userData._rideWas = null;
       }
     });
-    ["v54-water", "v54-shore", "v54-bank", "v54-ride-swan", "v54-rocks", "v54-foam", "v54-warn"].forEach((name) => {
+    ["v54-water", "v54-slope", "v54-reeds", "v54-bank-flowers", "v54-ride-swan", "v54-rocks", "v54-foam", "v54-warn"].forEach((name) => {
       const mesh = root.getObjectByName(name);
       if (!mesh || !on) return;
       mesh.visible = true;

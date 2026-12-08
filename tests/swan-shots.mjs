@@ -143,11 +143,13 @@ const dog = await page.evaluate(() => {
     PE.v54.start(safe.u);
     PE.renderer.render(PE.scene, PE.camera);
   }
+  const swan = PE.scene.getObjectByName("v54-ride-swan");
+  if (swan) swan.visible = true;
   const biscuit = PE.scene.getObjectByName("v54-biscuit");
   if (biscuit) {
     const p = biscuit.getWorldPosition(new PE.gfx43.THREE.Vector3());
-    PE.camera.position.set(p.x + 1.1, p.y + 0.55, p.z + 1.15);
-    PE.camera.lookAt(p.x, p.y + 0.2, p.z);
+    PE.camera.position.set(p.x + 1.25, p.y + 0.55, p.z + 1.2);
+    PE.camera.lookAt(p.x, p.y + 0.22, p.z);
   }
   PE.renderer._v54raw(PE.scene, PE.camera);
   return PE.renderer.domElement.toDataURL("image/png");
