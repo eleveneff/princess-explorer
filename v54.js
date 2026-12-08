@@ -275,13 +275,14 @@
     lawn.receiveShadow = true;
     shapeHills(lawn);
     root.add(lawn);
-    root.add(ribbon(samples, HALF + 1.15, 0.05, "#4e6234", "v54-bank"));
-    root.add(ribbon(samples, HALF * 0.72, 0.12, "#072f3c", "v54-bed"));
-    const water = ribbon(samples, HALF, 0.22, "#ffffff", "v54-water");
+    root.add(ribbon(samples, HALF + 6.2, 0.02, "#67b85a", "v54-shore"));
+    root.add(ribbon(samples, HALF + 1.35, 0.07, "#4f9a45", "v54-bank"));
+    root.add(ribbon(samples, HALF * 0.55, 0.04, "#1f6f4a", "v54-bed"));
+    const water = ribbon(samples, HALF, 0.3, "#ffffff", "v54-water");
     water.material.dispose();
-    const bright = (window.CAKit && CAKit.look && CAKit.look.waterColor) ? CAKit.look.waterColor(0.92, false) : null;
-    const waterHex = bright ? "#" + bright.map((c) => Math.round(Math.min(1, c) * 255).toString(16).padStart(2, "0")).join("") : "#7fd3f0";
-    water.material = waterMat(waterHex);
+    const tone = (window.CAKit && CAKit.look && CAKit.look.waterColor) ? CAKit.look.waterColor(1, false) : [0.42, 0.7, 0.62];
+    water.material = new THREE.MeshBasicMaterial({ color: "#ffffff", side: THREE.DoubleSide });
+    water.material.color.setRGB(0.08 + tone[0] * 0.1, 0.45 + tone[1] * 0.15, 0.78 + tone[2] * 0.1);
     root.userData.waterMat = water.material;
     root.add(water);
     dressBanks();
@@ -759,7 +760,7 @@
       list.forEach((item, i) => {
         dummy.position.set(item.x, rock ? 0.32 : 0.28, item.z);
         dummy.rotation.set(rock ? 0.2 : Math.PI / 2, item.yaw, rock ? 0 : 0);
-        dummy.scale.set(1, rock ? 0.72 : 1, rock ? 1.25 : 1);
+        dummy.scale.set(rock ? 1.45 : 1, rock ? 1.05 : 1, rock ? 1.35 : 1);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       });
@@ -776,13 +777,18 @@
       geo.computeVertexNormals();
       return geo;
     }
-    const rockGeo = kitGeo("boulder") || new THREE.SphereGeometry(0.52, 10, 8);
-    pile(rockList, rockGeo, new THREE.MeshLambertMaterial({ color: "#ffffff", vertexColors: !!rockGeo.getAttribute("color") }), "v54-rocks", true);
+    const rockGeo = new THREE.SphereGeometry(0.62, 16, 12);
+    pile(rockList, rockGeo, new THREE.MeshLambertMaterial({ color: "#9a907f" }), "v54-rocks", true);
+    const rockMesh = root.getObjectByName("v54-rocks");
+    if (rockMesh) {
+      rockMesh.frustumCulled = false;
+      rockMesh.userData.spots = rockList.map((item) => ({ x: item.x, z: item.z }));
+    }
     if (rockList.length) {
-      const foam = new THREE.InstancedMesh(new THREE.TorusGeometry(0.72, 0.07, 6, 16), new THREE.MeshBasicMaterial({ color: "#f7fbff" }), rockList.length);
+      const foam = new THREE.InstancedMesh(new THREE.TorusGeometry(1.15, 0.09, 8, 20), new THREE.MeshBasicMaterial({ color: "#f7fbff" }), rockList.length);
       foam.name = "v54-foam";
       rockList.forEach((item, i) => {
-        dummy.position.set(item.x, 0.2, item.z);
+        dummy.position.set(item.x, 0.16, item.z);
         dummy.rotation.set(Math.PI / 2, 0, 0);
         dummy.scale.set(1.15, 1.15, 1.15);
         dummy.updateMatrix();
@@ -932,7 +938,7 @@
     const t = performance.now() / 1000;
     const h = swell(pose.x, pose.z, t);
     const lean = swellLean(pose.x, pose.z, t);
-    PE.princess.position.set(pose.x, 1.02 + h, pose.z);
+    PE.princess.position.set(pose.x, 0.28 + h, pose.z);
     PE.princess.rotation.y = pose.yaw;
     const boat = PE.scene.getObjectByName("care-swan-boat");
     if (boat) boat.visible = false;
@@ -1110,11 +1116,12 @@
     }) : null;
     const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
     const rx = tz, rz = -tx;
-    const back = chase ? -chase.z : 7.6;
-    const lift = chase ? chase.y : 3.4;
-    const ahead = chase ? chase.lz : 10;
-    const want = { x: pose.x - tx * back + rx * (chase ? chase.x : 0), y: lift, z: pose.z - tz * back + rz * (chase ? chase.x : 0) };
-    const look = { x: pose.x + tx * ahead, y: chase ? chase.ly : 1.15, z: pose.z + tz * ahead };
+    const back = 8.2;
+    const lift = 3.5;
+    const ahead = 9;
+    const side = 2.1;
+    const want = { x: pose.x - tx * back + rx * side, y: lift, z: pose.z - tz * back + rz * side };
+    const look = { x: pose.x + tx * ahead + rx * 0.2, y: 0.2, z: pose.z + tz * ahead + rz * 0.2 };
     const cam = PE.camera.userData;
     if (!cam.v54lag) cam.v54lag = { x: want.x, y: want.y, z: want.z };
     const k = 1 - Math.exp(-4.2 * (dt || 0.016));
@@ -1140,7 +1147,7 @@
   let lensBest = 1e9;
   function lensGap() {
     lensTick++;
-    if (lensTick % 6 !== 1) return lensBest;
+    if (lensTick % 12 !== 1) return lensBest;
     const cam = PE.camera.position;
     let best = 1e9;
     PE.scene.traverse((o) => {
@@ -1195,7 +1202,9 @@
     if (on && castle && castle.inCastle && castle.exitCastle) castle.exitCastle();
     if (!on && castle && castle.inCastle) return;
     if (on && river) {
-      lagCam(boatPose(), Math.abs(river.cruise || 0), 0.016);
+      const pose = boatPose();
+      applyPose(pose);
+      lagCam(pose, Math.abs(river.cruise || 0), 0.016);
       dropTowers();
       if (rideSwan) rideSwan.traverse((o) => { o.visible = true; });
       return;
@@ -1300,8 +1309,9 @@
     if (on && rideSwan) {
       if (!dog.userData.home) dog.userData.home = { parent: dog.parent, x: dog.position.x, y: dog.position.y, z: dog.position.z };
       rideSwan.add(dog);
-      dog.position.set(0.35, 0.95, 0.15);
-      dog.scale.setScalar(1);
+      dog.position.set(0.62, 0.92, 0.15);
+      dog.rotation.y = 0;
+      dog.scale.setScalar(0.72);
       dog.visible = true;
     } else if (dog.userData.home && dog.userData.home.parent) {
       dog.userData.home.parent.add(dog);
@@ -1783,7 +1793,7 @@
   let towerTick = 0;
   function dropTowers() {
     towerTick++;
-    if (towerTick % 6 !== 0 && dropTowers.hidden) return;
+    if (towerTick % 12 !== 0 && dropTowers.hidden) return;
     const prev = dropTowers.hidden || [];
     prev.forEach((o) => { if (o) o.visible = true; });
     dropTowers.hidden = [];
@@ -2009,6 +2019,39 @@
     return name;
   }
 
+  const rideNames = ["v54-lawn", "v54-trunks", "v54-leaves-0", "v54-leaves-1", "v54-leaves-2", "v54-palms", "v54-palm-tops", "v54-beds", "v54-blooms", "v54-paths", "v54-mounds", "v54-walls", "v54-coral", "v54-reeds", "v54-picnic-0", "v54-picnic-1", "v54-picnic-2", "v54-picnic-3"];
+  function rideCull(on) {
+    if (!PE.scene) return;
+    PE.scene.children.forEach((child) => {
+      if (child.isLight || child === PE.princess || child === root) return;
+      const name = child.name || "";
+      const sky = name.indexOf("sky") >= 0 || name === "stream-mountain" || name === "stream-snowcap" || name === "v55-sky";
+      if (on) {
+        if (child.userData._rideWas == null) child.userData._rideWas = child.visible;
+        if (!sky) child.visible = false;
+      } else if (child.userData._rideWas != null) {
+        child.visible = child.userData._rideWas;
+        child.userData._rideWas = null;
+      }
+    });
+    ["v54-water", "v54-shore", "v54-bank", "v54-ride-swan", "v54-rocks", "v54-foam", "v54-warn"].forEach((name) => {
+      const mesh = root.getObjectByName(name);
+      if (!mesh || !on) return;
+      mesh.visible = true;
+      mesh.frustumCulled = false;
+    });
+    rideNames.forEach((name) => {
+      const mesh = root.getObjectByName(name);
+      if (!mesh) return;
+      if (on) {
+        if (mesh.userData._rideWas == null) mesh.userData._rideWas = mesh.visible;
+        mesh.visible = false;
+      } else if (mesh.userData._rideWas != null) {
+        mesh.visible = mesh.userData._rideWas;
+        mesh.userData._rideWas = null;
+      }
+    });
+  }
   function hookRender() {
     const renderer = PE.renderer;
     if (!renderer || renderer._v54) return;
@@ -2023,7 +2066,7 @@
       tameLabels();
       const indoors = PE.v3 && PE.v3.castle && PE.v3.castle.inCastle;
       if (!indoors) {
-        showShell();
+        if (!river) showShell();
         const frost = PE.v55 && PE.v55.world && PE.v55.world() === "frostmere";
         if (PE.scene.fog && PE.camera) {
           const high = PE.camera.position.y > 18;
@@ -2038,18 +2081,28 @@
           }
         }
         const dome = PE.scene.userData.v54sky;
+        if (river) rideCull(true);
+        else rideCull(false);
         const sport = document.body.classList.contains("a35");
         if (dome && dome.position && PE.camera) {
           dome.position.copy(PE.camera.position);
-          dome.visible = !frost && !sport;
+          dome.visible = !frost && !sport && !river;
         }
         const peak = PE.scene.getObjectByName("stream-mountain");
         const cap = PE.scene.getObjectByName("stream-snowcap");
         if (peak) peak.visible = !sport;
         if (cap) cap.visible = !sport;
         tintSky();
-        PE.scene.background = PE.scene.userData.v54bg || (PE.scene.userData.v54bg = new THREE.Color("#5aa6ea"));
-        if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
+        if (river && dome) {
+          PE.scene.traverse((o) => {
+            const m = o.material;
+            if (o !== dome && m && m.uniforms && m.uniforms.top) o.visible = false;
+          });
+        }
+        const skyHex = river ? "#b7def8" : "#5aa6ea";
+        PE.scene.background = PE.scene.userData.v54bg || (PE.scene.userData.v54bg = new THREE.Color(skyHex));
+        PE.scene.userData.v54bg.set(skyHex);
+        if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor(skyHex);
       }
       const pocket = PE.scene.getObjectByName("v53-inside");
       if (pocket && !indoors && PE.camera && PE.camera.position.x < 180) pocket.visible = false;

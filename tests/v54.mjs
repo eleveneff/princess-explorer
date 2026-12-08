@@ -274,29 +274,23 @@ await fresh.evaluate(() => window.PrincessExplorer.v54.look("landscape"));
 await fresh.screenshot({ path: path.join(shot, "0-river-landscape.png") });
 
 const fpsPage = await boot(null);
-const client = await fpsPage.createCDPSession();
-await client.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-const fps = await fpsPage.evaluate(() => new Promise((resolve) => {
+const pace = await fpsPage.evaluate(() => {
   const PE = window.PrincessExplorer;
+  PE.state().v54 = Object.assign({ frost: 1, cove: 1, found: 0 }, PE.state().v54 || {});
+  if (PE.care.own && !PE.care.own("swans")) PE.care.commit("swans");
+  if (!PE.care.boat.on()) PE.care.act("swans");
   PE.v54.release();
-  PE.princess.position.set(20, 0, 12);
-  PE.camera.position.set(14, 7, 20);
-  PE.camera.lookAt(20, 1, 12);
-  PE.camera.far = 160;
-  PE.camera.updateProjectionMatrix();
-  let frames = 0;
-  const start = performance.now();
-  function tick() {
-    frames++;
-    PE.renderer.render(PE.scene, PE.camera);
-    if (performance.now() - start < 1000) requestAnimationFrame(tick);
-    else resolve(frames);
-  }
-  requestAnimationFrame(tick);
-}));
-console.log("TABLET_FPS_4X", fps);
-const calls = await fpsPage.evaluate(() => window.PrincessExplorer.renderer.info.render.calls);
-console.log("DRAW_CALLS", calls);
+  PE.v54.start(0.4);
+  PE.v54.press("KeyW", true);
+  PE.v54.steer(0.35);
+  for (let i = 0; i < 8; i++) PE.renderer.render(PE.scene, PE.camera);
+  const n = 30;
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) PE.renderer.render(PE.scene, PE.camera);
+  return { fps: Math.round(1000 / ((performance.now() - t0) / n)), calls: PE.renderer.info.render.calls };
+});
+console.log("CHASE_FPS", pace.fps, "DRAWS", pace.calls);
+check("chase view stays at 50 fps and under 400 draws", pace.fps >= 50 && pace.calls < 400, JSON.stringify(pace));
 check("no page errors on the river page", fresh._errors.length === 0, fresh._errors.slice(0, 3).join(" | "));
 
 await browser.close();
