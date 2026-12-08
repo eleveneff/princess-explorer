@@ -279,7 +279,9 @@
     root.add(ribbon(samples, HALF * 0.72, 0.12, "#072f3c", "v54-bed"));
     const water = ribbon(samples, HALF, 0.22, "#ffffff", "v54-water");
     water.material.dispose();
-    water.material = waterMat("#7fd3f0");
+    const bright = (window.CAKit && CAKit.look && CAKit.look.waterColor) ? CAKit.look.waterColor(0.92, false) : null;
+    const waterHex = bright ? "#" + bright.map((c) => Math.round(Math.min(1, c) * 255).toString(16).padStart(2, "0")).join("") : "#7fd3f0";
+    water.material = waterMat(waterHex);
     root.userData.waterMat = water.material;
     root.add(water);
     dressBanks();
@@ -549,7 +551,7 @@
         const rad = 1.2 + hash(gi * 20 + k + 5) * (3.5 + (gi % 2));
         const x = g[0] + Math.cos(a) * rad;
         const z = g[1] + Math.sin(a) * rad;
-        if (blocked(x, z)) continue;
+        if (blocked(x, z) || nearest(x, z).d < 4) continue;
         const kind = gi % 3;
         const scale = (kind === 2 ? 1.3 : 0.75) + hash(gi + k + 9) * 0.7;
         spots.push([x, z, scale, kind]);
@@ -642,6 +644,13 @@
       deck.position.set(p[0], 0.45, p[1]);
       deck.rotation.y = i * 0.6;
       deck.name = "v54-footbridge-" + i;
+      const near = nearest(p[0], p[1]);
+      if (near.d < 8) {
+        ditch.position.x += near.s.nx * 6;
+        ditch.position.z += near.s.nz * 6;
+        deck.position.x += near.s.nx * 6;
+        deck.position.z += near.s.nz * 6;
+      }
       root.add(deck);
     });
   }
@@ -658,50 +667,11 @@
     sand.rotation.x = -Math.PI / 2;
     sand.position.y = 0.1;
     g.add(sand);
-    const dog = new THREE.Group();
+    const dog = (PE.chars && PE.chars.character)
+      ? PE.chars.character({ kind: "corgi", id: "biscuit", fur: "#e2a84a" })
+      : new THREE.Group();
     dog.name = "v54-biscuit";
     dog.position.set(1.7, 0, 1.5);
-    const fur = new THREE.MeshLambertMaterial({ color: "#e2a84a" });
-    const cream = new THREE.MeshLambertMaterial({ color: "#f6e2b8" });
-    const dark = new THREE.MeshLambertMaterial({ color: "#3a2a22" });
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), fur);
-    body.scale.set(1.15, 0.72, 1.55);
-    body.position.y = 0.48;
-    dog.add(body);
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), cream);
-    belly.scale.set(0.9, 0.55, 1.2);
-    belly.position.set(0, 0.36, 0.05);
-    dog.add(belly);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), fur);
-    head.position.set(0, 0.78, 0.62);
-    dog.add(head);
-    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), cream);
-    snout.scale.set(0.9, 0.7, 1.3);
-    snout.position.set(0, 0.7, 0.9);
-    dog.add(snout);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), dark);
-    nose.position.set(0, 0.72, 1.05);
-    dog.add(nose);
-    [[-0.12, 0.86, 0.82], [0.12, 0.86, 0.82]].forEach((p) => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), dark);
-      eye.position.set(p[0], p[1], p[2]);
-      dog.add(eye);
-    });
-    [[-0.18, 1.05, 0.55], [0.18, 1.05, 0.55]].forEach((p) => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), fur);
-      ear.scale.set(0.7, 1.3, 0.45);
-      ear.position.set(p[0], p[1], p[2]);
-      dog.add(ear);
-    });
-    [[-0.22, 0.16, 0.35], [0.22, 0.16, 0.35], [-0.22, 0.16, -0.4], [0.22, 0.16, -0.4]].forEach((p) => {
-      const leg = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), fur);
-      leg.scale.y = 1.3;
-      leg.position.set(p[0], p[1], p[2]);
-      dog.add(leg);
-    });
-    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), fur);
-    tail.position.set(0, 0.7, -0.7);
-    dog.add(tail);
     g.add(dog);
     [[-0.4, 0.2, 0.2], [0.6, 0.18, -0.3], [0.1, 0.16, 0.8]].forEach((p, i) => {
       const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshLambertMaterial({ color: ["#f25d8e", "#6eb6f2", "#f6d34a"][i] }));
@@ -796,7 +766,44 @@
       mesh.name = name;
       root.add(mesh);
     }
-    pile(rockList, new THREE.SphereGeometry(0.52, 12, 10), new THREE.MeshLambertMaterial({ map: rideMap("assets/vendor/polyhaven/mossy-rock.jpg", 1, 1), color: "#ffffff" }), "v54-rocks", true);
+    function kitGeo(builder) {
+      const src = window.CAKit && CAKit.look && CAKit.look[builder] && CAKit.look[builder]();
+      if (!src) return null;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(src.pos, 3));
+      if (src.col) geo.setAttribute("color", new THREE.Float32BufferAttribute(src.col, 3));
+      geo.setIndex(src.idx);
+      geo.computeVertexNormals();
+      return geo;
+    }
+    const rockGeo = kitGeo("boulder") || new THREE.SphereGeometry(0.52, 10, 8);
+    pile(rockList, rockGeo, new THREE.MeshLambertMaterial({ color: "#ffffff", vertexColors: !!rockGeo.getAttribute("color") }), "v54-rocks", true);
+    if (rockList.length) {
+      const foam = new THREE.InstancedMesh(new THREE.TorusGeometry(0.72, 0.07, 6, 16), new THREE.MeshBasicMaterial({ color: "#f7fbff" }), rockList.length);
+      foam.name = "v54-foam";
+      rockList.forEach((item, i) => {
+        dummy.position.set(item.x, 0.2, item.z);
+        dummy.rotation.set(Math.PI / 2, 0, 0);
+        dummy.scale.set(1.15, 1.15, 1.15);
+        dummy.updateMatrix();
+        foam.setMatrixAt(i, dummy.matrix);
+      });
+      root.add(foam);
+    }
+    if (samples && samples.length) {
+      const banks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshLambertMaterial({ color: "#67a84a" }), 8);
+      banks.name = "v54-bank";
+      for (let i = 0; i < 8; i++) {
+        const s = samples[Math.floor((i + 0.5) / 8 * (samples.length - 1))];
+        const side = i % 2 ? 1 : -1;
+        dummy.position.set(s.x + s.nx * side * 3.4, 0.25, s.z + s.nz * side * 3.4);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1.6, 0.45, 1.2);
+        dummy.updateMatrix();
+        banks.setMatrixAt(i, dummy.matrix);
+      }
+      root.add(banks);
+    }
     pile(logList, new THREE.CylinderGeometry(0.2, 0.22, 1.5, 10), new THREE.MeshLambertMaterial({ map: rideMap("assets/frost/wood.jpg", 1, 1), color: "#ffffff" }), "v54-logs", false);
   }
 
@@ -1032,7 +1039,7 @@
   }
   function steerRibbon(a, dt) {
     river.yawOff = Math.max(-1.05, Math.min(1.05, (river.yawOff || 0) + a.side * 1.35 * dt));
-    river.cruise = ease(river.cruise || 0, a.fwd * CRUISE, dt);
+    river.cruise = ease(river.cruise || 0, a.fwd * CRUISE * (river.pace || 1), dt);
     const along = sampleAt(river.u);
     let u = river.u + Math.cos(river.yawOff) * (river.cruise * dt) / totalDist;
     const stop = blockedU(u, river.cruise >= 0 ? 1 : -1);
@@ -1043,16 +1050,11 @@
     } else river.held = false;
     let side = river.side || 0;
     side += Math.sin(river.yawOff) * river.cruise * dt * 0.55;
-    let bumped = false;
+    river.warn = null;
     hazards.forEach((h) => {
-      if (Math.abs(h.u - u) < 0.012 && Math.abs(h.side - side) < 0.85) {
-        side += h.side >= 0 ? -0.5 : 0.5;
-        u = river.u - Math.sign(river.cruise || 1) * 0.006;
-        river.cruise *= 0.15;
-        bumped = true;
-      }
+      const ahead = (h.u - u) * (river.cruise >= 0 ? 1 : -1);
+      if (ahead > 0 && ahead < 0.035 && Math.abs(h.side - side) < 1.4) river.warn = h;
     });
-    edgeOnce("bump", bumped, () => ping(170));
     side = Math.max(-2.1, Math.min(2.1, side));
     if (Math.abs(side) > 2.02) river.yawOff *= 0.4;
     if (u > 0.992 && river.cruise > 0.8 && saveBag().cove) {
@@ -1071,7 +1073,7 @@
   }
   function steerBasin(a, dt) {
     river.yaw = (river.yaw || 0) + a.side * 1.55 * dt;
-    river.cruise = ease(river.cruise || 0, a.fwd * CRUISE, dt);
+    river.cruise = ease(river.cruise || 0, a.fwd * CRUISE * (river.pace || 1), dt);
     river.x += Math.sin(river.yaw) * river.cruise * dt;
     river.z += Math.cos(river.yaw) * river.cruise * dt;
     const dx = river.x - BASIN.x;
@@ -1100,14 +1102,19 @@
 
   function lagCam(pose, speed, dt) {
     if (!PE.camera || !pose) return;
-    // Boat chase, not a car bumper: stay above the water and look along the neck.
-    const t = Math.max(0, Math.min(1, speed / CRUISE));
-    const back = 7.6;
-    const lift = 3.7;
-    const ahead = 10;
+    const kit = window.CAKit && CAKit.feel && CAKit.feel.chasePose;
+    const chase = kit ? CAKit.feel.chasePose({
+      speed: speed, top: CRUISE, x: 0, y: 0,
+      behind: 7.6, height: 3.4, look: 10, lookY: 1.15,
+      fov0: 52, fovKick: 4
+    }) : null;
     const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
-    const want = { x: pose.x - tx * back, y: lift, z: pose.z - tz * back };
-    const look = { x: pose.x + tx * ahead, y: 0.35, z: pose.z + tz * ahead };
+    const rx = tz, rz = -tx;
+    const back = chase ? -chase.z : 7.6;
+    const lift = chase ? chase.y : 3.4;
+    const ahead = chase ? chase.lz : 10;
+    const want = { x: pose.x - tx * back + rx * (chase ? chase.x : 0), y: lift, z: pose.z - tz * back + rz * (chase ? chase.x : 0) };
+    const look = { x: pose.x + tx * ahead, y: chase ? chase.ly : 1.15, z: pose.z + tz * ahead };
     const cam = PE.camera.userData;
     if (!cam.v54lag) cam.v54lag = { x: want.x, y: want.y, z: want.z };
     const k = 1 - Math.exp(-4.2 * (dt || 0.016));
@@ -1116,26 +1123,24 @@
     cam.v54lag.z += (want.z - cam.v54lag.z) * k;
     PE.camera.position.set(cam.v54lag.x, cam.v54lag.y, cam.v54lag.z);
     PE.camera.lookAt(look.x, look.y, look.z);
+    const roll = Math.max(-0.1, Math.min(0.1, -((river && river.yawOff) || 0) * 0.12));
+    PE.camera.rotateZ(roll);
     if (!cam.v54fov) cam.v54fov = PE.camera.fov;
-    const fov = cam.v54fov + t * 4;
+    const fov = (chase ? chase.fov : cam.v54fov);
     if (Math.abs(PE.camera.fov - fov) > 0.25) {
       PE.camera.fov = fov;
       PE.camera.updateProjectionMatrix();
     }
     cam.v54chase = 1;
     nudgeLens(pose);
-    PE.camera.position.set(want.x, lift, want.z);
-    PE.camera.lookAt(look.x, look.y, look.z);
-    const lag = PE.camera.userData.v54lag;
-    if (lag) {
-      lag.x = PE.camera.position.x;
-      lag.y = PE.camera.position.y;
-      lag.z = PE.camera.position.z;
-    }
   }
   const lensBox = new THREE.Box3();
   const lensSize = new THREE.Vector3();
+  let lensTick = 0;
+  let lensBest = 1e9;
   function lensGap() {
+    lensTick++;
+    if (lensTick % 6 !== 1) return lensBest;
     const cam = PE.camera.position;
     let best = 1e9;
     PE.scene.traverse((o) => {
@@ -1152,6 +1157,7 @@
       const gap = lensBox.distanceToPoint(cam);
       if (gap < best) best = gap;
     });
+    lensBest = best;
     return best;
   }
   function nudgeLens(pose) {
@@ -1277,15 +1283,38 @@
     if (!PE.care.boat.on()) return { ok: false, reason: "dock" };
     const uu = u == null ? nearest(10, 6).s.u : u;
     const pose = poseOf(uu, 0);
-    river = { u: uu, side: 0, yaw: pose.yaw, yawOff: 0, cruise: 0, basin: false, x: pose.x, z: pose.z, held: false };
+    river = { u: uu, side: 0, yaw: pose.yaw, yawOff: 0, cruise: 0, basin: false, x: pose.x, z: pose.z, held: false, pace: 1 };
     applyPose(pose);
+    seatBiscuit(true);
     return { ok: true, u: river.u };
+  }
+  function seatBiscuit(on) {
+    let dog = PE.scene.getObjectByName("v54-biscuit");
+    if (on && rideSwan && PE.chars && (!dog || !dog.children.length)) {
+      const made = PE.chars.character({ kind: "corgi", id: "biscuit", fur: "#e2a84a" });
+      made.name = "v54-biscuit";
+      if (dog && dog.parent) dog.parent.remove(dog);
+      dog = made;
+    }
+    if (!dog) return;
+    if (on && rideSwan) {
+      if (!dog.userData.home) dog.userData.home = { parent: dog.parent, x: dog.position.x, y: dog.position.y, z: dog.position.z };
+      rideSwan.add(dog);
+      dog.position.set(0.35, 0.95, 0.15);
+      dog.scale.setScalar(1);
+      dog.visible = true;
+    } else if (dog.userData.home && dog.userData.home.parent) {
+      dog.userData.home.parent.add(dog);
+      dog.position.set(dog.userData.home.x, dog.userData.home.y, dog.userData.home.z);
+      dog.scale.setScalar(1);
+    }
   }
 
   function stopRiver() {
     const was = !!river;
     river = null;
     prompt("");
+    seatBiscuit(false);
     if (rideSwan) rideSwan.visible = false;
     const boat = PE.scene.getObjectByName("care-swan-boat");
     if (boat) boat.visible = true;
@@ -1304,25 +1333,80 @@
 
   function placeWake(pose) {
     let wake = root.getObjectByName("v54-wake");
+    const count = 12;
     if (!wake) {
-      wake = new THREE.Group();
-      const foam = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
-      [-0.55, 0.55].forEach((x) => {
-        const streak = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 3.4), foam);
-        streak.position.set(x, 0, x > 0 ? 0.3 : -0.3);
-        streak.rotation.z = x > 0 ? -0.35 : 0.35;
-        streak.renderOrder = 4;
-        wake.add(streak);
-      });
+      wake = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.72, depthWrite: false }), count);
       wake.name = "v54-wake";
-      wake.renderOrder = 3;
+      wake.frustumCulled = false;
       root.add(wake);
     }
-    if (!pose) { wake.visible = false; return; }
+    if (!pose || !(window.CAKit && CAKit.look && CAKit.look.wakePuff)) { wake.visible = false; return; }
+    const dummy = new THREE.Object3D();
+    const time = performance.now() / 1000;
     const tx = Math.sin(pose.yaw), tz = Math.cos(pose.yaw);
     wake.visible = true;
-    wake.position.set(pose.x - tx * 1.7 - tz * 1.15, 0.42, pose.z - tz * 1.7 + tx * 1.15);
-    wake.rotation.set(-Math.PI / 2, pose.yaw, 0);
+    for (let i = 0; i < count; i++) {
+      const puff = CAKit.look.wakePuff(i, time);
+      dummy.position.set(pose.x + tx * puff.z + tz * puff.x, 0.28 + puff.y, pose.z + tz * puff.z - tx * puff.x);
+      dummy.scale.setScalar(puff.s);
+      dummy.updateMatrix();
+      wake.setMatrixAt(i, dummy.matrix);
+    }
+    wake.instanceMatrix.needsUpdate = true;
+  }
+  function placeGlints(pose) {
+    let bits = root.getObjectByName("v54-glints");
+    const count = 8;
+    if (!bits) {
+      bits = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 6, 5), new THREE.MeshBasicMaterial({ color: "#fff6c8" }), count);
+      bits.name = "v54-glints";
+      bits.frustumCulled = false;
+      root.add(bits);
+    }
+    if (!pose || !(window.CAKit && CAKit.look && CAKit.look.glint)) { bits.visible = false; return; }
+    const dummy = new THREE.Object3D();
+    const s = sampleAt(Math.min(0.98, (pose.u || 0) + 0.02));
+    bits.visible = true;
+    for (let i = 0; i < count; i++) {
+      const g = CAKit.look.glint(i, performance.now() / 1000);
+      dummy.position.set(s.x + s.nx * g.side * 0.15, 0.3, s.z + s.nz * g.side * 0.15 + s.tx * (g.along % 6));
+      dummy.scale.setScalar(g.s);
+      dummy.updateMatrix();
+      bits.setMatrixAt(i, dummy.matrix);
+    }
+    bits.instanceMatrix.needsUpdate = true;
+  }
+  function placeWarn() {
+    let ring = root.getObjectByName("v54-warn");
+    if (!ring) {
+      ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.045, 6, 18), new THREE.MeshBasicMaterial({ color: "#ffe08a", transparent: true, opacity: 0.55, depthWrite: false }));
+      ring.name = "v54-warn";
+      ring.rotation.x = Math.PI / 2;
+      root.add(ring);
+    }
+    if (!river || !river.warn) { ring.visible = false; return; }
+    const h = river.warn;
+    const s = sampleAt(h.u);
+    ring.visible = true;
+    ring.position.set(s.x + s.nx * h.side, 0.26, s.z + s.nz * h.side);
+    ring.material.opacity = 0.35 + 0.2 * Math.sin(performance.now() / 420);
+  }
+  function tierBar() {
+    let el = document.getElementById("v54-tiers");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "v54-tiers";
+      el.style.cssText = "position:fixed;left:16px;top:132px;z-index:18;display:none;gap:6px";
+      [["Gentle", 0.72], ["Cruise", 1], ["Swift", 1.25]].forEach((row) => {
+        const b = document.createElement("button");
+        b.textContent = row[0];
+        b.style.cssText = "font:800 16px Trebuchet MS,sans-serif;background:#fffaf2;border:3px solid #e7b15a;border-radius:12px;padding:6px 10px;color:#5a3a16";
+        b.onclick = () => { if (river) river.pace = row[1]; };
+        el.appendChild(b);
+      });
+      document.body.appendChild(el);
+    }
+    el.style.display = river ? "flex" : "none";
   }
   function dressWave(mesh) {
     if (!mesh || !mesh.geometry) return;
@@ -1352,6 +1436,9 @@
     bobDisc(root.getObjectByName("v54-shallows"));
     bobDisc(root.getObjectByName("v54-basin"));
     placeWake(river ? boatPose() : null);
+    placeGlints(river ? boatPose() : null);
+    placeWarn();
+    tierBar();
     const waveT = performance.now() / 1000;
     goods.forEach((item) => {
       const got = saveBag().finds && saveBag().finds[item.name];
@@ -1693,7 +1780,10 @@
     el.textContent = "Lilies " + have + "/" + lilies.length;
     el.style.display = (river || have) ? "block" : "none";
   }
+  let towerTick = 0;
   function dropTowers() {
+    towerTick++;
+    if (towerTick % 6 !== 0 && dropTowers.hidden) return;
     const prev = dropTowers.hidden || [];
     prev.forEach((o) => { if (o) o.visible = true; });
     dropTowers.hidden = [];
@@ -1718,7 +1808,7 @@
           if (p === PE.princess || p.name === "v54-ride-swan" || p.name === "v54-water" || p.name === "v54-lawn" || p.name === "v54-bed" || p.name === "v54-bank" || p.name === "v54-basin" || p.name === "v54-shallows" || p.name === "v54-cove") skip = true;
           p = p.parent;
         }
-        if (skip || dropTowers.hidden.indexOf(h.object) >= 0) return;
+        if (skip || h.object.isInstancedMesh || dropTowers.hidden.indexOf(h.object) >= 0) return;
         const box = lensBox.setFromObject(h.object);
         if (!box.isEmpty()) {
           lensBox.getSize(lensSize);
@@ -1728,6 +1818,14 @@
         dropTowers.hidden.push(h.object);
       });
     });
+    for (let i = 0; i < 4; i++) {
+      const deck = root.getObjectByName("v54-footbridge-" + i);
+      if (!deck || !deck.visible) continue;
+      if (deck.position.distanceTo(PE.camera.position) < 6) {
+        deck.visible = false;
+        dropTowers.hidden.push(deck);
+      }
+    }
   }
   let shell = null;
   function meshBig(o) {
