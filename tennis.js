@@ -3,11 +3,7 @@
    real scoring, a ball-follow camera, and a clearer court. */
 (function () {
   const POINTS = ["Love", "15", "30", "40"];
-  const OPPONENTS = [
-    { id: "lila", name: "Lila", kind: "princess", line: "Cheers every rally", dress: "#5ec8ff", trim: "#fff4a8", band: "#ff5fa2", skin: "#ffdcc6" },
-    { id: "pip", name: "Pip", kind: "bunny", line: "Hops to every ball", dress: "#ff8eb4", trim: "#ffffff", band: "#7ec8ff", fur: "#f7f4ef", inner: "#f3a0b8" },
-    { id: "fern", name: "Fern", kind: "fox", line: "Loves a cross-court", dress: "#7dce6a", trim: "#ffe08a", band: "#ff8a3d", fur: "#e07a32", inner: "#fff6ea" }
-  ];
+  const OPPONENTS = window.PEMatch.looks;
 
   function clip(text) {
     const s = String(text || "");
@@ -285,103 +281,13 @@
       if (!o.isMesh || (o.userData && o.userData.kit === "chars")) return;
       if (o.geometry && o.geometry.type === "ConeGeometry" && o.geometry.parameters && o.geometry.parameters.radius < 0.45) o.visible = false;
     });
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const parts = [];
-    function push(geo, x, y, z, sx, sy, sz) {
-      const g = geo.toNonIndexed();
-      m.compose(new THREE.Vector3(x, y, z), q.identity(), new THREE.Vector3(sx, sy, sz));
-      g.applyMatrix4(m);
-      parts.push(g);
-    }
-    const body = new THREE.SphereGeometry(0.24, 16, 12);
-    const head = new THREE.SphereGeometry(0.15, 16, 12);
-    const ear = new THREE.SphereGeometry(0.065, 12, 10);
-    const snout = new THREE.SphereGeometry(0.055, 12, 8);
-    const paw = new THREE.SphereGeometry(0.07, 12, 8);
-    push(body, 0, 0.34, 0, 1.05, 1.1, 0.9);
-    push(head, 0, 0.68, 0.02, 1, 0.95, 0.92);
-    push(ear, -0.09, 0.84, 0, 0.65, 0.8, 0.45);
-    push(ear, 0.09, 0.84, 0, 0.65, 0.8, 0.45);
-    push(snout, 0, 0.62, 0.13, 1.05, 0.7, 0.75);
-    push(paw, -0.22, 0.42, 0.06, 0.55, 1.15, 0.55);
-    push(paw, 0.18, 0.92, 0.08, 0.5, 1.25, 0.5);
-    push(paw, -0.08, 0.08, 0.02, 0.7, 0.55, 0.7);
-    push(paw, 0.08, 0.08, 0.02, 0.7, 0.55, 0.7);
-    const merged = mergeParts(THREE, parts);
-    const count = 10;
-    const crowd = new THREE.InstancedMesh(merged, new THREE.MeshLambertMaterial({ color: "#ffffff" }), count);
-    const dummy = new THREE.Object3D();
-    const colors = ["#f4e6d4", "#e4cbb4", "#d2b396", "#c4a384", "#efe2d2"];
-    const seats = [];
-    for (let i = 0; i < count; i++) {
-      const side = i < 5 ? -1 : 1;
-      const k = i % 5;
-      const seat = { x: side * 7.05, y: 0, z: -5.4 + k * 2.5, side: side, k: k };
-      seats.push(seat);
-      dummy.position.set(seat.x, seat.y, seat.z);
-      dummy.rotation.set(k % 2 ? -0.08 : 0.05, side > 0 ? -1.15 : 1.15, 0);
-      dummy.scale.setScalar(1.55 + (k % 3) * 0.08);
-      dummy.updateMatrix();
-      crowd.setMatrixAt(i, dummy.matrix);
-      crowd.setColorAt(i, new THREE.Color(colors[k]));
-    }
-    crowd.instanceMatrix.needsUpdate = true;
-    if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
-    crowd.frustumCulled = false;
-    crowd.name = "v-tennis-crowd";
-    const shape = new THREE.Shape();
-    shape.moveTo(0, 0);
-    shape.lineTo(0.28, 0.07);
-    shape.lineTo(0, 0.14);
-    const flag = new THREE.ShapeGeometry(shape);
-    flag.translate(0, 0.16, 0);
-    const stick = new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8);
-    stick.translate(0, 0.08, 0);
-    const pennantGeo = mergeParts(THREE, [flag.toNonIndexed(), stick.toNonIndexed()]);
-    const pennants = new THREE.InstancedMesh(pennantGeo, new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), 5);
-    const flagColors = ["#ff5fa2", "#ffd84a", "#4fc3ff", "#ff8a3d", "#7dce6a"];
-    const hand = new THREE.Vector3(0.2, 1.08, 0.1);
-    [0, 2, 4, 7, 9].forEach((bear, n) => {
-      const seat = seats[bear];
-      crowd.getMatrixAt(bear, m);
-      dummy.position.copy(hand).applyMatrix4(m);
-      dummy.rotation.set(0, seat.side > 0 ? -1.15 : 1.15, 0);
-      dummy.scale.setScalar(1.2);
-      dummy.updateMatrix();
-      pennants.setMatrixAt(n, dummy.matrix);
-      pennants.setColorAt(n, new THREE.Color(flagColors[n]));
-    });
-    pennants.instanceMatrix.needsUpdate = true;
-    if (pennants.instanceColor) pennants.instanceColor.needsUpdate = true;
-    pennants.frustumCulled = false;
-    pennants.name = "v-tennis-pennants";
-        arena.add(crowd, pennants);
-  }
-  function ensureBar() {
-    let el = document.getElementById("v-tennis-bar");
-    if (el) return el;
-    el = document.createElement("div");
-    el.id = "v-tennis-bar";
-    el.style.cssText = "position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:62;display:none;align-items:center;gap:18px;min-width:280px;padding:8px 18px;background:#fffaf2;border:4px solid #2f6b45;border-radius:18px;font:800 20px Trebuchet MS,sans-serif;color:#234028;box-shadow:0 4px 0 rgba(0,0,0,.12)";
-    document.body.appendChild(el);
-    return el;
+    window.PEMatch.placeBears(THREE, arena, "court");
   }
   function paintBar(m) {
-    const el = ensureBar();
-    const hud = document.getElementById("a35-hud");
-    const on = hud && !hud.classList.contains("hidden") && m && !m.over;
-    el.style.display = on ? "flex" : "none";
-    if (!m) return;
-    const you = m.adv === "you" ? "Ad" : POINTS[Math.min(3, m.you)];
-    const opp = m.adv === "opp" ? "Ad" : POINTS[Math.min(3, m.opp)];
-    const mid = m.you >= 3 && m.opp >= 3 && !m.adv ? "Deuce" : "Games " + m.youG + "–" + m.oppG;
-    el.innerHTML = "<span>You: " + you + "</span><span style=\"color:#2f6b45\">" + mid + "</span><span>" + (m.name || "Opp") + ": " + opp + "</span>";
+    window.PEMatch.paintTennis(m);
   }
   function recapHtml(m) {
-    const rows = (m.log || []).slice(-6).map((row) => "<li>" + clip(row.cause) + "</li>").join("");
-    const title = m.winner === "you" ? "You won the match" : m.name + " took the match";
-    return "<div id=\"v-tennis-recap\" style=\"margin-top:8px;text-align:left\"><p style=\"font-weight:800\">" + title + " " + m.youG + "–" + m.oppG + "</p><ul style=\"margin:6px 0 0 18px\">" + rows + "</ul></div>";
+    return window.PEMatch.tennisRecap(m);
   }
 
   function boot() {
@@ -406,9 +312,7 @@
       if (state._stockBunny) state._stockBunny.visible = false;
       const PE = window.PrincessExplorer;
       const bag = PE && PE.state ? PE.state() : null;
-      const prev = bag && bag.tennisOpp;
-      const idx = typeof prev === "number" ? (prev + 1) % OPPONENTS.length : 0;
-      if (bag) bag.tennisOpp = idx;
+      const idx = window.PEMatch.rotate(bag, "tennisOpp");
       const actor = roster && roster[idx];
       state.actor = actor || state.bunny;
       if (roster) roster.forEach((mesh, i) => { mesh.visible = i === idx; });
@@ -492,16 +396,15 @@
       }
       if (state.bSwing > 0) state.bSwing -= dt;
       const ball = state.ball;
-      if (state.letT > 0) {
-        state.letT -= dt;
+      if (window.PEMatch.holdLet(state, dt)) {
         if (shell.say && state.letT > 0.55) shell.say(clip("Let. Replay the serve"), 400);
         paintBar(m);
         return;
       }
-      if (!state.fl) {
-        state.wait = (state.wait == null ? 1 : state.wait) - dt;
+      const turn = window.PEMatch.holdWait(state, dt, m.over);
+      if (turn !== "live") {
         if (state.ring) state.ring.visible = false;
-        if (state.wait <= 0 && !m.over) game.serve(state, shell);
+        if (turn === "serve") game.serve(state, shell);
         if (ball && actor) {
           ball.position.set(actor.position.x + 0.35, state.toss > 0 ? 1.6 : 1.15, -7.8);
           if (state.shadow) state.shadow.position.set(ball.position.x, 0.06, ball.position.z);
@@ -634,22 +537,9 @@
       }, 30);
     };
     game.cam = function (state, shell) {
-      const ball = state.ball && state.ball.position;
-      const player = shell && shell.P;
-      const x = player ? player.x * 0.55 : (ball ? ball.x * 0.3 : 0);
-      const z = player ? player.z + 3.4 : 11.5;
-      const lookX = ball ? ball.x * 0.45 : 0;
-      const lookZ = ball ? ball.z : 0;
-      return [x, 3.5, z, lookX, 1.2, lookZ];
+      return window.PEMatch.tennisCam(state, shell);
     };
-    if (window.PESports && !window.PESports._tennisWrap) {
-      const close = window.PESports.close;
-      window.PESports.close = function () {
-        if (window.PrincessExplorer.chars) window.PrincessExplorer.chars.restorePrincess();
-        return close.apply(this, arguments);
-      };
-      window.PESports._tennisWrap = 1;
-    }
+    window.PEMatch.watchClose();
   }
   window.PETennisRules = { freshMatch, scorePoint, pointText, statusLine, opponentReturns, clip, OPPONENTS };
   if (document.readyState === "complete") boot();

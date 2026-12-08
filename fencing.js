@@ -1,0 +1,269 @@
+/* Upgrades the existing Royal Fencing bout in place.
+   First to 5 touches. Advance, retreat, lunge, and parry.
+   No right-of-way rules. */
+(function () {
+  function freshBout(name) {
+    return { you: 0, opp: 0, log: [], over: false, winner: null, name: name || "Lila", target: 5 };
+  }
+  function touch(m, who, cause) {
+    if (!m || m.over) return m;
+    if (who === "you") m.you += 1;
+    else m.opp += 1;
+    m.log.push({ who: who, cause: cause });
+    if (m.you >= m.target || m.opp >= m.target) {
+      m.over = true;
+      m.winner = m.you >= m.target ? "you" : "opp";
+    }
+    return m;
+  }
+  function pisteTex(THREE) {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 512;
+    const g = c.getContext("2d");
+    g.fillStyle = "#d5dde8";
+    g.fillRect(0, 0, 128, 512);
+    g.fillStyle = "#eef3f8";
+    g.fillRect(18, 0, 92, 512);
+    for (let i = 0; i < 80; i++) {
+      g.fillStyle = "rgba(255,255,255,0.18)";
+      g.fillRect((i * 17) % 90 + 18, (i * 41) % 512, 8, 2);
+    }
+    g.strokeStyle = "#f4f7fb";
+    g.lineWidth = 4;
+    g.strokeRect(18, 8, 92, 496);
+    g.strokeStyle = "#e24b6a";
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(18, 62);
+    g.lineTo(110, 62);
+    g.moveTo(18, 78);
+    g.lineTo(110, 78);
+    g.stroke();
+    g.strokeStyle = "#2f9e55";
+    g.beginPath();
+    g.moveTo(18, 430);
+    g.lineTo(110, 430);
+    g.moveTo(18, 448);
+    g.lineTo(110, 448);
+    g.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  function dressPiste(THREE, arena) {
+    const M = window.PEMatch;
+    M.indoor(THREE, arena, "fence");
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 11), new THREE.MeshLambertMaterial({ map: pisteTex(THREE) }));
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.y = 0.2;
+    const line = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.14), new THREE.MeshLambertMaterial({ color: "#7ec8ff", emissive: "#7ec8ff", emissiveIntensity: 0.65 }));
+    line.position.set(0, 0.26, 0);
+    line.name = "v-fence-line";
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: "#fff6c8" }));
+    spark.position.set(0, 1.2, 0);
+    spark.visible = false;
+    spark.name = "v-fence-spark";
+    arena.add(strip, line, spark);
+    arena.userData.line = line;
+    arena.userData.spark = spark;
+    const roster = M.fillRoster(THREE, arena, M.sportLooks("fencing"), -3.1);
+    roster.forEach((mesh) => M.contact(THREE, mesh, 0.38));
+  }
+  function paint(m, on) {
+    const you = m ? m.you : 0;
+    const opp = m ? m.opp : 0;
+    window.PEMatch.paintLine("v-fence-bar", "#2a4a86", "You: " + you, "To 5", (m && m.name ? m.name : "Opp") + ": " + opp, on && m && !m.over);
+  }
+  function boot() {
+    const game = window.PEFencing;
+    if (!game || game._vMatch) return;
+    game._vMatch = 1;
+    const baseBuild = game.build;
+    const baseInit = game.init;
+    game.tagline = "First to 5 touches. Lunge and parry.";
+    game.keys = "Advance W / \u2191 \u00b7 Retreat Z / \u2193 \u00b7 Parry A / \u2190 \u00b7 Lunge S / \u2192";
+    game.pad = { dirs: ["up", "down", "left", "right"], acts: [{ k: "b", icon: "\u{1F6E1}\uFE0F", label: "Parry", bg: "#4fa3ff" }, { k: "act", icon: "\u2694\uFE0F", label: "Lunge" }] };
+    game.build = function (shell, arena) {
+      baseBuild.call(game, shell, arena);
+      dressPiste(shell.THREE, arena);
+    };
+    game.init = function (state, shell) {
+      baseInit.call(game, state, shell);
+      const M = window.PEMatch;
+      const PE = window.PrincessExplorer;
+      const bag = PE && PE.state ? PE.state() : null;
+      const idx = M.rotate(bag, "fenceOpp");
+      const look = M.sportLooks("fencing")[idx];
+      const arena = state.dyn && state.dyn.parent;
+      const roster = arena && arena.userData.roster;
+      M.showActor(state, roster, idx, [0, 0, -3.1, 0]);
+      if (state.robo) state.robo.visible = false;
+      if (state.foil) state.foil.visible = false;
+      if (state.ring) state.ring.visible = false;
+      if (state.target) state.target.visible = false;
+      state.match = freshBout(look.name);
+      state.mode = "bow";
+      state.wait = 1.1;
+      state.phase = "idle";
+      state.rt = 1.2;
+      state.flash = 0;
+      if (PE.chars) PE.chars.wearPrincess({ sport: "fencing" });
+      M.contact(shell.THREE, PE.princess, 0.46);
+      M.setMask(PE.princess, true);
+      M.setMask(state.actor, true);
+      if (shell.say) shell.say(M.clip(look.name + " salutes"), 900);
+      paint(state.match, true);
+    };
+    game.update = function (state, dt, input, shell) {
+      const M = window.PEMatch;
+      if (M.parkScene) M.parkScene();
+      const m = state.match || (state.match = freshBout("Lila"));
+      const s = shell.P;
+      const hud = document.getElementById("a35-hud");
+      const on = hud && !hud.classList.contains("hidden");
+      shell.walk(state, input, dt, shell.D(3.2, 3.4, 3.6), { x0: -0.45, x1: 0.45, z0: 0.7, z1: 4.4 });
+      shell.face(Math.PI, dt * 8);
+      const parry = input.hit.b || input.hit.left || input.hit.down;
+      const lunge = input.hit.act || input.hit.right || input.hit.up;
+      const actor = state.actor;
+      const line = state.dyn && state.dyn.parent && state.dyn.parent.userData.line;
+      const spark = state.dyn && state.dyn.parent && state.dyn.parent.userData.spark;
+      if (spark) spark.visible = state.flash > 0;
+      state.flash = Math.max(0, (state.flash || 0) - dt);
+      const bulbs = state.dyn && state.dyn.parent && state.dyn.parent.userData.scoreLamps;
+      if (bulbs) {
+        state.lampT = Math.max(0, (state.lampT || 0) - dt);
+        const hot = state.lampT > 0;
+        if (bulbs.red && bulbs.red.material) bulbs.red.material.emissiveIntensity = hot && state.lampWho === "opp" ? 1.8 : 0.15;
+        if (bulbs.green && bulbs.green.material) bulbs.green.material.emissiveIntensity = hot && state.lampWho === "you" ? 1.8 : 0.15;
+      }
+      const arm = shell.rArm && shell.rArm();
+      if (state.mode === "bow") {
+        state.wait -= dt;
+        M.setMask(shell.princess, true);
+        M.setMask(actor, true);
+        if (arm) arm.rotation.x = -0.4;
+        if (state.wait <= 0) {
+          state.mode = "fight";
+          state.phase = "idle";
+          state.rt = 0.8;
+          M.setMask(shell.princess, false);
+          M.setMask(actor, false);
+        }
+        paint(m, on);
+        return;
+      }
+      if (m.over) {
+        paint(m, false);
+        return;
+      }
+      if (state.mode === "point") {
+        state.wait -= dt;
+        M.setMask(shell.princess, true);
+        M.setMask(actor, true);
+        if (actor) actor.position.z += (-3.1 - actor.position.z) * Math.min(1, dt * 3);
+        if (state.wait <= 0) {
+          state.mode = "fight";
+          state.phase = "idle";
+          state.rt = 0.9;
+          M.setMask(shell.princess, false);
+          M.setMask(actor, false);
+        }
+        paint(m, on);
+        return;
+      }
+      M.setMask(shell.princess, false);
+      M.setMask(actor, false);
+      state.rt -= dt;
+      const close = s.z < 1.75;
+      if (line) {
+        const color = state.phase === "open" ? "#3ddc84" : state.phase === "attack" && state.rt < 0.42 ? "#3ddc84" : state.phase === "attack" ? "#ffb020" : "#7ec8ff";
+        line.material.color.set(color);
+        line.material.emissive.set(color);
+      }
+      if (actor && state.phase === "attack") actor.position.z += (-1.5 - actor.position.z) * Math.min(1, dt * 2.2);
+      else if (actor) actor.position.z += (-3.1 - actor.position.z) * Math.min(1, dt * 2);
+      if (arm) {
+        arm.rotation.x = lunge && close ? -1.5 : parry ? -1.15 : -0.7;
+        arm.rotation.z = parry ? 0.7 : 0.15;
+      }
+      if (actor && actor.userData.arm) actor.userData.arm.rotation.x = state.phase === "attack" ? -1.35 : -0.55;
+      function score(who, cause) {
+        touch(m, who, cause);
+        state.mode = "point";
+        state.wait = 0.85;
+        state.flash = 0.22;
+        M.lamp("v-fence-bar");
+        state.lampWho = who;
+        state.lampT = 0.28;
+        if (spark) {
+          spark.visible = true;
+          spark.position.set(0, 1.25, (s.z + (actor ? actor.position.z : 0)) * 0.5);
+        }
+        if (who === "you") {
+          shell.stat("touch");
+          shell.add(2, "Touch", s.x, 1.8, s.z, "#ff5fa2");
+        }
+        if (shell.say) shell.say(M.clip(cause), 800);
+        if (m.over) {
+          state.ended = true;
+          state.time = 0.05;
+          if (window.sportPill) sportPill(m.winner === "you" ? "YOU WIN" : "BOUT OVER", "\u2694", "#2a4a86");
+        }
+      }
+      if (state.phase === "idle") {
+        if (lunge && close) score("you", "You lunged in");
+        else if (state.rt <= 0) {
+          state.phase = "attack";
+          state.rt = 1.05;
+          if (window.sportPill) sportPill("READY", "\u25B2", "#c65c00");
+        }
+      } else if (state.phase === "attack") {
+        const windowOpen = state.rt < 0.42 && state.rt > 0.05;
+        if (windowOpen && window.sportPill) sportPill("PARRY", "\u25CF", "#157a3e");
+        if (parry && windowOpen) {
+          state.phase = "open";
+          state.rt = 0.8;
+          shell.stat("parry");
+          shell.add(1, "Parry", s.x, 1.6, s.z, "#4fa3ff");
+          if (shell.say) shell.say(M.clip("Parry. Now lunge"), 700);
+        } else if (state.rt <= 0) {
+          score("opp", close ? "They reached you" : "You stepped back");
+        }
+      } else if (state.phase === "open") {
+        if (window.sportPill) sportPill("LUNGE", "\u2694", "#2a4a86");
+        if (lunge && close) score("you", "Riposte touch");
+        else if (lunge) {
+          if (shell.say) shell.say(M.clip("Step in, then lunge"), 600);
+        } else if (state.rt <= 0) {
+          state.phase = "idle";
+          state.rt = 0.7;
+          if (shell.say) shell.say(M.clip("They closed the line"), 600);
+        }
+      }
+      paint(m, on);
+    };
+    game.cam = function (state, shell) {
+      const pz = shell && shell.P ? shell.P.z : 2;
+      const oz = state.actor ? state.actor.position.z : -3;
+      const mid = (pz + oz) / 2;
+      return [5.1, 2.05, mid, 0, 1.2, mid];
+    };
+    game.onFinish = function (state) {
+      const chars = window.PrincessExplorer && window.PrincessExplorer.chars;
+      if (chars) chars.restorePrincess();
+      const m = state && state.match;
+      if (!m) return;
+      const bar = document.getElementById("v-fence-bar");
+      if (bar) bar.style.display = "none";
+      const title = m.winner === "you" ? "You won " + m.you + "\u2013" + m.opp : (m.name || "Opp") + " won " + m.opp + "\u2013" + m.you;
+      const rows = (m.log || []).map((row) => row.cause);
+      window.PEMatch.attachRecap("v-fence-recap", window.PEMatch.recap("v-fence-recap", title, rows));
+    };
+    window.PEMatch.watchClose();
+  }
+  window.PEFenceRules = { freshBout: freshBout, touch: touch };
+  if (document.readyState === "complete") boot();
+  else window.addEventListener("load", boot);
+})();
