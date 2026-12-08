@@ -49,9 +49,11 @@ const result = await page.evaluate(() => {
   });
   return { coinsBefore: coins, coinsAfter: window.PrincessExplorer.state().score, built };
 });
-const tennisSrc = fs.readFileSync(path.join(root, "tennis.js"), "utf8");
-const handBuilt = /function\s+(makeBunny|makeFox|makeFriend|cuteEyes|legsOf|armsOf|wearPrincess)\b/.test(tennisSrc) || /\b(tennisBit|_tennisOn)\b/.test(tennisSrc);
-check("tennis does not build a character mesh by hand", !handBuilt);
+const handPat = /function\s+(makeBunny|makeFox|makeFriend|cuteEyes|legsOf|armsOf|wearPrincess)\b/;
+["tennis.js", "fencing.js", "jiujitsu.js"].forEach((file) => {
+  const src = fs.readFileSync(path.join(root, file), "utf8");
+  check(file + " does not build a character mesh by hand", !handPat.test(src) && !/\b(tennisBit|_tennisOn)\b/.test(src));
+});
 const budget = 90;
 check("the kit is on the explorer", result && !result.missing);
 (result.built || []).forEach((row) => {

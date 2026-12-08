@@ -75,6 +75,72 @@
       });
       return g;
     }
+    function makeFoil(THREE) {
+      const g = new THREE.Group();
+      g.name = "chars-foil";
+      bit(add(THREE, g, new THREE.CylinderGeometry(0.014, 0.018, 0.16, 12), "#f4efe6", 0, 0.08, 0));
+      const bell = bit(add(THREE, g, sph(THREE, 0.055), "#f7f8fb", 0, 0.18, 0));
+      bell.scale.set(1.15, 0.32, 1.15);
+      bit(add(THREE, g, new THREE.CylinderGeometry(0.004, 0.004, 0.86, 8), "#e4e9f2", 0, 0.64, 0));
+      const tip = bit(add(THREE, g, sph(THREE, 0.012), "#fff3c4", 0, 1.08, 0));
+      tip.userData.part = "foil-tip";
+      g.traverse((o) => { o.userData.outfitBit = 1; o.userData.kit = "chars"; });
+      return g;
+    }
+    function holdFoil(THREE, parent) {
+      const foil = makeFoil(THREE);
+      foil.rotation.x = Math.PI / 2;
+      foil.position.set(-0.2, 1.02, 0.2);
+      parent.add(foil);
+      return foil;
+    }
+    function addMask(THREE, head) {
+      const mask = new THREE.Group();
+      mask.name = "chars-mask";
+      mask.position.set(0, 0.02, 0.08);
+      mask.userData.outfitBit = 1;
+      mask.userData.kit = "chars";
+      head.add(mask);
+      const bib = bit(add(THREE, mask, sph(THREE, 0.15), "#f7f8fb", 0, -0.04, 0.08));
+      bib.scale.set(1.05, 0.82, 0.42);
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 128;
+      const g = c.getContext("2d");
+      g.fillStyle = "#f4f7fb";
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = "rgba(90,110,140,0.45)";
+      g.lineWidth = 2;
+      for (let i = 8; i < 128; i += 10) {
+        g.beginPath();
+        g.moveTo(i, 0);
+        g.lineTo(i, 128);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(0, i);
+        g.lineTo(128, i);
+        g.stroke();
+      }
+      g.fillStyle = "#3d6faf";
+      g.beginPath();
+      g.ellipse(46, 58, 10, 12, 0, 0, 7);
+      g.ellipse(82, 58, 10, 12, 0, 0, 7);
+      g.fill();
+      g.strokeStyle = "#e07a96";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(64, 78, 14, 0.2, Math.PI - 0.2);
+      g.stroke();
+      const tex = new THREE.CanvasTexture(c);
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 14), new THREE.MeshLambertMaterial({ map: tex }));
+      mesh.position.set(0, -0.04, 0.12);
+      mesh.scale.set(1.1, 0.78, 0.28);
+      mesh.userData.outfitBit = 1;
+      mesh.userData.kit = "chars";
+      mask.add(mesh);
+      return mask;
+    }
     function holdRacket(THREE, hand, frameColor, gripColor) {
       const rk = makeRacket(THREE, frameColor, gripColor);
       rk.traverse((o) => { o.userData.outfitBit = 1; });
@@ -200,6 +266,7 @@
       const head = new THREE.Group();
       head.position.set(0, 1.3, 0.02);
       g.add(head);
+      g.userData.head = head;
       bit(add(THREE, head, sph(THREE, 0.2), look.fur, 0, 0, 0));
       const muzzle = bit(add(THREE, head, sph(THREE, 0.07), "#fffaf6", 0, -0.04, 0.14));
     muzzle.userData.part = "muzzle";
@@ -236,6 +303,7 @@
       const head = new THREE.Group();
       head.position.set(0, 1.28, 0.03);
       g.add(head);
+      g.userData.head = head;
       bit(add(THREE, head, sph(THREE, 0.19), look.fur, 0, 0, 0));
       const face = new THREE.Group();
       face.position.set(0, 0, 0.04);
@@ -290,6 +358,7 @@
       const head = new THREE.Group();
       head.position.set(0, 1.32, 0);
       g.add(head);
+      g.userData.head = head;
       bit(add(THREE, head, sph(THREE, 0.18), skin, 0, 0, 0));
       const cap = bit(add(THREE, head, sph(THREE, 0.195), hair, 0, 0.05, -0.02));
       cap.scale.set(1.05, 0.92, 1.02);
@@ -386,19 +455,35 @@
       });
       const hatScale = ud.hat ? ud.hat.scale.clone() : null;
       if (ud.hat) ud.hat.scale.multiplyScalar(0.5);
+      const sport = (look && look.sport) || "tennis";
       const kit = new THREE.Group();
-      kit.name = "v-tennis-wear";
+      kit.name = sport === "tennis" ? "v-tennis-wear" : "v-sport-wear";
       kit.userData.kit = "chars";
-      bit(add(THREE, kit, lathe(THREE, [[0.16, 0], [0.19, 0.1], [0.17, 0.24], [0.12, 0.34]], 40), "#fffdf8", 0, 0.88, 0));
-      const collar = bit(add(THREE, kit, new THREE.TorusGeometry(0.072, 0.014, 10, 22), "#ff5fa2", 0, 1.2, 0.05));
-      collar.rotation.x = Math.PI / 2.05;
-      const skirtGeo = lathe(THREE, [[0.17, 0.02], [0.24, -0.06], [0.32, -0.14], [0.34, -0.2]], 48);
-      pleat(skirtGeo, 0.025);
-      bit(add(THREE, kit, skirtGeo, "#fffdf8", 0, 0.98, 0));
+      if (sport === "fencing") {
+        bit(add(THREE, kit, lathe(THREE, [[0.16, 0], [0.18, 0.16], [0.15, 0.32], [0.13, 0.42]], 40), "#f7f8fb", 0, 0.78, 0));
+        const plastron = bit(add(THREE, kit, lathe(THREE, [[0.12, 0.02], [0.16, -0.08], [0.14, -0.2]], 32), "#f7f8fb", 0, 0.7, 0.02));
+        plastron.userData.part = "jacket";
+      } else if (sport === "gi") {
+        const cloth = (look && look.gi) || "#4f7fd6";
+        const belt = (look && look.belt) || "#fff4c8";
+        bit(add(THREE, kit, lathe(THREE, [[0.16, 0], [0.19, 0.12], [0.16, 0.22]], 36), cloth, 0, 0.9, 0));
+        bit(add(THREE, kit, lathe(THREE, [[0.14, 0.04], [0.16, -0.1], [0.15, -0.24]], 32), cloth, 0, 0.7, 0));
+        const sash = bit(add(THREE, kit, new THREE.CylinderGeometry(0.17, 0.17, 0.07, 18), belt, 0, 0.82, 0));
+        sash.userData.part = "belt";
+      } else {
+        bit(add(THREE, kit, lathe(THREE, [[0.16, 0], [0.19, 0.1], [0.17, 0.24], [0.12, 0.34]], 40), "#fffdf8", 0, 0.88, 0));
+        const collar = bit(add(THREE, kit, new THREE.TorusGeometry(0.072, 0.014, 10, 22), "#ff5fa2", 0, 1.2, 0.05));
+        collar.rotation.x = Math.PI / 2.05;
+        const skirtGeo = lathe(THREE, [[0.17, 0.02], [0.24, -0.06], [0.32, -0.14], [0.34, -0.2]], 48);
+        pleat(skirtGeo, 0.025);
+        bit(add(THREE, kit, skirtGeo, "#fffdf8", 0, 0.98, 0));
+      }
       princess.add(kit);
+      const sleeve = sport === "gi" ? ((look && look.gi) || "#4f7fd6") : "#fffdf8";
+      const cuff = sport === "tennis" ? "#ff5fa2" : (sport === "gi" ? ((look && look.belt) || "#fff4c8") : "#e7ebf2");
       (ud.arms || []).forEach((arm) => {
-        bit(add(THREE, arm, sph(THREE, 0.08), "#fffdf8", 0, -0.05, 0)).scale.set(1.1, 0.55, 1);
-        const band = bit(add(THREE, arm, new THREE.TorusGeometry(0.048, 0.012, 8, 18), "#ff5fa2", 0, -0.3, 0));
+        bit(add(THREE, arm, sph(THREE, 0.08), sleeve, 0, -0.05, 0)).scale.set(1.1, 0.55, 1);
+        const band = bit(add(THREE, arm, new THREE.TorusGeometry(0.048, 0.012, 8, 18), cuff, 0, -0.3, 0));
         band.rotation.x = Math.PI / 2;
       });
       const shoes = [];
@@ -412,7 +497,11 @@
         sock.userData.outfitBit = 1;
       });
       const head = ud.head;
-      if (head) {
+      if (head && sport === "fencing") addMask(THREE, head);
+      else if (head && sport === "gi") {
+        const band = bit(add(THREE, head, new THREE.TorusGeometry(0.13, 0.016, 8, 20), (look && look.belt) || "#fff4c8", 0, 0.08, 0.04));
+        band.rotation.x = Math.PI / 2.2;
+      } else if (head) {
         const band = bit(add(THREE, head, new THREE.TorusGeometry(0.13, 0.018, 8, 22), "#ff5fa2", 0, 0.1, 0.08));
         band.rotation.x = Math.PI / 2.5;
         const brim = bit(add(THREE, head, sph(THREE, 0.06), "#ff5fa2", 0, 0.08, 0.2));
@@ -420,7 +509,8 @@
       }
       if (ud.handR) {
       ud.handR.children.slice().forEach((c) => { if (!c.userData.outfitBit) c.visible = false; });
-      holdRacket(THREE, ud.handR, (look && look.frame) || "#ff5fa2", "#f6f1e8");
+      if (sport === "fencing") holdFoil(THREE, princess);
+      else if (sport !== "gi") holdRacket(THREE, ud.handR, (look && look.frame) || "#ff5fa2", "#f6f1e8");
     }
     princess.traverse((o) => {
       if (!o.isMesh || (o.userData && o.userData.outfitBit)) return;
@@ -458,11 +548,35 @@
       if (group) group.traverse((o) => { if (o.userData && o.userData.part) found.push(o.userData.part); });
       return found;
     }
+    function applySport(THREE, mesh, look) {
+      if (!look || !look.sport) return;
+      if (mesh.userData.rk) mesh.userData.rk.visible = false;
+      const g = new THREE.Group();
+      g.name = "chars-sport";
+      mesh.add(g);
+      const dressHex = (look.dress || "").replace("#", "").toLowerCase();
+      mesh.traverse((o) => {
+        if (!o.isMesh || !o.material || !o.material.color) return;
+        if (o.material.color.getHexString() === dressHex) o.visible = false;
+      });
+      if (look.sport === "fencing") {
+        bit(add(THREE, g, lathe(THREE, [[0.16, 0], [0.2, 0.14], [0.18, 0.32], [0.16, 0.46]], 32), "#f7f8fb", 0, 0.7, 0));
+        if (mesh.userData.head) addMask(THREE, mesh.userData.head);
+        holdFoil(THREE, mesh);
+      } else if (look.sport === "gi") {
+        const cloth = look.gi || look.dress || "#4f7fd6";
+        bit(add(THREE, g, lathe(THREE, [[0.16, 0], [0.2, 0.1], [0.17, 0.2]], 32), cloth, 0, 0.86, 0));
+        bit(add(THREE, g, lathe(THREE, [[0.14, 0.08], [0.16, -0.08], [0.15, -0.22]], 28), cloth, 0, 0.62, 0));
+        const sash = bit(add(THREE, g, new THREE.CylinderGeometry(0.18, 0.18, 0.07, 18), look.belt || "#fff4c8", 0, 0.8, 0));
+        sash.userData.part = "belt";
+      }
+    }
     function character(look) {
       const kind = (look && (look.species || look.kind)) || "friend";
       const mesh = kind === "bunny" ? makeBunny(THREE, look) : kind === "fox" ? makeFox(THREE, look) : makeFriend(THREE, look);
       if (look && look.id) mesh.name = "opp-" + look.id;
       mesh.userData.look = look;
+      applySport(THREE, mesh, look);
       mesh.traverse((o) => { o.userData.kit = "chars"; });
       return mesh;
     }
@@ -475,6 +589,7 @@
       sculptHair: function (head, hex) { return sculptHair(THREE, head, hex); },
       restorePrincess: restorePrincess,
       racket: function (hand, frame, grip) { return holdRacket(THREE, hand, frame, grip); },
+      foil: function (hand) { return holdFoil(THREE, hand); },
       meshCount: meshCount,
       parts: parts
     };

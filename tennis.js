@@ -3,11 +3,7 @@
    real scoring, a ball-follow camera, and a clearer court. */
 (function () {
   const POINTS = ["Love", "15", "30", "40"];
-  const OPPONENTS = [
-    { id: "lila", name: "Lila", kind: "princess", line: "Cheers every rally", dress: "#5ec8ff", trim: "#fff4a8", band: "#ff5fa2", skin: "#ffdcc6" },
-    { id: "pip", name: "Pip", kind: "bunny", line: "Hops to every ball", dress: "#ff8eb4", trim: "#ffffff", band: "#7ec8ff", fur: "#f7f4ef", inner: "#f3a0b8" },
-    { id: "fern", name: "Fern", kind: "fox", line: "Loves a cross-court", dress: "#7dce6a", trim: "#ffe08a", band: "#ff8a3d", fur: "#e07a32", inner: "#fff6ea" }
-  ];
+  const OPPONENTS = window.PEMatch.looks;
 
   function clip(text) {
     const s = String(text || "");
@@ -358,30 +354,11 @@
     pennants.name = "v-tennis-pennants";
         arena.add(crowd, pennants);
   }
-  function ensureBar() {
-    let el = document.getElementById("v-tennis-bar");
-    if (el) return el;
-    el = document.createElement("div");
-    el.id = "v-tennis-bar";
-    el.style.cssText = "position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:62;display:none;align-items:center;gap:18px;min-width:280px;padding:8px 18px;background:#fffaf2;border:4px solid #2f6b45;border-radius:18px;font:800 20px Trebuchet MS,sans-serif;color:#234028;box-shadow:0 4px 0 rgba(0,0,0,.12)";
-    document.body.appendChild(el);
-    return el;
-  }
   function paintBar(m) {
-    const el = ensureBar();
-    const hud = document.getElementById("a35-hud");
-    const on = hud && !hud.classList.contains("hidden") && m && !m.over;
-    el.style.display = on ? "flex" : "none";
-    if (!m) return;
-    const you = m.adv === "you" ? "Ad" : POINTS[Math.min(3, m.you)];
-    const opp = m.adv === "opp" ? "Ad" : POINTS[Math.min(3, m.opp)];
-    const mid = m.you >= 3 && m.opp >= 3 && !m.adv ? "Deuce" : "Games " + m.youG + "–" + m.oppG;
-    el.innerHTML = "<span>You: " + you + "</span><span style=\"color:#2f6b45\">" + mid + "</span><span>" + (m.name || "Opp") + ": " + opp + "</span>";
+    window.PEMatch.paintTennis(m);
   }
   function recapHtml(m) {
-    const rows = (m.log || []).slice(-6).map((row) => "<li>" + clip(row.cause) + "</li>").join("");
-    const title = m.winner === "you" ? "You won the match" : m.name + " took the match";
-    return "<div id=\"v-tennis-recap\" style=\"margin-top:8px;text-align:left\"><p style=\"font-weight:800\">" + title + " " + m.youG + "–" + m.oppG + "</p><ul style=\"margin:6px 0 0 18px\">" + rows + "</ul></div>";
+    return window.PEMatch.tennisRecap(m);
   }
 
   function boot() {
@@ -406,9 +383,7 @@
       if (state._stockBunny) state._stockBunny.visible = false;
       const PE = window.PrincessExplorer;
       const bag = PE && PE.state ? PE.state() : null;
-      const prev = bag && bag.tennisOpp;
-      const idx = typeof prev === "number" ? (prev + 1) % OPPONENTS.length : 0;
-      if (bag) bag.tennisOpp = idx;
+      const idx = window.PEMatch.rotate(bag, "tennisOpp");
       const actor = roster && roster[idx];
       state.actor = actor || state.bunny;
       if (roster) roster.forEach((mesh, i) => { mesh.visible = i === idx; });
@@ -492,16 +467,15 @@
       }
       if (state.bSwing > 0) state.bSwing -= dt;
       const ball = state.ball;
-      if (state.letT > 0) {
-        state.letT -= dt;
+      if (window.PEMatch.holdLet(state, dt)) {
         if (shell.say && state.letT > 0.55) shell.say(clip("Let. Replay the serve"), 400);
         paintBar(m);
         return;
       }
-      if (!state.fl) {
-        state.wait = (state.wait == null ? 1 : state.wait) - dt;
+      const turn = window.PEMatch.holdWait(state, dt, m.over);
+      if (turn !== "live") {
         if (state.ring) state.ring.visible = false;
-        if (state.wait <= 0 && !m.over) game.serve(state, shell);
+        if (turn === "serve") game.serve(state, shell);
         if (ball && actor) {
           ball.position.set(actor.position.x + 0.35, state.toss > 0 ? 1.6 : 1.15, -7.8);
           if (state.shadow) state.shadow.position.set(ball.position.x, 0.06, ball.position.z);
@@ -634,22 +608,9 @@
       }, 30);
     };
     game.cam = function (state, shell) {
-      const ball = state.ball && state.ball.position;
-      const player = shell && shell.P;
-      const x = player ? player.x * 0.55 : (ball ? ball.x * 0.3 : 0);
-      const z = player ? player.z + 3.4 : 11.5;
-      const lookX = ball ? ball.x * 0.45 : 0;
-      const lookZ = ball ? ball.z : 0;
-      return [x, 3.5, z, lookX, 1.2, lookZ];
+      return window.PEMatch.tennisCam(state, shell);
     };
-    if (window.PESports && !window.PESports._tennisWrap) {
-      const close = window.PESports.close;
-      window.PESports.close = function () {
-        if (window.PrincessExplorer.chars) window.PrincessExplorer.chars.restorePrincess();
-        return close.apply(this, arguments);
-      };
-      window.PESports._tennisWrap = 1;
-    }
+    window.PEMatch.watchClose();
   }
   window.PETennisRules = { freshMatch, scorePoint, pointText, statusLine, opponentReturns, clip, OPPONENTS };
   if (document.readyState === "complete") boot();
