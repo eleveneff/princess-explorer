@@ -43,15 +43,21 @@ const result = await page.evaluate(() => {
   const built = looks.map((look) => {
     const group = chars.character(look);
     const face = chars.parts(group);
-    return { id: look.id, name: group && group.name, draws: chars.meshCount(group), face: face };
+    let bare = 0;
+    group.traverse((o) => { if (o.isMesh && o.userData.kit !== "chars") bare += 1; });
+    return { id: look.id, name: group && group.name, draws: chars.meshCount(group), face: face, bare: bare };
   });
   return { coinsBefore: coins, coinsAfter: window.PrincessExplorer.state().score, built };
 });
+const tennisSrc = fs.readFileSync(path.join(root, "tennis.js"), "utf8");
+const handBuilt = /function\s+(makeBunny|makeFox|makeFriend|cuteEyes|legsOf|armsOf|wearPrincess)\b/.test(tennisSrc) || /\b(tennisBit|_tennisOn)\b/.test(tennisSrc);
+check("tennis does not build a character mesh by hand", !handBuilt);
 const budget = 90;
 check("the kit is on the explorer", result && !result.missing);
 (result.built || []).forEach((row) => {
   check(row.id + " is a group inside the draw budget", row.draws > 0 && row.draws <= budget, String(row.draws));
   check(row.id + " has eyes, a smile, and blush", row.face.includes("eye") && row.face.includes("smile") && row.face.includes("blush"), row.face.join(","));
+  check(row.id + " meshes come from the kit", row.bare === 0, String(row.bare));
 });
 check("Pip has a muzzle", result.built && result.built[1].face.includes("muzzle"));
 check("Fern has a muzzle", result.built && result.built[2].face.includes("muzzle"));

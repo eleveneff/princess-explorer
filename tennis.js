@@ -267,7 +267,7 @@
       }
       if (state.ball) {
         state.ball.name = "v-tennis-ball";
-        state.ball.geometry = new THREE.SphereGeometry(0.24, 28, 20);
+        state.ball.geometry = new THREE.SphereGeometry(0.32, 28, 20);
         state.ball.material = new THREE.MeshLambertMaterial({ map: ballTex(THREE) });
       }
       if (!state.trail || !state.trail.length) {

@@ -6,6 +6,7 @@
     }
     function add(THREE, parent, geo, color, x, y, z) {
       const mesh = new THREE.Mesh(geo, lambert(THREE, color));
+      mesh.userData.kit = "chars";
       mesh.position.set(x, y, z);
       parent.add(mesh);
       return mesh;
@@ -76,8 +77,8 @@
     }
     function holdRacket(THREE, hand, frameColor, gripColor) {
       const rk = makeRacket(THREE, frameColor, gripColor);
-      rk.traverse((o) => { o.userData.tennisBit = 1; });
-      rk.userData.tennisBit = 1;
+      rk.traverse((o) => { o.userData.outfitBit = 1; });
+      rk.userData.outfitBit = 1;
       rk.rotation.z = -0.35;
       hand.add(rk);
       return rk;
@@ -110,7 +111,8 @@
       return tex;
     }
     function bit(mesh) {
-      mesh.userData.tennisBit = 1;
+      mesh.userData.outfitBit = 1;
+      mesh.userData.kit = "chars";
       return mesh;
     }
     function legsOf(THREE, g, skin, sock, shoe, stripe) {
@@ -312,7 +314,7 @@
     function wearPrincess(THREE, look) {
       const princess = window.PrincessExplorer && window.PrincessExplorer.princess;
       const ud = princess && princess.userData;
-      if (!princess || !ud || !ud.mats || ud._tennisOn) return;
+      if (!princess || !ud || !ud.mats || ud._outfitOn) return;
       const mats = ud.mats;
       const hide = new Set([mats.main, mats.trim, mats.cape, mats.belt, mats.boot, mats.cuff, mats.bow].filter(Boolean));
       const saved = [];
@@ -336,6 +338,7 @@
       if (ud.hat) ud.hat.scale.multiplyScalar(0.5);
       const kit = new THREE.Group();
       kit.name = "v-tennis-wear";
+      kit.userData.kit = "chars";
       bit(add(THREE, kit, lathe(THREE, [[0.16, 0], [0.19, 0.1], [0.17, 0.24], [0.12, 0.34]], 40), "#fffdf8", 0, 0.88, 0));
       const collar = bit(add(THREE, kit, new THREE.TorusGeometry(0.072, 0.014, 10, 22), "#ff5fa2", 0, 1.2, 0.05));
       collar.rotation.x = Math.PI / 2.05;
@@ -356,7 +359,7 @@
       const shoe = bit(add(THREE, boot.parent, sph(THREE, 0.09), "#f7f8fb", boot.position.x, boot.position.y + 0.03, boot.position.z + 0.02));
       shoe.scale.set(1.2, 0.55, 1.7);
       const sock = bit(add(THREE, boot.parent, new THREE.CylinderGeometry(0.055, 0.05, 0.16, 16), "#ffffff", boot.position.x, boot.position.y + 0.16, boot.position.z));
-        sock.userData.tennisBit = 1;
+        sock.userData.outfitBit = 1;
       });
       const head = ud.head;
       if (head) {
@@ -366,31 +369,31 @@
         brim.scale.set(1.35, 0.2, 0.6);
       }
       if (ud.handR) {
-      ud.handR.children.slice().forEach((c) => { if (!c.userData.tennisBit) c.visible = false; });
+      ud.handR.children.slice().forEach((c) => { if (!c.userData.outfitBit) c.visible = false; });
       holdRacket(THREE, ud.handR, (look && look.frame) || "#ff5fa2", "#f6f1e8");
     }
     princess.traverse((o) => {
-      if (!o.isMesh || (o.userData && o.userData.tennisBit)) return;
+      if (!o.isMesh || (o.userData && o.userData.outfitBit)) return;
       const p = o.geometry && o.geometry.parameters;
       const hex = o.material && o.material.color && o.material.color.getHexString();
       if (p && p.radius > 0.15 && p.tube && (hex === "ff4fa0" || hex === "ff5fa2")) o.visible = false;
     });
       const braidWas = ud.braid ? ud.braid.visible : false;
       if (ud.braid) ud.braid.visible = false;
-      ud._tennisOn = { saved, hat: ud.hat, hatScale, kit, braid: ud.braid, braidWas };
+      ud._outfitOn = { saved, hat: ud.hat, hatScale, kit, braid: ud.braid, braidWas };
     }
     function restorePrincess() {
       const princess = window.PrincessExplorer && window.PrincessExplorer.princess;
-      const pack = princess && princess.userData && princess.userData._tennisOn;
+      const pack = princess && princess.userData && princess.userData._outfitOn;
       if (!pack) return;
       pack.saved.forEach((o) => { o.visible = true; });
       if (pack.hat && pack.hatScale) pack.hat.scale.copy(pack.hatScale);
       if (pack.kit && pack.kit.parent) pack.kit.parent.remove(pack.kit);
       if (pack.braid) pack.braid.visible = pack.braidWas !== false;
       const drop = [];
-      princess.traverse((o) => { if (o.userData && o.userData.tennisBit) drop.push(o); });
+      princess.traverse((o) => { if (o.userData && o.userData.outfitBit) drop.push(o); });
       drop.forEach((o) => { if (o.parent) o.parent.remove(o); });
-      princess.userData._tennisOn = null;
+      princess.userData._outfitOn = null;
     }
 
     function meshCount(group) {
@@ -408,6 +411,7 @@
       const mesh = kind === "bunny" ? makeBunny(THREE, look) : kind === "fox" ? makeFox(THREE, look) : makeFriend(THREE, look);
       if (look && look.id) mesh.name = "opp-" + look.id;
       mesh.userData.look = look;
+      mesh.traverse((o) => { o.userData.kit = "chars"; });
       return mesh;
     }
     return {
