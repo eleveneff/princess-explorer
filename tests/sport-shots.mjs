@@ -89,7 +89,7 @@ async function shoot(id, dir) {
       const mask = mesh.getObjectByName("chars-mask");
       if (mask) {
         mask.rotation.x = name === "fern" ? -0.7 : 0;
-        mask.position.set(0, name === "fern" ? 0.08 : 0.12, name === "fern" ? 0.04 : 0.1);
+        mask.position.set(0, name === "fern" ? 0.14 : 0, name === "fern" ? -0.02 : 0.06);
       }
       const p = mesh.getWorldPosition(new PE.gfx43.THREE.Vector3());
       PE.camera.position.set(p.x + 1.1, p.y + 1.35, p.z + 2.1);
@@ -115,6 +115,10 @@ async function shoot(id, dir) {
       if (spark) { spark.visible = true; spark.position.set(0, 1.3, 0); }
       const line = arena.getObjectByName("v-fence-line");
       if (line) { line.material.color.set("#fff6c8"); line.material.emissive.set("#ffe14a"); }
+      if (window.PEMatch) {
+        PEMatch.setMask(princess, false);
+        PEMatch.setMask(opp, false);
+      }
       PE.camera.position.set(origin.x + 5.1, 2.05, origin.z);
       PE.camera.lookAt(origin.x, 1.2, origin.z);
     } else {

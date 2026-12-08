@@ -82,6 +82,7 @@
     };
     game.update = function (state, dt, input, shell) {
       const M = window.PEMatch;
+      if (M.parkScene) M.parkScene();
       const session = state.session || (state.session = freshSession("Lila"));
       const s = shell.P;
       shell.face(Math.PI, dt * 6);

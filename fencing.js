@@ -112,6 +112,7 @@
     };
     game.update = function (state, dt, input, shell) {
       const M = window.PEMatch;
+      if (M.parkScene) M.parkScene();
       const m = state.match || (state.match = freshBout("Lila"));
       const s = shell.P;
       const hud = document.getElementById("a35-hud");

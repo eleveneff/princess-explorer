@@ -521,6 +521,7 @@
     const biscuit = new THREE.MeshLambertMaterial({ color: "#e6c08a" });
     const biscuitEar = new THREE.MeshLambertMaterial({ color: "#c9844a" });
     const portraitMat = new THREE.MeshLambertMaterial({ map: tex(THREE, portraitCanvas(0)) });
+    const gardenMat = new THREE.MeshBasicMaterial({ map: tex(THREE, artCanvas()) });
 
     root = new THREE.Group();
     root.name = "v53-inside";
@@ -532,7 +533,7 @@
     secretG = new THREE.Group();
     root.add(downG, upG, stairG, secretG);
 
-    const mats = { plaster: plaster, stone: stone, rug: rugMat, wood: wood, woodDark: woodDark, gold: gold, cloth: clothMat, glass: glass, green: green, red: red, cream: cream, pink: pink, biscuit: biscuit, biscuitEar: biscuitEar, portrait: portraitMat };
+    const mats = { plaster: plaster, stone: stone, rug: rugMat, wood: wood, woodDark: woodDark, gold: gold, cloth: clothMat, glass: glass, green: green, red: red, cream: cream, pink: pink, biscuit: biscuit, biscuitEar: biscuitEar, portrait: portraitMat, garden: gardenMat };
     const bags = { down: {}, up: {}, stair: {}, secret: {} };
     function add(which, mat, item) {
       (bags[which][mat] = bags[which][mat] || []).push(item);
@@ -644,31 +645,35 @@
     box("up", "stone", 0, FLOOR + 0.9, 20.75, 13.2, 0.12, 0.22);
     box("up", "stone", -6.5, FLOOR + 0.9, 17.6, 0.22, 0.12, 6.2);
     box("up", "stone", 6.5, FLOOR + 0.9, 17.6, 0.22, 0.12, 6.2);
-    const pot = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.12, 0.28, 8), stone, 6);
-    const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.015, 0.02, 0.42, 5), green, 6);
-    const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(0.055, 0.16, 4), green, 12);
-    const blooms = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 7, 6), pink, 6);
-    const potD = new THREE.Object3D();
-    [[-5.6, 16.2], [-2.2, 20.2], [2.4, 20.2], [5.6, 16.4], [-5.4, 19.6], [5.2, 19.4]].forEach((p, i) => {
-      potD.position.set(p[0], FLOOR + 0.22, p[1]);
-      potD.rotation.set(0, 0, 0);
-      potD.scale.set(1, 1, 1);
-      potD.updateMatrix();
-      pot.setMatrixAt(i, potD.matrix);
-      potD.position.y = FLOOR + 0.58;
-      potD.updateMatrix();
-      stems.setMatrixAt(i, potD.matrix);
-      potD.position.y = FLOOR + 0.82;
-      potD.updateMatrix();
-      blooms.setMatrixAt(i, potD.matrix);
-      [-0.9, 0.9].forEach((tilt, k) => {
-        potD.position.set(p[0], FLOOR + 0.62, p[1]);
-        potD.rotation.set(0, 0, tilt);
+    function plantPots(parent, spots) {
+      const n = spots.length;
+      const pot = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.12, 0.28, 8), stone, n);
+      const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.015, 0.02, 0.42, 5), green, n);
+      const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(0.055, 0.16, 4), green, n * 2);
+      const blooms = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 7, 6), pink, n);
+      const potD = new THREE.Object3D();
+      spots.forEach((p, i) => {
+        potD.position.set(p.x, p.y + 0.22, p.z);
+        potD.rotation.set(0, 0, 0);
+        potD.scale.set(1, 1, 1);
         potD.updateMatrix();
-        leaves.setMatrixAt(i * 2 + k, potD.matrix);
+        pot.setMatrixAt(i, potD.matrix);
+        potD.position.y = p.y + 0.58;
+        potD.updateMatrix();
+        stems.setMatrixAt(i, potD.matrix);
+        potD.position.y = p.y + 0.82;
+        potD.updateMatrix();
+        blooms.setMatrixAt(i, potD.matrix);
+        [-0.9, 0.9].forEach((tilt, k) => {
+          potD.position.set(p.x, p.y + 0.62, p.z);
+          potD.rotation.set(0, 0, tilt);
+          potD.updateMatrix();
+          leaves.setMatrixAt(i * 2 + k, potD.matrix);
+        });
       });
-    });
-    upG.add(pot, stems, leaves, blooms);
+      parent.add(pot, stems, leaves, blooms);
+    }
+    plantPots(upG, [[-5.6, 16.2], [-2.2, 20.2], [2.4, 20.2], [5.6, 16.4], [-5.4, 19.6], [5.2, 19.4]].map((p) => ({ x: p[0], y: FLOOR, z: p[1] })));
 
     plane("down", "cloth", 0, 2.6, 3.55, 3.2, 3.4, 0, 0, 0.333);
     plane("down", "cloth", -15.2, 2.5, 3.45, 2.6, 3.1, 0, 0.333, 0.666);
@@ -713,16 +718,25 @@
     }
     stairG.add(balusters);
 
-    function chandelier(which, x, y, z) {
-      cyl(which, "gold", x, y + 0.55, z, 0.025, 0.025, 0.85, 6);
-      cyl(which, "gold", x, y, z, 0.58, 0.58, 0.07, 14);
+    function lightBits(x, y, z) {
+      const gold = [
+        { kind: "cyl", x: x, y: y + 0.55, z: z, rt: 0.025, rb: 0.025, h: 0.85, seg: 6 },
+        { kind: "cyl", x: x, y: y, z: z, rt: 0.58, rb: 0.58, h: 0.07, seg: 14 }
+      ];
+      const cream = [];
       for (let i = 0; i < 6; i++) {
         const a = i / 6 * Math.PI * 2;
         const cx = x + Math.cos(a) * 0.48;
         const cz = z + Math.sin(a) * 0.48;
-        cyl(which, "cream", cx, y + 0.16, cz, 0.045, 0.045, 0.28, 6);
-        add(which, "gold", { kind: "sph", x: cx, y: y + 0.34, z: cz, r: 0.055, seg: 6 });
+        cream.push({ kind: "cyl", x: cx, y: y + 0.16, z: cz, rt: 0.045, rb: 0.045, h: 0.28, seg: 6 });
+        gold.push({ kind: "sph", x: cx, y: y + 0.34, z: cz, r: 0.055, seg: 6 });
       }
+      return { gold: gold, cream: cream };
+    }
+    function chandelier(which, x, y, z) {
+      const bits = lightBits(x, y, z);
+      bits.gold.forEach((it) => add(which, "gold", it));
+      bits.cream.forEach((it) => add(which, "cream", it));
     }
     chandelier("down", 0, 4.15, 8.4);
     chandelier("down", -11, 4.05, 8);
@@ -1177,6 +1191,17 @@
     root.traverse((o) => { if (o.isMesh) o.userData.v51floor = 1; });
     secretG.visible = secret;
     upG.visible = owned();
+    PE.rooms = {
+      drop: function (parent, matName, items) { return mergeAdd(THREE, parent, items, mats[matName]); },
+      light: function (parent, x, y, z) {
+        const bits = lightBits(x, y, z);
+        mergeAdd(THREE, parent, bits.gold, mats.gold);
+        mergeAdd(THREE, parent, bits.cream, mats.cream);
+      },
+      flowers: plantPots,
+      sign: function (line, sub) { return tex(THREE, signCanvas(line, sub)); },
+      garden: gardenMat
+    };
   }
 
   function hideOld(group) {

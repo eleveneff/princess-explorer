@@ -97,12 +97,12 @@
     function addMask(THREE, head) {
       const mask = new THREE.Group();
       mask.name = "chars-mask";
-      mask.position.set(0, 0.12, 0.1);
+      mask.position.set(0, 0.02, 0.02);
       mask.userData.outfitBit = 1;
       mask.userData.kit = "chars";
       head.add(mask);
-      const bib = bit(add(THREE, mask, sph(THREE, 0.14), "#f4f7fb", 0, -0.1, 0.16));
-      bib.scale.set(1.15, 1.05, 0.32);
+      const bib = bit(add(THREE, mask, sph(THREE, 0.17), "#f4f7fb", 0, 0.0, 0.1));
+      bib.scale.set(1.25, 1.35, 0.9);
       const c = document.createElement("canvas");
       c.width = 128;
       c.height = 128;
@@ -134,8 +134,8 @@
       const tex = new THREE.CanvasTexture(c);
       if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 14), new THREE.MeshLambertMaterial({ map: tex }));
-      mesh.position.set(0, -0.1, 0.2);
-      mesh.scale.set(1.2, 1.08, 0.36);
+      mesh.position.set(0, 0.01, 0.11);
+      mesh.scale.set(1.2, 1.3, 0.88);
       mesh.renderOrder = 2;
       mesh.userData.outfitBit = 1;
       mesh.userData.kit = "chars";
