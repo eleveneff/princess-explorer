@@ -131,10 +131,12 @@
       const spark = state.dyn && state.dyn.parent && state.dyn.parent.userData.spark;
       if (spark) spark.visible = state.flash > 0;
       state.flash = Math.max(0, (state.flash || 0) - dt);
-      const glow = state.dyn && state.dyn.parent && state.dyn.parent.userData.scoreLamp;
-      if (glow && glow.material) {
+      const bulbs = state.dyn && state.dyn.parent && state.dyn.parent.userData.scoreLamps;
+      if (bulbs) {
         state.lampT = Math.max(0, (state.lampT || 0) - dt);
-        glow.material.emissiveIntensity = state.lampT > 0 ? 1.6 : 0.15;
+        const hot = state.lampT > 0;
+        if (bulbs.red && bulbs.red.material) bulbs.red.material.emissiveIntensity = hot && state.lampWho === "opp" ? 1.8 : 0.15;
+        if (bulbs.green && bulbs.green.material) bulbs.green.material.emissiveIntensity = hot && state.lampWho === "you" ? 1.8 : 0.15;
       }
       const arm = shell.rArm && shell.rArm();
       if (state.mode === "bow") {
@@ -193,11 +195,8 @@
         state.wait = 0.85;
         state.flash = 0.22;
         M.lamp("v-fence-bar");
-        const glow = state.dyn && state.dyn.parent && state.dyn.parent.userData.scoreLamp;
-        if (glow && glow.material) {
-          glow.material.emissiveIntensity = 1.6;
-          state.lampT = 0.28;
-        }
+        state.lampWho = who;
+        state.lampT = 0.28;
         if (spark) {
           spark.visible = true;
           spark.position.set(0, 1.25, (s.z + (actor ? actor.position.z : 0)) * 0.5);

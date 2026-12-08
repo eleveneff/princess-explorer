@@ -1206,6 +1206,14 @@
       flowers: plantPots,
       sign: function (line, sub) { return tex(THREE, signCanvas(line, sub)); },
       garden: gardenMat,
+      portrait: portraitMat,
+      lantern: function (parent, x, y, z, tone) {
+        const mat = (tone === "red" ? mats.red : mats.paper).clone();
+        mat.emissive = new THREE.Color(tone === "red" ? "#ff8a8a" : "#ffe0b0");
+        mat.emissiveIntensity = 0.75;
+        mergeAdd(THREE, parent, [{ kind: "sph", x: x, y: y, z: z, r: 0.28, seg: 14 }], mat);
+        mergeAdd(THREE, parent, [{ kind: "cyl", x: x, y: y + 0.32, z: z, rt: 0.03, rb: 0.03, h: 0.4, seg: 6 }], mats.gold);
+      },
       arch: function (parent, x, y, z) {
         mergeAdd(THREE, parent, [
           { kind: "box", x: x, y: y - 0.55, z: z, w: 0.1, h: 0.08, d: 1.55 },

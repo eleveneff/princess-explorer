@@ -166,8 +166,8 @@
     if (!root) return;
     const mask = root.getObjectByName("chars-mask");
     if (!mask) return;
-    mask.rotation.x = up ? -0.8 : 0;
-    mask.position.set(0, up ? 0.12 : 0.0, up ? -0.04 : 0.0);
+    mask.rotation.x = up ? -0.85 : 0;
+    mask.position.set(0, up ? 0.14 : 0.0, up ? -0.06 : 0.0);
   }
   function watchClose() {
     const sports = window.PESports;
@@ -415,36 +415,51 @@
         box(0, 4.55, -4, 21, 0.2, 0.28), box(0, 4.55, 0, 21, 0.2, 0.28), box(0, 4.55, 4, 21, 0.2, 0.28),
         box(-7.2, 0.36, 0, 1.5, 0.1, 8.4), box(-7.2, 0.86, 0, 1.5, 0.1, 8.4)
       ]);
-      if (kind !== "dojo") R.drop(arena, "rug", [box(-4.2, 0.18, 0, 3.2, 0.04, 8)]);
-      R.drop(arena, "cloth", [
-        plane(-10.72, 2.7, -5.2, 2.2, 2.6, Math.PI / 2, 0, 0.333),
-        plane(-10.72, 2.7, 5.2, 2.2, 2.6, Math.PI / 2, 0.333, 0.666)
-      ]);
-      if (kind === "dojo") {
-        [-2.2, 2.2].forEach((z) => {
-          if (R.garden) {
-            const view = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.5), R.garden);
-            view.position.set(-10.86, 2.35, z);
-            view.rotation.y = Math.PI / 2;
-            arena.add(view);
-          }
-          R.drop(arena, "paper", [
-            { kind: "box", x: -10.78, y: 2.35, z: z, w: 0.04, h: 1.55, d: 0.04 },
-            { kind: "box", x: -10.78, y: 2.35, z: z - 0.55, w: 0.05, h: 1.55, d: 0.06 },
-            { kind: "box", x: -10.78, y: 2.35, z: z + 0.55, w: 0.05, h: 1.55, d: 0.06 },
-            { kind: "box", x: -10.78, y: 1.7, z: z, w: 0.05, h: 0.06, d: 1.2 },
-            { kind: "box", x: -10.78, y: 3.0, z: z, w: 0.05, h: 0.06, d: 1.2 }
-          ]);
-        });
+      if (kind !== "dojo") {
+        R.drop(arena, "rug", [box(-4.2, 0.18, 0, 3.2, 0.04, 8)]);
+        R.drop(arena, "cloth", [
+          plane(-10.72, 2.7, -5.2, 2.2, 2.6, Math.PI / 2, 0, 0.333),
+          plane(-10.72, 2.7, 5.2, 2.2, 2.6, Math.PI / 2, 0.333, 0.666)
+        ]);
+      } else {
+        if (R.garden) {
+          const painting = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.7), R.garden);
+          painting.position.set(-10.74, 2.55, -4.8);
+          painting.rotation.y = Math.PI / 2;
+          arena.add(painting);
+        }
+        if (R.portrait) {
+          const scroll = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.1), R.portrait);
+          scroll.position.set(-10.74, 2.45, 4.8);
+          scroll.rotation.y = Math.PI / 2;
+          arena.add(scroll);
+        }
         R.drop(arena, "paper", [
-          { kind: "cyl", x: -1.6, y: 3.7, z: -2.4, rt: 0.28, rb: 0.22, h: 0.46, seg: 10 },
-          { kind: "cyl", x: 1.8, y: 3.7, z: 2.6, rt: 0.28, rb: 0.22, h: 0.46, seg: 10 }
+          plane(-10.8, 2.35, -2.3, 1.55, 1.45, Math.PI / 2, 0, 1)
         ]);
-        R.drop(arena, "gold", [
-          { kind: "cyl", x: -1.6, y: 4.05, z: -2.4, rt: 0.04, rb: 0.04, h: 0.55, seg: 6 },
-          { kind: "cyl", x: 1.8, y: 4.05, z: 2.6, rt: 0.04, rb: 0.04, h: 0.55, seg: 6 }
+        R.drop(arena, "woodDark", [
+          { kind: "box", x: -10.76, y: 2.35, z: -2.3, w: 0.04, h: 1.5, d: 0.04 },
+          { kind: "box", x: -10.76, y: 2.35, z: -2.85, w: 0.05, h: 1.5, d: 0.05 },
+          { kind: "box", x: -10.76, y: 2.35, z: -1.75, w: 0.05, h: 1.5, d: 0.05 },
+          { kind: "box", x: -10.76, y: 1.65, z: -2.3, w: 0.05, h: 0.05, d: 1.2 },
+          { kind: "box", x: -10.76, y: 3.05, z: -2.3, w: 0.05, h: 0.05, d: 1.2 },
+          { kind: "box", x: -10.78, y: 2.35, z: 2.3 - 0.85, w: 0.08, h: 1.6, d: 0.08 },
+          { kind: "box", x: -10.78, y: 2.35, z: 2.3 + 0.85, w: 0.08, h: 1.6, d: 0.08 },
+          { kind: "box", x: -10.78, y: 1.55, z: 2.3, w: 0.08, h: 0.08, d: 1.8 },
+          { kind: "box", x: -10.78, y: 3.15, z: 2.3, w: 0.08, h: 0.08, d: 1.8 }
         ]);
-      } else if (R.arch) {
+        if (R.garden) {
+          const open = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.45), R.garden);
+          open.position.set(-10.84, 2.35, 2.3);
+          open.rotation.y = Math.PI / 2;
+          arena.add(open);
+        }
+        if (R.lantern) {
+          R.lantern(arena, -1.4, 3.55, -2.2, "red");
+          R.lantern(arena, 1.6, 3.55, 2.4, "cream");
+        }
+      }
+      if (kind !== "dojo" && R.arch) {
         R.arch(arena, -10.78, 2.55, -2.4);
         R.arch(arena, -10.78, 2.55, 2.6);
       }
@@ -455,7 +470,9 @@
         arena.add(board);
       }
       if (kind !== "dojo") R.light(arena, 0, 3.35, -0.4);
-      R.flowers(arena, [{ x: -8.6, y: 0, z: -7.2 }, { x: 8.2, y: 0, z: -7.2 }, { x: -8.6, y: 0, z: 7.2 }]);
+      R.flowers(arena, kind === "dojo"
+        ? [{ x: -9.1, y: 0, z: 2.3 }, { x: -8.6, y: 0, z: -6.8 }, { x: -8.6, y: 0, z: 6.8 }]
+        : [{ x: -8.6, y: 0, z: -7.2 }, { x: 8.2, y: 0, z: -7.2 }, { x: -8.6, y: 0, z: 7.2 }]);
       if (R.topiary) R.topiary(arena, [{ x: -8.8, y: 0, z: -3.2 }, { x: -8.8, y: 0, z: 3.4 }, { x: 8.6, y: 0, z: 4.8 }]);
     }
     placeBears(THREE, arena, "bench");
@@ -463,17 +480,15 @@
     warm.position.set(0, 3.5, 0);
     arena.add(warm);
     if (kind === "fence") {
-      const lampMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.18), new THREE.MeshLambertMaterial({ color: "#fffaf2", emissive: "#ffe14a", emissiveIntensity: 0.15 }));
-      lampMesh.position.set(2.15, 0.55, 3.6);
-      if (R && R.sign) {
-        const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.28), new THREE.MeshLambertMaterial({ map: R.sign("Lamp", "") }));
-        tag.position.set(2.15, 0.95, 3.6);
-        tag.rotation.y = Math.PI / 2;
-        arena.add(tag);
-      }
-      lampMesh.name = "v-fence-lamp";
-      arena.add(lampMesh);
-      arena.userData.scoreLamp = lampMesh;
+      if (R) R.drop(arena, "woodDark", [{ kind: "cyl", x: 1.45, y: 0.55, z: 4.7, rt: 0.055, rb: 0.08, h: 1.05, seg: 8 }]);
+      const red = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshLambertMaterial({ color: "#e24b6a", emissive: "#e24b6a", emissiveIntensity: 0.15 }));
+      const green = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshLambertMaterial({ color: "#3ddc84", emissive: "#3ddc84", emissiveIntensity: 0.15 }));
+      red.position.set(1.45, 1.18, 4.7);
+      green.position.set(1.45, 0.96, 4.7);
+      red.name = "v-fence-red";
+      green.name = "v-fence-green";
+      arena.add(red, green);
+      arena.userData.scoreLamps = { red: red, green: green };
     }
     if (kind === "dojo") {
       const pad = [];

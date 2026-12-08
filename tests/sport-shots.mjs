@@ -88,8 +88,8 @@ async function shoot(id, dir) {
       arena.userData.roster.forEach((m) => { m.visible = m === mesh; });
       const mask = mesh.getObjectByName("chars-mask");
       if (mask) {
-        mask.rotation.x = name === "fern" ? -0.8 : 0;
-        mask.position.set(0, name === "fern" ? 0.12 : 0, name === "fern" ? -0.04 : 0);
+        mask.rotation.x = name === "fern" ? -0.85 : 0;
+        mask.position.set(0, name === "fern" ? 0.14 : 0, name === "fern" ? -0.06 : 0);
       }
       const p = mesh.getWorldPosition(new PE.gfx43.THREE.Vector3());
       PE.camera.position.set(p.x + 1.1, p.y + 1.35, p.z + 2.1);
@@ -119,8 +119,8 @@ async function shoot(id, dir) {
         PEMatch.setMask(princess, false);
         PEMatch.setMask(opp, false);
       }
-      PE.camera.position.set(origin.x + 5.1, 2.05, origin.z);
-      PE.camera.lookAt(origin.x, 1.2, origin.z);
+      PE.camera.position.set(origin.x + 1.7, 1.48, origin.z - 0.35);
+      PE.camera.lookAt(origin.x, 1.42, origin.z + 0.9);
     } else {
       princess.position.set(origin.x - 0.7, 0, origin.z + 1.1);
       princess.rotation.set(0.12, Math.PI, 0);
