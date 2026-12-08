@@ -599,9 +599,25 @@
         dressGi(THREE, g, look.gi || "#ff4d88", look.belt || "#fffdf8", [mesh.userData.arm, mesh.userData.armL].filter(Boolean), mesh.userData.legGroups);
       }
     }
+    function makeCorgi(THREE, look) {
+      const g = new THREE.Group();
+      g.name = "sir-biscuit";
+      const fur = (look && look.fur) || "#e2a84a";
+      const body = bit(add(THREE, g, sph(THREE, 0.28), fur, 0, 0.32, 0));
+      body.scale.set(1.15, 0.62, 1.4);
+      const head = bit(add(THREE, g, sph(THREE, 0.16), fur, 0, 0.48, 0.26));
+      g.userData.head = head;
+      bit(add(THREE, g, sph(THREE, 0.07), "#f6e2b8", 0, 0.44, 0.38)).scale.set(1, 0.65, 1.05);
+      [-1, 1].forEach((s) => {
+        const ear = bit(add(THREE, g, sph(THREE, 0.06), fur, s * 0.1, 0.62, 0.22));
+        ear.scale.set(0.55, 1.15, 0.4);
+        bit(add(THREE, g, sph(THREE, 0.022), "#2a241c", s * 0.05, 0.52, 0.4));
+      });
+      return g;
+    }
     function character(look) {
       const kind = (look && (look.species || look.kind)) || "friend";
-      const mesh = kind === "bunny" ? makeBunny(THREE, look) : kind === "fox" ? makeFox(THREE, look) : makeFriend(THREE, look);
+      const mesh = kind === "bunny" ? makeBunny(THREE, look) : kind === "fox" ? makeFox(THREE, look) : kind === "corgi" ? makeCorgi(THREE, look) : makeFriend(THREE, look);
       if (look && look.id) mesh.name = "opp-" + look.id;
       mesh.userData.look = look;
       applySport(THREE, mesh, look);
@@ -613,6 +629,7 @@
       friend: function (look) { return character(Object.assign({ kind: "friend" }, look)); },
       bunny: function (look) { return character(Object.assign({ kind: "bunny" }, look)); },
       fox: function (look) { return character(Object.assign({ kind: "fox" }, look)); },
+      corgi: function (look) { return character(Object.assign({ kind: "corgi" }, look)); },
       wearPrincess: function (look) { return wearPrincess(THREE, look); },
       sculptHair: function (head, hex) { return sculptHair(THREE, head, hex); },
       restorePrincess: restorePrincess,
