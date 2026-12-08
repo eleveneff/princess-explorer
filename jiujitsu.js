@@ -35,7 +35,7 @@
   }
   function dressMats(THREE, arena) {
     const M = window.PEMatch;
-    M.indoor(THREE, arena);
+    M.indoor(THREE, arena, "dojo");
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), new THREE.MeshLambertMaterial({ map: matTex(THREE) }));
     mat.rotation.x = -Math.PI / 2;
     mat.position.y = 0.2;
@@ -74,7 +74,7 @@
       state.bow = 1.15;
       state.poseT = 0;
       state.pose = "";
-      if (PE.chars) PE.chars.wearPrincess({ sport: "gi", gi: "#4f7fd6", belt: "#fff4c8" });
+      if (PE.chars) PE.chars.wearPrincess({ sport: "gi", gi: "#3d7dff", belt: "#fff4c8" });
       M.contact(shell.THREE, PE.princess, 0.46);
       if (shell.say) shell.say(M.clip("Bow with " + look.name), 900);
       M.paintLine("v-jiu-bar", "#2a6b8a", "Grip", "Bow", look.name, true);

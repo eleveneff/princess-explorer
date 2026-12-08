@@ -222,6 +222,7 @@
       const wristL = bit(add(THREE, left, new THREE.TorusGeometry(0.042, 0.012, 8, 16), band, 0, -0.32, 0));
       wristL.rotation.x = Math.PI / 2;
       g.userData.arm = right;
+      g.userData.armL = left;
       g.userData.rk = rk;
     }
     function outfitOf(THREE, g, top, trim, skirt) {
@@ -465,16 +466,7 @@
         const knickers = bit(add(THREE, kit, lathe(THREE, [[0.16, 0.08], [0.18, -0.02], [0.15, -0.16]], 32), "#f7f8fb", 0, 0.7, 0));
         knickers.userData.part = "jacket";
       } else if (sport === "gi") {
-        const cloth = (look && look.gi) || "#4f7fd6";
-        const belt = (look && look.belt) || "#fff4c8";
-        bit(add(THREE, kit, lathe(THREE, [[0.17, 0], [0.2, 0.16], [0.18, 0.32], [0.15, 0.44]], 36), cloth, 0, 0.62, 0));
-        bit(add(THREE, kit, lathe(THREE, [[0.15, 0.12], [0.17, -0.02], [0.16, -0.22]], 32), cloth, 0, 0.78, 0));
-        const sash = bit(add(THREE, kit, new THREE.CylinderGeometry(0.19, 0.19, 0.09, 18), belt, 0, 0.78, 0));
-        sash.userData.part = "belt";
-        [-1, 1].forEach((s) => {
-          const lapel = bit(add(THREE, kit, new THREE.BoxGeometry(0.07, 0.28, 0.03), "#fffdf8", s * 0.05, 1.05, 0.14));
-          lapel.rotation.z = s * -0.35;
-        });
+        dressGi(THREE, kit, (look && look.gi) || "#3d7dff", (look && look.belt) || "#fff4c8", ud.arms, ud.legs);
       } else {
         bit(add(THREE, kit, lathe(THREE, [[0.16, 0], [0.19, 0.1], [0.17, 0.24], [0.12, 0.34]], 40), "#fffdf8", 0, 0.88, 0));
         const collar = bit(add(THREE, kit, new THREE.TorusGeometry(0.072, 0.014, 10, 22), "#ff5fa2", 0, 1.2, 0.05));
@@ -484,13 +476,15 @@
         bit(add(THREE, kit, skirtGeo, "#fffdf8", 0, 0.98, 0));
       }
       princess.add(kit);
-      const sleeve = sport === "gi" ? ((look && look.gi) || "#4f7fd6") : "#fffdf8";
+      const sleeve = "#fffdf8";
       const cuff = sport === "tennis" ? "#ff5fa2" : (sport === "gi" ? ((look && look.belt) || "#fff4c8") : "#e7ebf2");
-      (ud.arms || []).forEach((arm) => {
-        bit(add(THREE, arm, sph(THREE, 0.08), sleeve, 0, -0.05, 0)).scale.set(1.1, 0.55, 1);
-        const band = bit(add(THREE, arm, new THREE.TorusGeometry(0.048, 0.012, 8, 18), cuff, 0, -0.3, 0));
-        band.rotation.x = Math.PI / 2;
-      });
+      if (sport !== "gi") {
+        (ud.arms || []).forEach((arm) => {
+          bit(add(THREE, arm, sph(THREE, 0.08), sleeve, 0, -0.05, 0)).scale.set(1.1, 0.55, 1);
+          const band = bit(add(THREE, arm, new THREE.TorusGeometry(0.048, 0.012, 8, 18), cuff, 0, -0.3, 0));
+          band.rotation.x = Math.PI / 2;
+        });
+      }
       const shoes = [];
       princess.traverse((o) => {
         if (o.isMesh && o.material === mats.boot) shoes.push(o);
@@ -553,6 +547,36 @@
       if (group) group.traverse((o) => { if (o.userData && o.userData.part) found.push(o.userData.part); });
       return found;
     }
+    function dressGi(THREE, root, cloth, beltColor, arms, legs) {
+      const g = new THREE.Group();
+      g.name = "chars-gi";
+      root.add(g);
+      bit(add(THREE, g, lathe(THREE, [[0.18, 0], [0.2, 0.14], [0.19, 0.32], [0.16, 0.48]], 32), cloth, 0, 0.62, 0));
+      const lapA = bit(add(THREE, g, new THREE.BoxGeometry(0.11, 0.4, 0.03), "#fffdf8", -0.02, 0.96, 0.15));
+      lapA.rotation.z = 0.62;
+      const lapB = bit(add(THREE, g, new THREE.BoxGeometry(0.11, 0.4, 0.03), cloth, 0.03, 0.96, 0.17));
+      lapB.rotation.z = -0.62;
+      (arms || []).forEach((arm) => {
+        bit(add(THREE, arm, new THREE.CylinderGeometry(0.07, 0.05, 0.46, 12), cloth, 0, -0.22, 0.02));
+      });
+      const legsHere = legs && legs.length ? legs : null;
+      if (legsHere) {
+        legsHere.forEach((leg) => {
+          const low = leg.position.y > 0.4;
+          bit(add(THREE, leg, new THREE.CylinderGeometry(low ? 0.09 : 0.08, 0.055, low ? 0.95 : 0.58, 12), cloth, 0, low ? -0.2 : 0.36, 0.02));
+        });
+      } else {
+        [-1, 1].forEach((s) => {
+          bit(add(THREE, g, new THREE.CylinderGeometry(0.078, 0.055, 0.52, 12), cloth, s * 0.09, 0.32, 0.02));
+        });
+      }
+      const sash = bit(add(THREE, g, new THREE.CylinderGeometry(0.2, 0.2, 0.08, 18), beltColor, 0, 0.7, 0));
+      sash.userData.part = "belt";
+      bit(add(THREE, g, new THREE.BoxGeometry(0.1, 0.08, 0.06), beltColor, 0, 0.7, 0.16));
+      bit(add(THREE, g, new THREE.BoxGeometry(0.045, 0.24, 0.02), beltColor, -0.03, 0.54, 0.16));
+      bit(add(THREE, g, new THREE.BoxGeometry(0.045, 0.2, 0.02), beltColor, 0.04, 0.52, 0.17));
+      return g;
+    }
     function applySport(THREE, mesh, look) {
       if (!look || !look.sport) return;
       if (mesh.userData.rk) mesh.userData.rk.visible = false;
@@ -572,15 +596,7 @@
         if (mesh.userData.head) addMask(THREE, mesh.userData.head);
         holdFoil(THREE, mesh);
       } else if (look.sport === "gi") {
-        const cloth = look.gi || look.dress || "#4f7fd6";
-        bit(add(THREE, g, lathe(THREE, [[0.18, 0], [0.2, 0.14], [0.18, 0.28], [0.16, 0.4]], 32), cloth, 0, 0.62, 0));
-        bit(add(THREE, g, lathe(THREE, [[0.17, 0.16], [0.18, 0.02], [0.16, -0.16]], 28), cloth, 0, 0.78, 0));
-        const sash = bit(add(THREE, g, new THREE.CylinderGeometry(0.21, 0.21, 0.14, 18), look.belt || "#fff4c8", 0, 0.78, 0));
-        sash.userData.part = "belt";
-        [-1, 1].forEach((s) => {
-          const lapel = bit(add(THREE, g, new THREE.BoxGeometry(0.06, 0.24, 0.03), "#fffdf8", s * 0.05, 1.02, 0.12));
-          lapel.rotation.z = s * -0.35;
-        });
+        dressGi(THREE, g, look.gi || "#ff4d88", look.belt || "#fffdf8", [mesh.userData.arm, mesh.userData.armL].filter(Boolean), mesh.userData.legGroups);
       }
     }
     function character(look) {

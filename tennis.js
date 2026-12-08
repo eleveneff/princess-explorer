@@ -281,78 +281,7 @@
       if (!o.isMesh || (o.userData && o.userData.kit === "chars")) return;
       if (o.geometry && o.geometry.type === "ConeGeometry" && o.geometry.parameters && o.geometry.parameters.radius < 0.45) o.visible = false;
     });
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const parts = [];
-    function push(geo, x, y, z, sx, sy, sz) {
-      const g = geo.toNonIndexed();
-      m.compose(new THREE.Vector3(x, y, z), q.identity(), new THREE.Vector3(sx, sy, sz));
-      g.applyMatrix4(m);
-      parts.push(g);
-    }
-    const body = new THREE.SphereGeometry(0.24, 16, 12);
-    const head = new THREE.SphereGeometry(0.15, 16, 12);
-    const ear = new THREE.SphereGeometry(0.065, 12, 10);
-    const snout = new THREE.SphereGeometry(0.055, 12, 8);
-    const paw = new THREE.SphereGeometry(0.07, 12, 8);
-    push(body, 0, 0.34, 0, 1.05, 1.1, 0.9);
-    push(head, 0, 0.68, 0.02, 1, 0.95, 0.92);
-    push(ear, -0.09, 0.84, 0, 0.65, 0.8, 0.45);
-    push(ear, 0.09, 0.84, 0, 0.65, 0.8, 0.45);
-    push(snout, 0, 0.62, 0.13, 1.05, 0.7, 0.75);
-    push(paw, -0.22, 0.42, 0.06, 0.55, 1.15, 0.55);
-    push(paw, 0.18, 0.92, 0.08, 0.5, 1.25, 0.5);
-    push(paw, -0.08, 0.08, 0.02, 0.7, 0.55, 0.7);
-    push(paw, 0.08, 0.08, 0.02, 0.7, 0.55, 0.7);
-    const merged = mergeParts(THREE, parts);
-    const count = 10;
-    const crowd = new THREE.InstancedMesh(merged, new THREE.MeshLambertMaterial({ color: "#ffffff" }), count);
-    const dummy = new THREE.Object3D();
-    const colors = ["#f4e6d4", "#e4cbb4", "#d2b396", "#c4a384", "#efe2d2"];
-    const seats = [];
-    for (let i = 0; i < count; i++) {
-      const side = i < 5 ? -1 : 1;
-      const k = i % 5;
-      const seat = { x: side * 7.05, y: 0, z: -5.4 + k * 2.5, side: side, k: k };
-      seats.push(seat);
-      dummy.position.set(seat.x, seat.y, seat.z);
-      dummy.rotation.set(k % 2 ? -0.08 : 0.05, side > 0 ? -1.15 : 1.15, 0);
-      dummy.scale.setScalar(1.55 + (k % 3) * 0.08);
-      dummy.updateMatrix();
-      crowd.setMatrixAt(i, dummy.matrix);
-      crowd.setColorAt(i, new THREE.Color(colors[k]));
-    }
-    crowd.instanceMatrix.needsUpdate = true;
-    if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
-    crowd.frustumCulled = false;
-    crowd.name = "v-tennis-crowd";
-    const shape = new THREE.Shape();
-    shape.moveTo(0, 0);
-    shape.lineTo(0.28, 0.07);
-    shape.lineTo(0, 0.14);
-    const flag = new THREE.ShapeGeometry(shape);
-    flag.translate(0, 0.16, 0);
-    const stick = new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8);
-    stick.translate(0, 0.08, 0);
-    const pennantGeo = mergeParts(THREE, [flag.toNonIndexed(), stick.toNonIndexed()]);
-    const pennants = new THREE.InstancedMesh(pennantGeo, new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), 5);
-    const flagColors = ["#ff5fa2", "#ffd84a", "#4fc3ff", "#ff8a3d", "#7dce6a"];
-    const hand = new THREE.Vector3(0.2, 1.08, 0.1);
-    [0, 2, 4, 7, 9].forEach((bear, n) => {
-      const seat = seats[bear];
-      crowd.getMatrixAt(bear, m);
-      dummy.position.copy(hand).applyMatrix4(m);
-      dummy.rotation.set(0, seat.side > 0 ? -1.15 : 1.15, 0);
-      dummy.scale.setScalar(1.2);
-      dummy.updateMatrix();
-      pennants.setMatrixAt(n, dummy.matrix);
-      pennants.setColorAt(n, new THREE.Color(flagColors[n]));
-    });
-    pennants.instanceMatrix.needsUpdate = true;
-    if (pennants.instanceColor) pennants.instanceColor.needsUpdate = true;
-    pennants.frustumCulled = false;
-    pennants.name = "v-tennis-pennants";
-        arena.add(crowd, pennants);
+    window.PEMatch.placeBears(THREE, arena, "court");
   }
   function paintBar(m) {
     window.PEMatch.paintTennis(m);
