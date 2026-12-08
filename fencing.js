@@ -48,25 +48,22 @@
   }
   function dressPiste(THREE, arena) {
     const M = window.PEMatch;
-    M.hideScenery(arena);
-    const wood = new THREE.Mesh(new THREE.CircleGeometry(12, 40), new THREE.MeshLambertMaterial({ color: "#f3e7d4" }));
-    wood.rotation.x = -Math.PI / 2;
-    wood.position.y = 0.02;
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 12), new THREE.MeshLambertMaterial({ map: pisteTex(THREE) }));
+    M.indoor(THREE, arena);
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 11), new THREE.MeshLambertMaterial({ map: pisteTex(THREE) }));
     strip.rotation.x = -Math.PI / 2;
-    strip.position.y = 0.06;
-    const line = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 0.18), new THREE.MeshLambertMaterial({ color: "#7ec8ff", emissive: "#7ec8ff", emissiveIntensity: 0.7 }));
-    line.position.set(0, 0.12, 0);
+    strip.position.y = 0.2;
+    const line = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.14), new THREE.MeshLambertMaterial({ color: "#7ec8ff", emissive: "#7ec8ff", emissiveIntensity: 0.65 }));
+    line.position.set(0, 0.26, 0);
     line.name = "v-fence-line";
-    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshLambertMaterial({ color: "#fff6c8", emissive: "#ffe14a", emissiveIntensity: 0.8 }));
-    spark.position.set(0, 1.3, 0);
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: "#fff6c8" }));
+    spark.position.set(0, 1.2, 0);
     spark.visible = false;
     spark.name = "v-fence-spark";
-    arena.add(wood, strip, line, spark);
+    arena.add(strip, line, spark);
     arena.userData.line = line;
     arena.userData.spark = spark;
-    M.softSky(THREE, arena, "#9ec6ee", "#e7f2fb", "#f7efe4");
-    M.fillRoster(THREE, arena, M.sportLooks("fencing"), -3.1);
+    const roster = M.fillRoster(THREE, arena, M.sportLooks("fencing"), -3.1);
+    roster.forEach((mesh) => M.contact(THREE, mesh, 0.38));
   }
   function paint(m, on) {
     const you = m ? m.you : 0;
@@ -107,6 +104,7 @@
       state.rt = 1.2;
       state.flash = 0;
       if (PE.chars) PE.chars.wearPrincess({ sport: "fencing" });
+      M.contact(shell.THREE, PE.princess, 0.46);
       M.setMask(PE.princess, true);
       M.setMask(state.actor, true);
       if (shell.say) shell.say(M.clip(look.name + " salutes"), 900);
@@ -182,7 +180,8 @@
         touch(m, who, cause);
         state.mode = "point";
         state.wait = 0.85;
-        state.flash = 0.45;
+        state.flash = 0.22;
+        M.lamp("v-fence-bar");
         if (spark) {
           spark.visible = true;
           spark.position.set(0, 1.25, (s.z + (actor ? actor.position.z : 0)) * 0.5);
@@ -231,8 +230,10 @@
       paint(m, on);
     };
     game.cam = function (state, shell) {
-      const focus = state.actor ? state.actor.position : null;
-      return window.PEMatch.followCam(shell && shell.P, focus, 2.7, 3.3);
+      const pz = shell && shell.P ? shell.P.z : 2;
+      const oz = state.actor ? state.actor.position.z : -3;
+      const mid = (pz + oz) / 2;
+      return [5.1, 2.05, mid, 0, 1.2, mid];
     };
     game.onFinish = function (state) {
       const chars = window.PrincessExplorer && window.PrincessExplorer.chars;

@@ -35,23 +35,13 @@
   }
   function dressMats(THREE, arena) {
     const M = window.PEMatch;
-    M.hideScenery(arena);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(11, 36), new THREE.MeshLambertMaterial({ color: "#e7d3b0" }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = 0.02;
-    const mat = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshLambertMaterial({ map: matTex(THREE) }));
+    M.indoor(THREE, arena);
+    const mat = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), new THREE.MeshLambertMaterial({ map: matTex(THREE) }));
     mat.rotation.x = -Math.PI / 2;
-    mat.position.y = 0.07;
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 0.16), new THREE.MeshLambertMaterial({ color: "#fffdf8" }));
-    bar.position.set(0, 0.16, 2.15);
-    const puck = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), new THREE.MeshLambertMaterial({ color: "#ffd84a", emissive: "#ffd84a", emissiveIntensity: 0.45 }));
-    puck.position.set(-1.4, 0.32, 2.15);
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.2), new THREE.MeshLambertMaterial({ color: "#3ddc84", emissive: "#3ddc84", emissiveIntensity: 0.4 }));
-    glow.position.set(0, 0.18, 2.15);
-    arena.add(floor, mat, bar, puck, glow);
-    arena.userData.puck = puck;
-    M.softSky(THREE, arena, "#c5dff6", "#f4f7fb", "#f6ead8");
-    M.fillRoster(THREE, arena, M.sportLooks("gi"), -1.4);
+    mat.position.y = 0.2;
+    arena.add(mat);
+    const roster = M.fillRoster(THREE, arena, M.sportLooks("gi"), -1.4);
+    roster.forEach((mesh) => M.contact(THREE, mesh, 0.38));
   }
   function boot() {
     const game = window.PEJiu;
@@ -85,8 +75,10 @@
       state.poseT = 0;
       state.pose = "";
       if (PE.chars) PE.chars.wearPrincess({ sport: "gi", gi: "#4f7fd6", belt: "#fff4c8" });
+      M.contact(shell.THREE, PE.princess, 0.46);
       if (shell.say) shell.say(M.clip("Bow with " + look.name), 900);
       M.paintLine("v-jiu-bar", "#2a6b8a", "Grip", "Bow", look.name, true);
+      M.meter("Bow", 0.5);
     };
     game.update = function (state, dt, input, shell) {
       const M = window.PEMatch;
@@ -96,15 +88,13 @@
       s.x = -0.7;
       s.z = 1.15;
       const press = input.hit.act || input.hit.up || input.hit.down || input.hit.left || input.hit.right;
-      const arena = state.dyn && state.dyn.parent;
-      const puck = arena && arena.userData.puck;
       const actor = state.actor;
       const princess = shell.princess;
       state.poseT = Math.max(0, (state.poseT || 0) - dt);
       const lean = state.poseT > 0 ? Math.sin((state.poseT / 0.45) * Math.PI) : 0;
-      if (princess) princess.rotation.x = session.phase === "bow" ? 0.45 : (state.pose === "Pin" ? 0.25 * lean : 0.08 * lean);
+      if (princess) princess.rotation.x = session.phase === "bow" ? 0.22 : (state.pose === "Pin" ? 0.16 * lean : 0.06 * lean);
       if (actor) {
-        actor.rotation.x = session.phase === "bow" ? 0.4 : (state.pose === "Sweep" ? -0.2 * lean : 0.05 * lean);
+        actor.rotation.x = session.phase === "bow" ? 0.2 : (state.pose === "Sweep" ? -0.12 * lean : 0.04 * lean);
         if (actor.userData.arm) actor.userData.arm.rotation.x = state.pose === "Grip" ? -1.1 * Math.max(lean, 0.2) : -0.4;
       }
       const arms = shell.rArm && shell.rArm();
@@ -114,7 +104,7 @@
       const move = MOVES[session.step % MOVES.length];
       if (session.phase === "bow") {
         state.bow -= dt;
-        if (puck) puck.position.x = 0;
+        M.meter("Bow", 0.5);
         if (state.bow <= 0) {
           session.phase = "meter";
           state.meter = 0;
@@ -125,7 +115,7 @@
         state.meter += state.dir * dt / 0.95;
         if (state.meter >= 1) { state.meter = 1; state.dir = -1; }
         if (state.meter <= 0) { state.meter = 0; state.dir = 1; }
-        if (puck) puck.position.x = -1.45 + state.meter * 2.9;
+        M.meter(move, state.meter);
         if (press) {
           if (inWindow(state.meter)) {
             const label = move === "Pin" ? "Gentle pin" : "Soft " + move.toLowerCase();
@@ -149,7 +139,10 @@
       M.paintLine("v-jiu-bar", "#2a6b8a", move, session.phase === "bow" ? "Bow" : "Soft", session.name, on);
     };
     game.cam = function (state, shell) {
-      return window.PEMatch.followCam(shell && shell.P, state.actor && state.actor.position, 3.4, 4.2);
+      const pz = shell && shell.P ? shell.P.z : 1;
+      const oz = state.actor ? state.actor.position.z : -1.4;
+      const mid = (pz + oz) / 2;
+      return [4.4, 1.85, mid, 0, 1.15, mid];
     };
     game.onFinish = function (state) {
       const chars = window.PrincessExplorer && window.PrincessExplorer.chars;

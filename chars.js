@@ -90,19 +90,19 @@
     function holdFoil(THREE, parent) {
       const foil = makeFoil(THREE);
       foil.rotation.x = Math.PI / 2;
-      foil.position.set(-0.2, 1.02, 0.2);
+      foil.position.set(-0.34, 0.82, 0.05);
       parent.add(foil);
       return foil;
     }
     function addMask(THREE, head) {
       const mask = new THREE.Group();
       mask.name = "chars-mask";
-      mask.position.set(0, 0.02, 0.08);
+      mask.position.set(0, 0.12, 0.1);
       mask.userData.outfitBit = 1;
       mask.userData.kit = "chars";
       head.add(mask);
-      const bib = bit(add(THREE, mask, sph(THREE, 0.15), "#f7f8fb", 0, -0.04, 0.08));
-      bib.scale.set(1.05, 0.82, 0.42);
+      const bib = bit(add(THREE, mask, sph(THREE, 0.14), "#f4f7fb", 0, -0.1, 0.16));
+      bib.scale.set(1.15, 1.05, 0.32);
       const c = document.createElement("canvas");
       c.width = 128;
       c.height = 128;
@@ -134,8 +134,9 @@
       const tex = new THREE.CanvasTexture(c);
       if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 14), new THREE.MeshLambertMaterial({ map: tex }));
-      mesh.position.set(0, -0.04, 0.12);
-      mesh.scale.set(1.1, 0.78, 0.28);
+      mesh.position.set(0, -0.1, 0.2);
+      mesh.scale.set(1.2, 1.08, 0.36);
+      mesh.renderOrder = 2;
       mesh.userData.outfitBit = 1;
       mesh.userData.kit = "chars";
       mask.add(mesh);
@@ -460,16 +461,20 @@
       kit.name = sport === "tennis" ? "v-tennis-wear" : "v-sport-wear";
       kit.userData.kit = "chars";
       if (sport === "fencing") {
-        bit(add(THREE, kit, lathe(THREE, [[0.16, 0], [0.18, 0.16], [0.15, 0.32], [0.13, 0.42]], 40), "#f7f8fb", 0, 0.78, 0));
-        const plastron = bit(add(THREE, kit, lathe(THREE, [[0.12, 0.02], [0.16, -0.08], [0.14, -0.2]], 32), "#f7f8fb", 0, 0.7, 0.02));
-        plastron.userData.part = "jacket";
+        bit(add(THREE, kit, lathe(THREE, [[0.17, 0], [0.2, 0.18], [0.17, 0.36], [0.14, 0.5]], 36), "#f7f8fb", 0, 0.58, 0));
+        const knickers = bit(add(THREE, kit, lathe(THREE, [[0.16, 0.08], [0.18, -0.02], [0.15, -0.16]], 32), "#f7f8fb", 0, 0.7, 0));
+        knickers.userData.part = "jacket";
       } else if (sport === "gi") {
         const cloth = (look && look.gi) || "#4f7fd6";
         const belt = (look && look.belt) || "#fff4c8";
-        bit(add(THREE, kit, lathe(THREE, [[0.16, 0], [0.19, 0.12], [0.16, 0.22]], 36), cloth, 0, 0.9, 0));
-        bit(add(THREE, kit, lathe(THREE, [[0.14, 0.04], [0.16, -0.1], [0.15, -0.24]], 32), cloth, 0, 0.7, 0));
-        const sash = bit(add(THREE, kit, new THREE.CylinderGeometry(0.17, 0.17, 0.07, 18), belt, 0, 0.82, 0));
+        bit(add(THREE, kit, lathe(THREE, [[0.17, 0], [0.2, 0.16], [0.18, 0.32], [0.15, 0.44]], 36), cloth, 0, 0.62, 0));
+        bit(add(THREE, kit, lathe(THREE, [[0.15, 0.12], [0.17, -0.02], [0.16, -0.22]], 32), cloth, 0, 0.78, 0));
+        const sash = bit(add(THREE, kit, new THREE.CylinderGeometry(0.19, 0.19, 0.09, 18), belt, 0, 0.78, 0));
         sash.userData.part = "belt";
+        [-1, 1].forEach((s) => {
+          const lapel = bit(add(THREE, kit, new THREE.BoxGeometry(0.07, 0.28, 0.03), "#fffdf8", s * 0.05, 1.05, 0.14));
+          lapel.rotation.z = s * -0.35;
+        });
       } else {
         bit(add(THREE, kit, lathe(THREE, [[0.16, 0], [0.19, 0.1], [0.17, 0.24], [0.12, 0.34]], 40), "#fffdf8", 0, 0.88, 0));
         const collar = bit(add(THREE, kit, new THREE.TorusGeometry(0.072, 0.014, 10, 22), "#ff5fa2", 0, 1.2, 0.05));
@@ -556,19 +561,26 @@
       mesh.add(g);
       const dressHex = (look.dress || "").replace("#", "").toLowerCase();
       mesh.traverse((o) => {
-        if (!o.isMesh || !o.material || !o.material.color) return;
-        if (o.material.color.getHexString() === dressHex) o.visible = false;
+        if (!o.isMesh || !o.geometry) return;
+        const hex = o.material && o.material.color && o.material.color.getHexString();
+        const thin = o.geometry.parameters && o.geometry.parameters.radiusTop != null && o.geometry.parameters.radiusTop < 0.03;
+        if (hex === dressHex || o.geometry.type === "LatheGeometry" || hex === "fff7fb" || thin) o.visible = false;
       });
       if (look.sport === "fencing") {
-        bit(add(THREE, g, lathe(THREE, [[0.16, 0], [0.2, 0.14], [0.18, 0.32], [0.16, 0.46]], 32), "#f7f8fb", 0, 0.7, 0));
+        bit(add(THREE, g, lathe(THREE, [[0.15, 0], [0.18, 0.14], [0.16, 0.28], [0.14, 0.38]], 32), "#f7f8fb", 0, 0.7, 0));
+        bit(add(THREE, g, lathe(THREE, [[0.16, 0.06], [0.17, -0.04], [0.14, -0.16]], 28), "#f7f8fb", 0, 0.78, 0));
         if (mesh.userData.head) addMask(THREE, mesh.userData.head);
         holdFoil(THREE, mesh);
       } else if (look.sport === "gi") {
         const cloth = look.gi || look.dress || "#4f7fd6";
-        bit(add(THREE, g, lathe(THREE, [[0.16, 0], [0.2, 0.1], [0.17, 0.2]], 32), cloth, 0, 0.86, 0));
-        bit(add(THREE, g, lathe(THREE, [[0.14, 0.08], [0.16, -0.08], [0.15, -0.22]], 28), cloth, 0, 0.62, 0));
-        const sash = bit(add(THREE, g, new THREE.CylinderGeometry(0.18, 0.18, 0.07, 18), look.belt || "#fff4c8", 0, 0.8, 0));
+        bit(add(THREE, g, lathe(THREE, [[0.18, 0], [0.2, 0.14], [0.18, 0.28], [0.16, 0.4]], 32), cloth, 0, 0.62, 0));
+        bit(add(THREE, g, lathe(THREE, [[0.17, 0.16], [0.18, 0.02], [0.16, -0.16]], 28), cloth, 0, 0.78, 0));
+        const sash = bit(add(THREE, g, new THREE.CylinderGeometry(0.21, 0.21, 0.14, 18), look.belt || "#fff4c8", 0, 0.78, 0));
         sash.userData.part = "belt";
+        [-1, 1].forEach((s) => {
+          const lapel = bit(add(THREE, g, new THREE.BoxGeometry(0.06, 0.24, 0.03), "#fffdf8", s * 0.05, 1.02, 0.12));
+          lapel.rotation.z = s * -0.35;
+        });
       }
     }
     function character(look) {

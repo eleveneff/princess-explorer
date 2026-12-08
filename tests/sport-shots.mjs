@@ -52,7 +52,7 @@ async function openSport(id) {
   await wait(500);
   const go = await page.$("#a35-go");
   if (go) await go.click();
-  await wait(900);
+  await wait(2600);
   await page.evaluate(() => {
     document.getElementById("a35-card")?.classList.add("hidden");
     document.getElementById("a35-hud")?.classList.remove("hidden");
@@ -71,14 +71,23 @@ async function shoot(id, dir) {
   }, id);
   await page.screenshot({ path: path.join(dir, "ipad-view.png") });
   console.log("ipad-view");
-  await page.screenshot({ path: path.join(dir, "court-overview.png") });
-  console.log("court-overview");
+  savePng(dir, "court-overview", await page.evaluate((arenaName) => {
+    const PE = window.PrincessExplorer;
+    const arena = PE.scene.getObjectByName(arenaName);
+    const origin = arena.getWorldPosition(new PE.gfx43.THREE.Vector3());
+    PE.camera.position.set(origin.x + 5.2, 2.05, origin.z);
+    PE.camera.lookAt(origin.x, 1.2, origin.z);
+    PE.renderer.render(PE.scene, PE.camera);
+    return PE.renderer.domElement.toDataURL("image/png");
+  }, arenaName));
   for (const who of ["lila", "pip", "fern"]) {
     savePng(dir, "opponent-" + who, await page.evaluate((arenaName, name) => {
       const PE = window.PrincessExplorer;
       const arena = PE.scene.getObjectByName(arenaName);
       const mesh = arena.getObjectByName("opp-" + name);
       arena.userData.roster.forEach((m) => { m.visible = m === mesh; });
+      const mask = mesh.getObjectByName("chars-mask");
+      if (mask) mask.rotation.x = name === "fern" ? -1.35 : 0;
       const p = mesh.getWorldPosition(new PE.gfx43.THREE.Vector3());
       PE.camera.position.set(p.x + 1.1, p.y + 1.35, p.z + 2.1);
       PE.camera.lookAt(p.x, p.y + 1.05, p.z);
@@ -103,16 +112,14 @@ async function shoot(id, dir) {
       if (spark) { spark.visible = true; spark.position.set(0, 1.3, 0); }
       const line = arena.getObjectByName("v-fence-line");
       if (line) { line.material.color.set("#fff6c8"); line.material.emissive.set("#ffe14a"); }
-      PE.camera.position.set(origin.x + 3.1, 2.5, origin.z + 0.4);
+      PE.camera.position.set(origin.x + 5.1, 2.05, origin.z);
       PE.camera.lookAt(origin.x, 1.2, origin.z);
     } else {
       princess.position.set(origin.x - 0.7, 0, origin.z + 1.1);
-      princess.rotation.set(0.22, Math.PI, 0);
-      if (opp) { opp.position.set(0.85, 0, -1.15); opp.rotation.set(0.2, 0.2, 0); }
-      const puck = arena.userData.puck;
-      if (puck) puck.position.set(0, 0.32, 2.15);
-      PE.camera.position.set(origin.x + 2.6, 2.15, origin.z + 2.4);
-      PE.camera.lookAt(origin.x, 1.05, origin.z - 0.2);
+      princess.rotation.set(0.12, Math.PI, 0);
+      if (opp) { opp.position.set(0.15, 0, -1.35); opp.rotation.set(0.12, 0, 0); }
+      PE.camera.position.set(origin.x + 4.4, 1.8, origin.z);
+      PE.camera.lookAt(origin.x, 1.15, origin.z);
     }
     PE.renderer.render(PE.scene, PE.camera);
     return PE.renderer.domElement.toDataURL("image/png");
