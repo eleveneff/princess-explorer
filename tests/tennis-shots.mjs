@@ -166,5 +166,18 @@ await page.evaluate(() => {
 await page.screenshot({ path: path.join(shot, "match-win.png") });
 await page.screenshot({ path: path.join(shot, "recap.png") });
 
+const pace = await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  const card = document.getElementById("a35-card");
+  if (card) card.classList.add("hidden");
+  for (let i = 0; i < 8; i++) PE.renderer.render(PE.scene, PE.camera);
+  const n = 30;
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) PE.renderer.render(PE.scene, PE.camera);
+  const ms = (performance.now() - t0) / n;
+  return { frameMs: Math.round(ms * 10) / 10, fps: Math.round(1000 / ms), calls: PE.renderer.info.render.calls };
+});
+console.log("pace", JSON.stringify(pace));
+
 await browser.close();
 server.close();

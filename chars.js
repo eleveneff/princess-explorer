@@ -237,33 +237,39 @@
       head.position.set(0, 1.28, 0.03);
       g.add(head);
       bit(add(THREE, head, sph(THREE, 0.19), look.fur, 0, 0, 0));
-      const muzzle = bit(add(THREE, head, sph(THREE, 0.09), look.inner, 0, -0.03, 0.12));
-    muzzle.userData.part = "muzzle";
-      muzzle.scale.set(0.95, 0.7, 1.35);
+      const face = new THREE.Group();
+      face.position.set(0, 0, 0.04);
+      head.add(face);
+      const muzzle = bit(add(THREE, face, sph(THREE, 0.075), look.inner, 0, -0.03, 0.1));
+      muzzle.userData.part = "muzzle";
+      muzzle.scale.set(1.05, 0.72, 0.9);
       [-1, 1].forEach((s) => {
-        const patch = bit(add(THREE, head, sph(THREE, 0.045), "#fffaf4", s * 0.07, -0.04, 0.14));
-        patch.scale.set(1.1, 0.7, 0.55);
+        const patch = bit(add(THREE, face, sph(THREE, 0.04), "#fffaf4", s * 0.055, -0.02, 0.12));
+        patch.scale.set(0.85, 0.65, 0.45);
+      });
+      const nose = bit(add(THREE, face, sph(THREE, 0.02), "#3a2a32", 0, -0.015, 0.16));
+      nose.userData.part = "nose";
+      cuteEyes(THREE, face, 0.02, 0.14, 0.05);
+      softSmile(THREE, face, -0.06, 0.13);
+      [-1, 1].forEach((s) => {
         const ear = bit(add(THREE, head, new THREE.ConeGeometry(0.055, 0.2, 18), look.fur, s * 0.08, 0.2, -0.02));
         bit(add(THREE, head, new THREE.ConeGeometry(0.028, 0.11, 14), "#fffaf4", s * 0.08, 0.18, 0));
       });
-      const nose = bit(add(THREE, head, sph(THREE, 0.02), "#3a2a32", 0, -0.02, 0.22));
-    nose.userData.part = "nose";
-      cuteEyes(THREE, head, 0.02, 0.16, 0.055);
-      softSmile(THREE, head, -0.055, 0.18);
-      const visor = bit(add(THREE, head, new THREE.TorusGeometry(0.15, 0.016, 8, 22), look.band, 0, 0.08, 0.02));
+      const visor = bit(add(THREE, head, new THREE.TorusGeometry(0.15, 0.016, 12, 28), look.band, 0, 0.08, 0.02));
       visor.rotation.x = Math.PI / 2.4;
       const brim = bit(add(THREE, head, sph(THREE, 0.055), look.band, 0, 0.05, 0.16));
       brim.scale.set(1.45, 0.18, 0.55);
       const tail = new THREE.Group();
-      tail.position.set(0.28, 0.52, -0.08);
+      tail.position.set(0.04, 0.58, -0.12);
+      tail.rotation.x = 0.65;
       tail.rotation.z = -0.7;
-      tail.rotation.y = 0.4;
       g.add(tail);
-      bit(add(THREE, tail, sph(THREE, 0.1), look.fur, 0, 0, 0));
-      bit(add(THREE, tail, sph(THREE, 0.085), look.fur, 0.08, 0.02, -0.08));
-      bit(add(THREE, tail, sph(THREE, 0.07), look.fur, 0.14, 0.04, -0.16));
-      bit(add(THREE, tail, sph(THREE, 0.06), "#fffaf4", 0.2, 0.06, -0.22));
-      g.userData.shot = { cam: [1.55, 0.95, 1.35], look: [0.05, 0.95, 0] };
+      const tailGeo = lathe(THREE, [[0.03, 0], [0.1, 0.1], [0.16, 0.24], [0.13, 0.38], [0.07, 0.5]], 28);
+      bit(add(THREE, tail, tailGeo, look.fur, 0, 0, 0));
+      const tip = bit(add(THREE, tail, sph(THREE, 0.07), "#fffaf4", 0, 0.52, 0));
+      tip.scale.set(1, 0.85, 0.9);
+      tip.userData.part = "tail";
+      g.userData.shot = { cam: [0.72, 1.15, 1.85], look: [0, 1.12, 0.02] };
       return g;
     }
     function makeFriend(THREE, look) {
@@ -310,6 +316,50 @@
       g.rotation.z = -0.05;
       g.userData.shot = { cam: [-1.25, 1.05, 1.85], look: [0, 1.1, 0] };
       return g;
+    }
+    function sculptHair(THREE, head, hex) {
+      if (!head || head.getObjectByName("chars-hair")) return null;
+      const color = hex || "#f4c95a";
+      const g = new THREE.Group();
+      g.name = "chars-hair";
+      g.userData.outfitBit = 1;
+      g.userData.kit = "chars";
+      head.add(g);
+      const bun = bit(add(THREE, g, sph(THREE, 0.08), color, 0, 0.04, -0.26));
+      bun.scale.set(1.1, 0.9, 0.85);
+      const pony = bit(add(THREE, g, new THREE.CylinderGeometry(0.034, 0.02, 0.26, 16), color, 0, -0.14, -0.24));
+      pony.rotation.x = 0.12;
+      bit(add(THREE, g, sph(THREE, 0.028), color, 0, -0.28, -0.25));
+      [[-0.045, 0.02, -0.2, 0.5, 1.35, 0.42], [0.045, 0.0, -0.2, 0.5, 1.3, 0.42], [0, -0.06, -0.22, 0.45, 1.15, 0.4]].forEach((strand) => {
+        const lock = bit(add(THREE, g, sph(THREE, 0.05), color, strand[0], strand[1], strand[2]));
+        lock.scale.set(strand[3], strand[4], strand[5]);
+      });
+      const shine = new THREE.Mesh(sph(THREE, 0.04), new THREE.MeshPhongMaterial({ color: "#fff6d2", emissive: "#ffe9a8", emissiveIntensity: 0.35, shininess: 80, specular: "#ffffff" }));
+      shine.scale.set(0.45, 1.2, 0.28);
+      shine.position.set(0.03, 0.08, -0.2);
+      shine.rotation.z = -0.2;
+      shine.userData.outfitBit = 1;
+      shine.userData.kit = "chars";
+      g.add(shine);
+      return g;
+    }
+    function dressHair(THREE, princess) {
+      const ud = princess.userData;
+      const head = ud && ud.head;
+      if (!head) return [];
+      const hex = ud.mats && ud.mats.hair && ud.mats.hair.color ? "#" + ud.mats.hair.color.getHexString() : "#f4c95a";
+      sculptHair(THREE, head, hex);
+      const tamed = [];
+      const hair = ud.hairG;
+      if (hair) {
+        hair.children.forEach((o) => {
+          if (!o.isMesh || Math.abs(o.position.x) < 0.12) return;
+          tamed.push([o, o.scale.x, o.scale.y, o.scale.z]);
+          o.scale.x *= 0.75;
+          o.scale.y *= 0.42;
+        });
+      }
+      return tamed;
     }
     function wearPrincess(THREE, look) {
       const princess = window.PrincessExplorer && window.PrincessExplorer.princess;
@@ -380,7 +430,8 @@
     });
       const braidWas = ud.braid ? ud.braid.visible : false;
       if (ud.braid) ud.braid.visible = false;
-      ud._outfitOn = { saved, hat: ud.hat, hatScale, kit, braid: ud.braid, braidWas };
+      const hairTame = dressHair(THREE, princess);
+      ud._outfitOn = { saved, hat: ud.hat, hatScale, kit, braid: ud.braid, braidWas, hairTame };
     }
     function restorePrincess() {
       const princess = window.PrincessExplorer && window.PrincessExplorer.princess;
@@ -390,6 +441,7 @@
       if (pack.hat && pack.hatScale) pack.hat.scale.copy(pack.hatScale);
       if (pack.kit && pack.kit.parent) pack.kit.parent.remove(pack.kit);
       if (pack.braid) pack.braid.visible = pack.braidWas !== false;
+      (pack.hairTame || []).forEach((row) => { row[0].scale.set(row[1], row[2], row[3]); });
       const drop = [];
       princess.traverse((o) => { if (o.userData && o.userData.outfitBit) drop.push(o); });
       drop.forEach((o) => { if (o.parent) o.parent.remove(o); });
@@ -420,6 +472,7 @@
       bunny: function (look) { return character(Object.assign({ kind: "bunny" }, look)); },
       fox: function (look) { return character(Object.assign({ kind: "fox" }, look)); },
       wearPrincess: function (look) { return wearPrincess(THREE, look); },
+      sculptHair: function (head, hex) { return sculptHair(THREE, head, hex); },
       restorePrincess: restorePrincess,
       racket: function (hand, frame, grip) { return holdRacket(THREE, hand, frame, grip); },
       meshCount: meshCount,

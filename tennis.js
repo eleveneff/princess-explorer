@@ -106,6 +106,35 @@
     g.moveTo(court.x + court.w / 2, court.y + court.h);
     g.lineTo(court.x + court.w / 2, court.y + court.h - 28);
     g.stroke();
+    for (let i = 0; i < 520; i++) {
+      const x = (i * 47) % 720;
+      const y = (i * 91) % 1280;
+      const n = 168 + ((i * 19) % 60);
+      g.fillStyle = "rgba(" + n + "," + Math.floor(n * 0.48) + "," + Math.floor(n * 0.34) + ",0.16)";
+      g.fillRect(x, y, 1 + (i % 3), 1 + (i % 2));
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = court.x + 8 + ((i * 97) % (court.w - 16));
+      const y = court.y + 12 + ((i * 53) % (court.h - 24));
+      g.fillStyle = i % 3 ? "rgba(120,48,32,0.14)" : "rgba(255,236,214,0.22)";
+      g.beginPath();
+      g.ellipse(x, y, 7 + (i % 6), 3 + (i % 4), i * 0.7, 0, 7);
+      g.fill();
+    }
+    g.strokeStyle = "rgba(176,92,72,0.9)";
+    g.lineWidth = 3;
+    [[court.x + 40, court.y + 80, 26], [court.x + court.w - 70, court.y + court.h - 120, 34], [court.x + 180, court.y + 460, 18]].forEach((chip) => {
+      g.beginPath();
+      g.moveTo(chip[0], chip[1]);
+      g.lineTo(chip[0] + chip[2], chip[1] + (chip[2] % 5) - 2);
+      g.stroke();
+    });
+    g.fillStyle = "rgba(208,112,90,0.82)";
+    for (let i = 0; i < 36; i++) {
+      const x = court.x + ((i * 137) % court.w);
+      const y = court.y + ((i * 89) % court.h);
+      g.fillRect(x, y, 4 + (i % 3), 3);
+    }
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
@@ -117,23 +146,23 @@
     c.height = 128;
     const g = c.getContext("2d");
     g.clearRect(0, 0, 256, 128);
-    g.strokeStyle = "rgba(255,255,255,0.92)";
+    g.strokeStyle = "rgba(255,252,248,0.9)";
     g.lineWidth = 2;
-    for (let x = 4; x < 256; x += 10) {
+    for (let x = 6; x < 256; x += 10) {
       g.beginPath();
-      g.moveTo(x, 4);
+      g.moveTo(x, 16);
       g.lineTo(x, 124);
       g.stroke();
     }
-    for (let y = 4; y < 128; y += 10) {
+    for (let y = 16; y < 128; y += 10) {
       g.beginPath();
       g.moveTo(4, y);
       g.lineTo(252, y);
       g.stroke();
     }
-    g.strokeStyle = "#f4f1ea";
-    g.lineWidth = 8;
-    g.strokeRect(2, 2, 252, 124);
+    g.fillStyle = "#f7f4ee";
+    g.fillRect(0, 0, 256, 14);
+    g.fillRect(122, 14, 10, 114);
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -191,10 +220,143 @@
     lawn.position.y = 0.07;
     lawn.name = "v-tennis-lawn";
     arena.add(lawn);
-    const net = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 0.9), new THREE.MeshLambertMaterial({ map: paintNet(THREE), transparent: true, side: THREE.DoubleSide, alphaTest: 0.2 }));
-    net.position.set(0, 0.62, 0);
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 0.95), new THREE.MeshLambertMaterial({ map: paintNet(THREE), transparent: true, side: THREE.DoubleSide, alphaTest: 0.15 }));
+    net.position.set(0, 0.58, 0);
     net.name = "v-tennis-net";
-    arena.add(floor, net);
+    const tape = new THREE.Mesh(new THREE.BoxGeometry(11.3, 0.07, 0.05), new THREE.MeshLambertMaterial({ color: "#f7f4ee" }));
+    tape.position.set(0, 1.05, 0);
+    [-5.7, 5.7].forEach((x) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 1.15, 16), new THREE.MeshLambertMaterial({ color: "#f4f1ea" }));
+      post.position.set(x, 0.58, 0);
+      arena.add(post);
+    });
+    arena.add(floor, net, tape);
+    dressSky(THREE, arena);
+    dressCrowd(THREE, arena);
+  }
+  function dressSky(THREE, arena) {
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 512;
+    const g = c.getContext("2d");
+    const sky = g.createLinearGradient(0, 0, 0, 512);
+    sky.addColorStop(0, "#6eace4");
+    sky.addColorStop(0.3, "#8ec4f0");
+    sky.addColorStop(0.46, "#d5ecf8");
+    sky.addColorStop(0.58, "#f7f1e6");
+    sky.addColorStop(1, "#f0d0b4");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 1024, 512);
+    [[90, 168], [280, 150], [500, 176], [720, 146], [910, 170]].forEach((cloud, n) => {
+      g.fillStyle = "rgba(255,255,255,0.82)";
+      [[0, 0, 78, 26], [-46, 8, 48, 20], [50, 10, 54, 22], [16, -16, 40, 18]].forEach((puff) => {
+        g.beginPath();
+        g.ellipse(cloud[0] + puff[0], cloud[1] + puff[1] + (n % 2) * 8, puff[2], puff[3], 0, 0, 7);
+        g.fill();
+      });
+    });
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(42, 48, 32), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false, fog: false }));
+    dome.name = "v-tennis-sky";
+    dome.frustumCulled = false;
+    dome.renderOrder = -2;
+    arena.add(dome);
+  }
+  function mergeParts(THREE, parts) {
+    let count = 0;
+    parts.forEach((geo) => { count += geo.attributes.position.count; });
+    const pos = new Float32Array(count * 3);
+    const nrm = new Float32Array(count * 3);
+    let offset = 0;
+    parts.forEach((geo) => {
+      pos.set(geo.attributes.position.array, offset);
+      nrm.set(geo.attributes.normal.array, offset);
+      offset += geo.attributes.position.array.length;
+    });
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    merged.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+    return merged;
+  }
+  function dressCrowd(THREE, arena) {
+    (arena.userData.fans || []).forEach((fan) => { fan.visible = false; });
+    arena.traverse((o) => {
+      if (!o.isMesh || (o.userData && o.userData.kit === "chars")) return;
+      if (o.geometry && o.geometry.type === "ConeGeometry" && o.geometry.parameters && o.geometry.parameters.radius < 0.45) o.visible = false;
+    });
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const parts = [];
+    function push(geo, x, y, z, sx, sy, sz) {
+      const g = geo.toNonIndexed();
+      m.compose(new THREE.Vector3(x, y, z), q.identity(), new THREE.Vector3(sx, sy, sz));
+      g.applyMatrix4(m);
+      parts.push(g);
+    }
+    const body = new THREE.SphereGeometry(0.24, 16, 12);
+    const head = new THREE.SphereGeometry(0.15, 16, 12);
+    const ear = new THREE.SphereGeometry(0.065, 12, 10);
+    const snout = new THREE.SphereGeometry(0.055, 12, 8);
+    const paw = new THREE.SphereGeometry(0.07, 12, 8);
+    push(body, 0, 0.34, 0, 1.05, 1.1, 0.9);
+    push(head, 0, 0.68, 0.02, 1, 0.95, 0.92);
+    push(ear, -0.09, 0.84, 0, 0.65, 0.8, 0.45);
+    push(ear, 0.09, 0.84, 0, 0.65, 0.8, 0.45);
+    push(snout, 0, 0.62, 0.13, 1.05, 0.7, 0.75);
+    push(paw, -0.22, 0.42, 0.06, 0.55, 1.15, 0.55);
+    push(paw, 0.18, 0.92, 0.08, 0.5, 1.25, 0.5);
+    push(paw, -0.08, 0.08, 0.02, 0.7, 0.55, 0.7);
+    push(paw, 0.08, 0.08, 0.02, 0.7, 0.55, 0.7);
+    const merged = mergeParts(THREE, parts);
+    const count = 10;
+    const crowd = new THREE.InstancedMesh(merged, new THREE.MeshLambertMaterial({ color: "#ffffff" }), count);
+    const dummy = new THREE.Object3D();
+    const colors = ["#f4e6d4", "#e4cbb4", "#d2b396", "#c4a384", "#efe2d2"];
+    const seats = [];
+    for (let i = 0; i < count; i++) {
+      const side = i < 5 ? -1 : 1;
+      const k = i % 5;
+      const seat = { x: side * 7.05, y: 0, z: -5.4 + k * 2.5, side: side, k: k };
+      seats.push(seat);
+      dummy.position.set(seat.x, seat.y, seat.z);
+      dummy.rotation.set(k % 2 ? -0.08 : 0.05, side > 0 ? -1.15 : 1.15, 0);
+      dummy.scale.setScalar(1.55 + (k % 3) * 0.08);
+      dummy.updateMatrix();
+      crowd.setMatrixAt(i, dummy.matrix);
+      crowd.setColorAt(i, new THREE.Color(colors[k]));
+    }
+    crowd.instanceMatrix.needsUpdate = true;
+    if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+    crowd.frustumCulled = false;
+    crowd.name = "v-tennis-crowd";
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(0.28, 0.07);
+    shape.lineTo(0, 0.14);
+    const flag = new THREE.ShapeGeometry(shape);
+    flag.translate(0, 0.16, 0);
+    const stick = new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8);
+    stick.translate(0, 0.08, 0);
+    const pennantGeo = mergeParts(THREE, [flag.toNonIndexed(), stick.toNonIndexed()]);
+    const pennants = new THREE.InstancedMesh(pennantGeo, new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), 5);
+    const flagColors = ["#ff5fa2", "#ffd84a", "#4fc3ff", "#ff8a3d", "#7dce6a"];
+    const hand = new THREE.Vector3(0.2, 1.08, 0.1);
+    [0, 2, 4, 7, 9].forEach((bear, n) => {
+      const seat = seats[bear];
+      crowd.getMatrixAt(bear, m);
+      dummy.position.copy(hand).applyMatrix4(m);
+      dummy.rotation.set(0, seat.side > 0 ? -1.15 : 1.15, 0);
+      dummy.scale.setScalar(1.2);
+      dummy.updateMatrix();
+      pennants.setMatrixAt(n, dummy.matrix);
+      pennants.setColorAt(n, new THREE.Color(flagColors[n]));
+    });
+    pennants.instanceMatrix.needsUpdate = true;
+    if (pennants.instanceColor) pennants.instanceColor.needsUpdate = true;
+    pennants.frustumCulled = false;
+    pennants.name = "v-tennis-pennants";
+        arena.add(crowd, pennants);
   }
   function ensureBar() {
     let el = document.getElementById("v-tennis-bar");
