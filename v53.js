@@ -200,14 +200,14 @@
       g.fillRect(0, 0, 512, 512);
       g.strokeStyle = "rgba(196, 156, 102, 0.28)";
       g.lineWidth = 3;
-      for (let y = 40; y < 512; y += 128) {
-        for (let x = 40; x < 512; x += 128) {
+      for (let y = 24; y < 512; y += 48) {
+        for (let x = 24; x < 512; x += 48) {
           g.beginPath();
-          g.ellipse(x, y, 36, 50, 0, 0, Math.PI * 2);
+          g.ellipse(x, y, 10, 14, 0, 0, Math.PI * 2);
           g.stroke();
           g.beginPath();
-          g.moveTo(x, y - 20);
-          g.quadraticCurveTo(x + 28, y, x, y + 22);
+          g.moveTo(x, y - 6);
+          g.quadraticCurveTo(x + 8, y, x, y + 7);
           g.stroke();
         }
       }
@@ -468,6 +468,10 @@
         if (it.rx) g.rotateX(it.rx);
       } else if (it.kind === "sph") {
         g = new THREE.SphereGeometry(it.r, it.seg || 8, 6);
+      } else if (it.kind === "torus") {
+        g = new THREE.TorusGeometry(it.r, it.tube || 0.04, 8, 18, it.arc || Math.PI);
+        if (it.rx) g.rotateX(it.rx);
+        if (it.ry) g.rotateY(it.ry);
       } else {
         g = new THREE.BoxGeometry(it.w, it.h, it.d);
         if (it.rx) g.rotateX(it.rx);
@@ -517,6 +521,7 @@
     const green = new THREE.MeshLambertMaterial({ color: "#2f6b3a" });
     const red = new THREE.MeshLambertMaterial({ color: "#a33b4a" });
     const cream = new THREE.MeshLambertMaterial({ color: "#f7efe2" });
+    const paper = new THREE.MeshLambertMaterial({ color: "#fff6e4", emissive: "#ffd9a0", emissiveIntensity: 0.45 });
     const pink = new THREE.MeshLambertMaterial({ color: "#f3b7cb" });
     const biscuit = new THREE.MeshLambertMaterial({ color: "#e6c08a" });
     const biscuitEar = new THREE.MeshLambertMaterial({ color: "#c9844a" });
@@ -533,7 +538,7 @@
     secretG = new THREE.Group();
     root.add(downG, upG, stairG, secretG);
 
-    const mats = { plaster: plaster, stone: stone, rug: rugMat, wood: wood, woodDark: woodDark, gold: gold, cloth: clothMat, glass: glass, green: green, red: red, cream: cream, pink: pink, biscuit: biscuit, biscuitEar: biscuitEar, portrait: portraitMat, garden: gardenMat };
+    const mats = { plaster: plaster, stone: stone, rug: rugMat, wood: wood, woodDark: woodDark, gold: gold, cloth: clothMat, glass: glass, green: green, red: red, cream: cream, pink: pink, biscuit: biscuit, biscuitEar: biscuitEar, portrait: portraitMat, garden: gardenMat, paper: paper };
     const bags = { down: {}, up: {}, stair: {}, secret: {} };
     function add(which, mat, item) {
       (bags[which][mat] = bags[which][mat] || []).push(item);
@@ -1200,7 +1205,38 @@
       },
       flowers: plantPots,
       sign: function (line, sub) { return tex(THREE, signCanvas(line, sub)); },
-      garden: gardenMat
+      garden: gardenMat,
+      arch: function (parent, x, y, z) {
+        mergeAdd(THREE, parent, [
+          { kind: "box", x: x, y: y - 0.55, z: z, w: 0.1, h: 0.08, d: 1.55 },
+          { kind: "box", x: x, y: y, z: z - 0.7, w: 0.1, h: 1.15, d: 0.1 },
+          { kind: "box", x: x, y: y, z: z + 0.7, w: 0.1, h: 1.15, d: 0.1 },
+          { kind: "torus", x: x, y: y + 0.52, z: z, r: 0.7, tube: 0.05, arc: Math.PI, ry: Math.PI / 2 }
+        ], mats.woodDark);
+        mergeAdd(THREE, parent, [
+          { kind: "plane", x: x, y: y + 0.08, z: z, w: 1.2, h: 1.4, ry: Math.PI / 2, u0: 0, v0: 0, u1: 1, v1: 1 }
+        ], mats.glass);
+        mergeAdd(THREE, parent, [
+          { kind: "box", x: x, y: y + 0.08, z: z, w: 0.04, h: 1.25, d: 0.04 },
+          { kind: "box", x: x, y: y + 0.18, z: z, w: 0.04, h: 0.04, d: 1.2 }
+        ], mats.cream);
+      },
+      topiary: function (parent, spots) {
+        const n = spots.length;
+        const pot = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.12, 0.22, 8), mats.stone, n);
+        const ball = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 10, 8), mats.green, n);
+        const o = new THREE.Object3D();
+        spots.forEach((p, i) => {
+          o.position.set(p.x, p.y + 0.12, p.z);
+          o.rotation.set(0, 0, 0);
+          o.updateMatrix();
+          pot.setMatrixAt(i, o.matrix);
+          o.position.y = p.y + 0.42;
+          o.updateMatrix();
+          ball.setMatrixAt(i, o.matrix);
+        });
+        parent.add(pot, ball);
+      }
     };
   }
 

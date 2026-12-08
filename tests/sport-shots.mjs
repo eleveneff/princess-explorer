@@ -88,8 +88,8 @@ async function shoot(id, dir) {
       arena.userData.roster.forEach((m) => { m.visible = m === mesh; });
       const mask = mesh.getObjectByName("chars-mask");
       if (mask) {
-        mask.rotation.x = name === "fern" ? -0.7 : 0;
-        mask.position.set(0, name === "fern" ? 0.14 : 0, name === "fern" ? -0.02 : 0.06);
+        mask.rotation.x = name === "fern" ? -0.8 : 0;
+        mask.position.set(0, name === "fern" ? 0.12 : 0, name === "fern" ? -0.04 : 0);
       }
       const p = mesh.getWorldPosition(new PE.gfx43.THREE.Vector3());
       PE.camera.position.set(p.x + 1.1, p.y + 1.35, p.z + 2.1);

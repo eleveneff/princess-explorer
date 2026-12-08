@@ -166,8 +166,8 @@
     if (!root) return;
     const mask = root.getObjectByName("chars-mask");
     if (!mask) return;
-    mask.rotation.x = up ? -0.7 : 0;
-    mask.position.set(0, up ? 0.14 : 0.0, up ? -0.02 : 0.06);
+    mask.rotation.x = up ? -0.8 : 0;
+    mask.position.set(0, up ? 0.12 : 0.0, up ? -0.04 : 0.0);
   }
   function watchClose() {
     const sports = window.PESports;
@@ -216,15 +216,35 @@
     const pos = new Float32Array(count * 3);
     const nrm = new Float32Array(count * 3);
     let offset = 0;
+    const colors = [];
     parts.forEach((geo) => {
       pos.set(geo.attributes.position.array, offset);
       nrm.set(geo.attributes.normal.array, offset);
+      if (geo.attributes.color) colors.push(geo.attributes.color.array);
       offset += geo.attributes.position.array.length;
     });
     const merged = new THREE.BufferGeometry();
     merged.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     merged.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+    if (colors.length === parts.length) {
+      const col = new Float32Array(count * 3);
+      let cOff = 0;
+      colors.forEach((arr) => { col.set(arr, cOff); cOff += arr.length; });
+      merged.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    }
     return merged;
+  }
+  function paintGeo(THREE, geo, hex) {
+    const c = new THREE.Color(hex);
+    const n = geo.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      arr[i * 3] = c.r;
+      arr[i * 3 + 1] = c.g;
+      arr[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+    return geo;
   }
   function boxPart(THREE, w, h, d, x, y, z) {
     const geo = new THREE.BoxGeometry(w, h, d).toNonIndexed();
@@ -274,9 +294,13 @@
       parts.push(g);
     }
     if (kind === "face") {
-      push(new THREE.SphereGeometry(0.04, 8, 6), -0.05, 0.7, 0.13, 1, 1.15, 0.7);
-      push(new THREE.SphereGeometry(0.04, 8, 6), 0.05, 0.7, 0.13, 1, 1.15, 0.7);
-      push(new THREE.SphereGeometry(0.03, 8, 6), 0, 0.62, 0.15, 1.1, 0.7, 0.8);
+      push(paintGeo(THREE, new THREE.SphereGeometry(0.07, 10, 8), "#fff6ea"), 0, 0.64, 0.1, 1.15, 0.85, 0.7);
+      push(paintGeo(THREE, new THREE.SphereGeometry(0.022, 8, 6), "#2a241c"), -0.035, 0.7, 0.15, 1, 1.2, 0.8);
+      push(paintGeo(THREE, new THREE.SphereGeometry(0.022, 8, 6), "#2a241c"), 0.035, 0.7, 0.15, 1, 1.2, 0.8);
+      const smile = new THREE.TorusGeometry(0.045, 0.008, 6, 12, Math.PI);
+      smile.rotateX(Math.PI / 2);
+      smile.rotateZ(Math.PI);
+      push(paintGeo(THREE, smile, "#c45a6a"), 0, 0.56, 0.16, 1, 1, 1);
     } else {
       push(new THREE.BoxGeometry(0.28, 0.22, 0.2), 0, 0.38, 0.04, 1, 1, 1);
     }
@@ -286,10 +310,10 @@
     const court = mode !== "bench";
     const count = court ? 10 : 8;
     const crowd = new THREE.InstancedMesh(bearMesh(THREE), new THREE.MeshLambertMaterial({ color: "#ffffff" }), count);
-    const faces = new THREE.InstancedMesh(bearExtra(THREE, "face"), new THREE.MeshLambertMaterial({ color: "#3a2a28" }), count);
+    const faces = new THREE.InstancedMesh(bearExtra(THREE, "face"), new THREE.MeshLambertMaterial({ color: "#ffffff", vertexColors: true }), count);
     const shirts = new THREE.InstancedMesh(bearExtra(THREE, "shirt"), new THREE.MeshLambertMaterial({ color: "#ffffff" }), count);
     const dummy = new THREE.Object3D();
-    const colors = ["#c9864a", "#8d5a32", "#e7c39a", "#a56b3c", "#f4e6d4"];
+    const colors = ["#f6e6d0", "#e7c9a4", "#f3d7b8", "#d7b08a", "#fff6ea"];
     const shirtColors = ["#ff5fa2", "#3d7dff", "#ffd84a", "#7dce6a", "#ff8a3d"];
     const seats = [];
     const mat = new THREE.Matrix4();
@@ -375,31 +399,54 @@
     const plane = (x, y, z, w, h, ry, u0, u1) => ({ kind: "plane", x: x, y: y, z: z, w: w, h: h, ry: ry, u0: u0 || 0, v0: 0, u1: u1 == null ? 1 : u1, v1: 1 });
     if (R) {
       R.drop(arena, "wood", [box(0, 0.08, 0, 22, 0.16, 22)]);
-      R.drop(arena, "plaster", [
+      const walls = R.drop(arena, "plaster", [
         box(-11, 2.45, 0, 0.28, 4.9, 22), box(11, 2.45, 0, 0.28, 4.9, 22),
         box(0, 2.45, -11, 22, 4.9, 0.28), box(0, 2.45, 11, 22, 4.9, 0.28),
         box(0, 4.9, 0, 22.4, 0.2, 22.4)
       ]);
+      if (walls && walls.material && walls.material.map) {
+        walls.material = walls.material.clone();
+        walls.material.map = walls.material.map.clone();
+        walls.material.map.repeat.set(4, 4);
+      }
       R.drop(arena, "woodDark", [
         box(0, 0.7, -10.82, 21.2, 1.2, 0.16), box(0, 0.7, 10.82, 21.2, 1.2, 0.16),
         box(-10.82, 0.7, 0, 0.16, 1.2, 21.2), box(10.82, 0.7, 0, 0.16, 1.2, 21.2),
         box(0, 4.55, -4, 21, 0.2, 0.28), box(0, 4.55, 0, 21, 0.2, 0.28), box(0, 4.55, 4, 21, 0.2, 0.28),
         box(-7.2, 0.36, 0, 1.5, 0.1, 8.4), box(-7.2, 0.86, 0, 1.5, 0.1, 8.4)
       ]);
-      R.drop(arena, "rug", [box(0, 0.18, 0, kind === "dojo" ? 7.2 : 3.6, 0.04, kind === "dojo" ? 7.2 : 10)]);
+      if (kind !== "dojo") R.drop(arena, "rug", [box(-4.2, 0.18, 0, 3.2, 0.04, 8)]);
       R.drop(arena, "cloth", [
-        plane(-10.72, 2.7, -4.4, 2.2, 2.6, Math.PI / 2, 0, 0.333),
-        plane(-10.72, 2.7, 4.4, 2.2, 2.6, Math.PI / 2, 0.333, 0.666)
+        plane(-10.72, 2.7, -5.2, 2.2, 2.6, Math.PI / 2, 0, 0.333),
+        plane(-10.72, 2.7, 5.2, 2.2, 2.6, Math.PI / 2, 0.333, 0.666)
       ]);
-      R.drop(arena, "glass", [
-        plane(-10.78, 2.5, -1.4, 1.2, 1.5, Math.PI / 2, 0, 1),
-        plane(-10.78, 2.5, 1.8, 1.2, 1.5, Math.PI / 2, 0, 1)
-      ]);
-      if (kind === "dojo" && R.garden) {
-        const view = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.35), R.garden);
-        view.position.set(-10.84, 2.5, 1.8);
-        view.rotation.y = Math.PI / 2;
-        arena.add(view);
+      if (kind === "dojo") {
+        [-2.2, 2.2].forEach((z) => {
+          if (R.garden) {
+            const view = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.5), R.garden);
+            view.position.set(-10.86, 2.35, z);
+            view.rotation.y = Math.PI / 2;
+            arena.add(view);
+          }
+          R.drop(arena, "paper", [
+            { kind: "box", x: -10.78, y: 2.35, z: z, w: 0.04, h: 1.55, d: 0.04 },
+            { kind: "box", x: -10.78, y: 2.35, z: z - 0.55, w: 0.05, h: 1.55, d: 0.06 },
+            { kind: "box", x: -10.78, y: 2.35, z: z + 0.55, w: 0.05, h: 1.55, d: 0.06 },
+            { kind: "box", x: -10.78, y: 1.7, z: z, w: 0.05, h: 0.06, d: 1.2 },
+            { kind: "box", x: -10.78, y: 3.0, z: z, w: 0.05, h: 0.06, d: 1.2 }
+          ]);
+        });
+        R.drop(arena, "paper", [
+          { kind: "cyl", x: -1.6, y: 3.7, z: -2.4, rt: 0.28, rb: 0.22, h: 0.46, seg: 10 },
+          { kind: "cyl", x: 1.8, y: 3.7, z: 2.6, rt: 0.28, rb: 0.22, h: 0.46, seg: 10 }
+        ]);
+        R.drop(arena, "gold", [
+          { kind: "cyl", x: -1.6, y: 4.05, z: -2.4, rt: 0.04, rb: 0.04, h: 0.55, seg: 6 },
+          { kind: "cyl", x: 1.8, y: 4.05, z: 2.6, rt: 0.04, rb: 0.04, h: 0.55, seg: 6 }
+        ]);
+      } else if (R.arch) {
+        R.arch(arena, -10.78, 2.55, -2.4);
+        R.arch(arena, -10.78, 2.55, 2.6);
       }
       if (R.sign) {
         const board = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.5), new THREE.MeshLambertMaterial({ map: R.sign(kind === "dojo" ? "Practice" : "0  -  0", kind === "dojo" ? "gentle" : "to five") }));
@@ -407,8 +454,9 @@
         board.rotation.y = Math.PI / 2;
         arena.add(board);
       }
-      R.light(arena, 0, 3.35, -0.4);
-      R.flowers(arena, [{ x: -9.4, y: 0, z: -6.4 }, { x: -9.4, y: 0, z: 6.4 }]);
+      if (kind !== "dojo") R.light(arena, 0, 3.35, -0.4);
+      R.flowers(arena, [{ x: -8.6, y: 0, z: -7.2 }, { x: 8.2, y: 0, z: -7.2 }, { x: -8.6, y: 0, z: 7.2 }]);
+      if (R.topiary) R.topiary(arena, [{ x: -8.8, y: 0, z: -3.2 }, { x: -8.8, y: 0, z: 3.4 }, { x: 8.6, y: 0, z: 4.8 }]);
     }
     placeBears(THREE, arena, "bench");
     const warm = new THREE.PointLight("#ffe0b0", 0.85, 16);
@@ -416,7 +464,13 @@
     arena.add(warm);
     if (kind === "fence") {
       const lampMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.18), new THREE.MeshLambertMaterial({ color: "#fffaf2", emissive: "#ffe14a", emissiveIntensity: 0.15 }));
-      lampMesh.position.set(1.7, 0.7, 0);
+      lampMesh.position.set(2.15, 0.55, 3.6);
+      if (R && R.sign) {
+        const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.28), new THREE.MeshLambertMaterial({ map: R.sign("Lamp", "") }));
+        tag.position.set(2.15, 0.95, 3.6);
+        tag.rotation.y = Math.PI / 2;
+        arena.add(tag);
+      }
       lampMesh.name = "v-fence-lamp";
       arena.add(lampMesh);
       arena.userData.scoreLamp = lampMesh;

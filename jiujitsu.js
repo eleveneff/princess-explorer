@@ -14,21 +14,24 @@
     c.width = 256;
     c.height = 256;
     const g = c.getContext("2d");
-    g.fillStyle = "#f6efe4";
+    g.fillStyle = "#c4a36a";
     g.fillRect(0, 0, 256, 256);
-    g.fillStyle = "#d7ebf7";
-    g.fillRect(28, 28, 200, 200);
-    g.fillStyle = "#f7fbf8";
-    g.beginPath();
-    g.arc(128, 128, 46, 0, 7);
-    g.fill();
-    g.strokeStyle = "rgba(255,255,255,0.7)";
-    g.lineWidth = 6;
-    g.strokeRect(28, 28, 200, 200);
-    for (let i = 0; i < 40; i++) {
-      g.fillStyle = "rgba(80,120,160,0.08)";
-      g.fillRect((i * 37) % 200 + 28, (i * 19) % 200 + 28, 10, 3);
+    g.fillStyle = "#e6d3a1";
+    g.fillRect(22, 22, 212, 212);
+    g.strokeStyle = "rgba(120, 84, 40, 0.35)";
+    g.lineWidth = 2;
+    for (let y = 28; y < 230; y += 10) {
+      g.beginPath();
+      g.moveTo(28, y);
+      g.lineTo(228, y + (y % 20 ? 2 : -1));
+      g.stroke();
     }
+    g.strokeStyle = "#2f6b45";
+    g.lineWidth = 10;
+    g.strokeRect(18, 18, 220, 220);
+    g.strokeStyle = "#f4efe4";
+    g.lineWidth = 3;
+    g.strokeRect(30, 30, 196, 196);
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
