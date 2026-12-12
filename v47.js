@@ -979,14 +979,6 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     cam._v47look = true;
     const orig = cam.lookAt.bind(cam);
     cam.lookAt = function (x, y, z) {
-      if (mode === "garden") {
-        const plant = PE.scene && PE.scene.getObjectByName("v47-plant");
-        if (plant) {
-          const p = plant.position;
-          cam.position.set(p.x + 2.8, p.y + 2.8, p.z + 8.6);
-          return orig(p.x, p.y + 1.2, p.z);
-        }
-      }
       if (mode === "nature") {
         cam.position.set(natureAnchor.x + 3.4, 4.8, natureAnchor.z + 7.4);
         return orig(natureAnchor.x, 1.3, natureAnchor.z);
@@ -1879,6 +1871,7 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     biscuit: { start: trickStart, answer: trickAnswer },
     winter: { on: winterOn, buy: buyWreath, draw: drawWinter, start: startWreath },
     celebrate,
+    mode: () => mode,
     ui: { open: () => !!mode, paused: () => !!pausedFrom },
     onWrong: openTutorial,
     lock: { open: openLock },

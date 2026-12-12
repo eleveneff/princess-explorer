@@ -1594,7 +1594,7 @@
     if (mode !== "frostmere" || interior || !PE.princess) return null;
     const p = PE.princess.position;
     let best = null;
-    let bestD = 3.1;
+    let bestD = 6.5;
     QUEST.forEach((s) => {
       const d = Math.hypot(p.x - s.x, p.z - s.z);
       if (d < bestD) { bestD = d; best = s; }

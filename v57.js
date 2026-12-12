@@ -1222,7 +1222,7 @@
     if (mode !== "blossomvale" || interior || !PE.princess) return null;
     const p = PE.princess.position;
     let best = null;
-    let bestD = 2.8;
+    let bestD = 6.5;
     PROOF_SPOTS.forEach((spot) => {
       const d = Math.hypot(p.x - spot.x, p.z - spot.z);
       if (d < bestD) { bestD = d; best = spot; }
@@ -1231,7 +1231,7 @@
   }
   function nearWing() {
     if (mode !== "blossomvale" || interior || !PE.princess) return false;
-    return Math.hypot(PE.princess.position.x - 10, PE.princess.position.z - 12) < 2.8;
+    return Math.hypot(PE.princess.position.x - 10, PE.princess.position.z - 12) < 6.5;
   }
   function tryUse() {
     if (busy || lesson || playing) return false;
