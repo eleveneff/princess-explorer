@@ -1285,7 +1285,7 @@
       return true;
     }
     if (card) return false;
-    if (!interior && PE.princess && Math.hypot(PE.princess.position.x - HOUSE.x, PE.princess.position.z - (HOUSE.z - 2.4)) < 2.4) {
+    if (!interior && PE.princess && Math.hypot(PE.princess.position.x - HOUSE.x, PE.princess.position.z - (HOUSE.z - 2.4)) < 6.5) {
       setInterior(true);
       return true;
     }
@@ -1305,7 +1305,7 @@
     }
     if (!interior && PE.princess) {
       if (Math.hypot(PE.princess.position.x, PE.princess.position.z + 6) < 3) { leave(false); return true; }
-      if (Math.hypot(PE.princess.position.x - POOLS.x, PE.princess.position.z - POOLS.z) < 3.2) {
+      if (Math.hypot(PE.princess.position.x - POOLS.x, PE.princess.position.z - POOLS.z) < 6.5) {
         questDone("compass");
         openTide();
         return true;
@@ -1607,9 +1607,9 @@
     if (mode === "home" && nearDock()) return gateOpen() ? "Press E to enter Coral Cove" : "Press E to unlock";
     if (mode !== "cove") return "";
     if (boating) return "Press E to step onto the dock";
-    if (!interior && PE.princess && Math.hypot(PE.princess.position.x - HOUSE.x, PE.princess.position.z - (HOUSE.z - 2.4)) < 2.4) return "Press E to go inside";
+    if (!interior && PE.princess && Math.hypot(PE.princess.position.x - HOUSE.x, PE.princess.position.z - (HOUSE.z - 2.4)) < 6.5) return "Press E to go inside";
     if (interior) return talk ? "Press E to start the lesson" : "Press E to talk";
-    if (PE.princess && Math.hypot(PE.princess.position.x - POOLS.x, PE.princess.position.z - POOLS.z) < 3.2) return "Press E. The pools are east of the dock.";
+    if (PE.princess && Math.hypot(PE.princess.position.x - POOLS.x, PE.princess.position.z - POOLS.z) < 6.5) return "Press E. The pools are east of the dock.";
     if (PE.princess && Math.hypot(PE.princess.position.x, PE.princess.position.z + 6) < 3) return "Press E to go home";
     return "";
   }
@@ -1630,7 +1630,7 @@
       if (mode === "cove") exit.dataset.v56on = "1";
     }
     const bar = document.getElementById("prompt");
-    if (mode === "cove" && bar) bar.classList.add("hidden");
+    if (mode === "cove" && bar && bar.dataset.play !== "1") bar.classList.add("hidden");
   }
 
   css();
