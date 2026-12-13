@@ -153,19 +153,23 @@
         }
         const tx = p.x + fx * 0.45 - fz * 1.05;
         const tz = p.z + fz * 0.45 + fx * 1.05;
-        const dx = tx - dog.position.x;
-        const dz = tz - dog.position.z;
-        const dist = Math.hypot(dx, dz);
         const stepDt = typeof dt2 === "number" ? dt2 : (typeof dt === "number" ? dt : 0.016);
         const paceStep = Math.max(pace(), 14) * stepDt;
-        if (dist > 8) dog.position.set(tx, dog.position.y, tz);
-        else if (dist > 0.45) {
-          const move = Math.min(dist, paceStep * 1.35);
-          dog.position.x += (dx / dist) * move;
-          dog.position.z += (dz / dist) * move;
-          dog.rotation.y = Math.atan2(dx, dz);
+        const riding = PE.v54 && PE.v54.riding && PE.v54.riding();
+        const goalX = riding ? p.x + fx * 0.2 - fz * 0.62 : tx;
+        const goalZ = riding ? p.z + fz * 0.2 + fx * 0.62 : tz;
+        const gx = goalX - dog.position.x;
+        const gz = goalZ - dog.position.z;
+        const gd = Math.hypot(gx, gz);
+        if (gd > 8) dog.position.set(goalX, dog.position.y, goalZ);
+        else if (gd > 0.45) {
+          const move = Math.min(gd, paceStep * 1.35);
+          dog.position.x += (gx / gd) * move;
+          dog.position.z += (gz / gd) * move;
+          dog.rotation.y = Math.atan2(gx, gz);
         }
-        if (PE.groundH) dog.position.y = PE.groundH(dog.position.x, dog.position.z);
+        if (riding) dog.position.y = Math.max(0.62, (p.y || 1) - 0.48);
+        else if (PE.groundH) dog.position.y = PE.groundH(dog.position.x, dog.position.z);
       }
       paintRings();
       showPlay();
@@ -261,9 +265,9 @@
     }
     function mapMarks(id) {
       if (id === "frostmere") return [["Aurora Gate", 0, -46, "dot"], ["White Channel", 0, -36, "dot"], ["Weather Watch", 18, -8, "quiz"]];
-      if (id === "cove") return [["Lagoon", 0, 12, "dot"], ["Tide pools", 12, 10, "quiz"], ["Map house", 0, 26, "quiz"]];
+      if (id === "cove") return [["Lagoon", 0, 12, "dot", -34, -6], ["Tide pools", 12, 10, "quiz", 12, 14], ["Map house", 0, 26, "quiz", 0, -12]];
       if (id === "blossomvale") return [["Pond", -8, -4, "dot"], ["Treehouse", 14, -6, "quiz"], ["Flower bed", 2, 7, "dot"], ["Arch", 0, -30, "dot"]];
-      return [["Castle", 0, 8, "castle"], ["Swan dock", 0, 16, "dot"], ["Aurora Gate", -46, -52, "dot"], ["Cove Lock", 8, 46, "dot"]];
+      return [["Castle", 0, 8, "castle", 0, -18], ["Swan dock", 0, 16, "dot", 14, 12], ["Aurora Gate", -46, -52, "dot"], ["Cove Lock", 8, 46, "dot"]];
     }
     function mapTrees(id) {
       const out = [];
@@ -374,8 +378,9 @@
         }
         g.fillStyle = "#3a2a22";
         g.font = "700 12px Trebuchet MS, sans-serif";
-        g.textAlign = "center";
-        g.fillText(m[0], at[0], at[1] - 10);
+        const lx = m[4] || 0;
+        g.textAlign = lx > 0 ? "left" : "center";
+        g.fillText(m[0], at[0] + lx, at[1] + (m[5] == null ? -10 : m[5]));
       });
       g.strokeStyle = "#8d5a34";
       g.lineWidth = 6;
@@ -422,6 +427,19 @@
       }
       return blue / n;
     }
+    function hushHomeExit() {
+      const exit = document.getElementById("castle-exit-btn");
+      if (!exit || kingdom()) return;
+      const castle = PE.v3 && PE.v3.castle;
+      const indoors = castle && castle.inCastle;
+      const sheet = document.getElementById("v55-map");
+      const mapOpen = sheet && sheet.classList.contains("show");
+      if (!indoors || mapOpen) exit.classList.remove("show");
+    }
+    requestAnimationFrame(function hushLoop() {
+      hushHomeExit();
+      requestAnimationFrame(hushLoop);
+    });
     let mapWorld = "";
     function syncMap() {
       const world = mapCurrent();

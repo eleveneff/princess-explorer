@@ -1688,6 +1688,7 @@
     boating: () => boating,
     openLesson: (which) => openLesson(which || "reading"),
     answer: (choice) => answerLesson(choice, false),
+    key: () => (lesson ? (lesson.phase === "practice" ? lesson.practice.answer : lesson.shown.answer) : null),
     lesson: () => lesson,
     card: () => card,
     measure: () => openMeasure(),
