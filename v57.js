@@ -605,17 +605,26 @@
     bank.position.set(POND.x, 0.05, POND.z);
     outdoor.add(bank);
     const trees = [];
-    [[-18, 10], [8, 20], [-10, 20], [16, -12], [-20, -8], [6, -16]].forEach((center, gi) => {
-      for (let k = 0; k < 4; k++) {
-        const a = k * 1.4 + gi;
-        const x = center[0] + Math.cos(a) * (1.1 + k * 0.45);
-        const z = center[1] + Math.sin(a) * (1.1 + k * 0.4);
+    function plantGrove(center, count, spread, scale) {
+      for (let k = 0; k < count; k++) {
+        const a = k * 2.1 + center[0] * 0.1;
+        const rad = 0.8 + (k % 5) * spread;
+        const x = center[0] + Math.cos(a) * rad;
+        const z = center[1] + Math.sin(a) * rad;
+        if (Math.hypot(x, z) > 40) continue;
         if (Math.hypot(x - HOUSE.x, z - HOUSE.z) < 6) continue;
         if (Math.hypot(x - BED.x, z - BED.z) < 4.5) continue;
-        if (Math.hypot(x - POND.x, z - POND.z) < 6) continue;
-        trees.push([x, z, 1.02 + (k % 3) * 0.1]);
+        if (Math.hypot(x - POND.x, z - POND.z) < 6.2) continue;
+        if (Math.hypot(x, z + 30) < 4.2) continue;
+        trees.push([x, z, scale * (0.85 + (k % 4) * 0.12)]);
       }
-    });
+    }
+    [[-10, -14], [9, -16], [-16, -4], [14, -2]].forEach((c) => plantGrove(c, 5, 0.55, 0.85));
+    [[-18, 10], [8, 20], [-10, 20], [16, -12], [-20, -8], [6, -16]].forEach((c) => plantGrove(c, 6, 0.7, 1.05));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      trees.push([Math.cos(a) * 34, Math.sin(a) * 32, 1.35]);
+    }
     const dummy = new THREE.Object3D();
     const treeMesh = new THREE.InstancedMesh(cherryGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, trees.length));
     treeMesh.name = "v57-blossoms";
@@ -629,6 +638,26 @@
       col(p[0], p[1], 0.85);
     });
     outdoor.add(treeMesh);
+    const meadow = [];
+    for (let i = 0; i < 42; i++) {
+      const a = i * 2.35;
+      const rad = 6 + (i % 7) * 2.4;
+      const x = Math.cos(a) * rad;
+      const z = -8 + Math.sin(a) * rad * 0.65;
+      if (Math.hypot(x, z + 30) < 5) continue;
+      if (Math.hypot(x - POND.x, z - POND.z) < 6) continue;
+      meadow.push([x, z, ["#ff8eb4", "#ffe08a", "#ffffff", "#f7b7d4"][i % 4]]);
+    }
+    const meadowFlowers = new THREE.InstancedMesh(flowerGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, meadow.length));
+    meadowFlowers.name = "v57-meadow-flowers";
+    meadow.forEach((f, i) => {
+      dummy.position.set(f[0], 0.02, f[1]);
+      dummy.scale.set(0.85, 0.85, 0.85);
+      dummy.rotation.y = i;
+      dummy.updateMatrix();
+      meadowFlowers.setMatrixAt(i, dummy.matrix);
+    });
+    outdoor.add(meadowFlowers);
     root.userData.trees = trees;
     root.userData.treeMesh = treeMesh;
     const colors = ["#ff8eb4", "#ffe08a", "#9fd0ff", "#d7b0f2", "#ffb07a", "#fff6ea"];
@@ -1017,8 +1046,19 @@
     rosa.rotation.y = -0.9;
     room.add(rosa);
     root.add(room);
-    const skyMat = new THREE.MeshBasicMaterial({ color: "#8fd4f8", side: THREE.BackSide, depthWrite: false, fog: false });
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 20, 12), skyMat);
+    const skyPaint = document.createElement("canvas");
+    skyPaint.width = 64;
+    skyPaint.height = 48;
+    const skyG = skyPaint.getContext("2d");
+    const skyGrad = skyG.createLinearGradient(0, 0, 0, 48);
+    [["0", "#5eb0ee"], ["0.55", "#f7d5e6"], ["1", "#ffe9f2"]].forEach(([t, col]) => skyGrad.addColorStop(+t, col));
+    skyG.fillStyle = skyGrad;
+    skyG.fillRect(0, 0, 64, 48);
+    skyG.fillStyle = "rgba(255,255,255,0.75)";
+    [[12, 16, 7], [34, 12, 6], [50, 18, 5]].forEach(([x, y, r]) => { skyG.beginPath(); skyG.ellipse(x, y, r, r * 0.42, 0, 0, 7); skyG.fill(); });
+    const skyTex = new THREE.CanvasTexture(skyPaint);
+    if (THREE.SRGBColorSpace) skyTex.colorSpace = THREE.SRGBColorSpace;
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(90, 64, 48), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
     sky.name = "v57-sky";
     sky.renderOrder = -1;
     root.add(sky);
@@ -1131,7 +1171,7 @@
       world = buildVale();
       PE.scene.add(world);
       adoptObstacles();
-      PE.scene.fog = new THREE.Fog("#d7f0c8", 28, 90);
+      PE.scene.fog = new THREE.Fog("#ffe9f2", 28, 90);
       PE.scene.background = new THREE.Color("#8fd4f8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#8fd4f8");
       mode = "blossomvale";
@@ -1364,7 +1404,7 @@
       showLesson();
       return { ok: true, right: false, tutorial: true, score: coins() };
     }
-    const table = lesson.which === "wing" ? WING_PAY : [8, 4, 4];
+    const table = lesson.which === "wing" ? WING_PAY : [6, 7, 7];
     const slot = table[lesson.i];
     const pay = (lesson.due === "full" || lesson.due === "wing") && lesson.first[lesson.i] ? slot : 0;
     if (pay) {
@@ -1634,8 +1674,6 @@
       herd.setMatrixAt(i, dummy.matrix);
     });
     herd.instanceMatrix.needsUpdate = true;
-    const dog = biscuit();
-    if (dog && bunnies[0]) dog.position.set(bunnies[0][0] + 1.1, 0, bunnies[0][1] + 0.8);
   }
   function fadeTrees() {
     const mesh = world && world.userData.treeMesh;
@@ -1668,6 +1706,19 @@
     if (sky) sky.position.copy(PE.camera.position);
     if (mode === "blossomvale" && camLock !== "class" && !interior && PE.scene.background && PE.scene.background.getHexString && PE.scene.background.getHexString() === "c4a06a") {
       PE.scene.background.set("#8fd4f8");
+    }
+    if (camLock === "close") {
+      const p = PE.princess.position;
+      const dog = biscuit();
+      if (dog) {
+        if (dog.parent !== PE.scene) PE.scene.add(dog);
+        dog.visible = true;
+        dog.position.set(p.x + 1.15, p.y, p.z + 0.45);
+        dog.rotation.y = 0.4;
+      }
+      PE.camera.position.set(p.x + 0.2, p.y + 1.2, p.z + 3.2);
+      PE.camera.lookAt(p.x + 0.4, p.y + 0.55, p.z);
+      return;
     }
     if (camLock === "aerial" || camLock === "map") {
       PE.camera.position.set(4, 14, 16);
@@ -1790,7 +1841,13 @@
       if (PE.princess && !interior) {
         const p = PE.princess.position;
         const r = Math.hypot(p.x, p.z);
-        if (r > 44) { p.x *= 44 / r; p.z *= 44 / r; }
+        if (r > 44) {
+          const pull = 44 / r;
+          p.x *= pull;
+          p.z *= pull;
+          const dog = PE.scene.getObjectByName("v34-biscuit");
+          if (dog && dog.parent === PE.scene) { dog.position.x *= pull; dog.position.z *= pull; }
+        }
         pushOut(p);
         const v = bag();
         if (v) v.pos = { x: p.x, y: p.y, z: p.z };

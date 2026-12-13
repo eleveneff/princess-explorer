@@ -92,7 +92,7 @@ const paid = await page.evaluate(() => {
   while (PE.v55.lesson()) pays.push(PE.v55.answer(PE.v55.key()).pay);
   return { before, miss: miss.tutorial === true && miss.score === before, practiceText: /0 coins/.test(practiceText), afterPractice, pays, after: PE.state().score, stamp: PE.v55.bag().passport.frostmere };
 });
-check("a miss teaches, practice pays 0, and the first clear is 0 then 4 then 4", paid.miss && paid.practiceText && paid.afterPractice === paid.before && paid.pays.join(",") === "0,4,4" && paid.after === paid.before + 8 && paid.stamp === 1, JSON.stringify(paid));
+check("a miss teaches, practice pays 0, and the first clear is 0 then 7 then 7", paid.miss && paid.practiceText && paid.afterPractice === paid.before && paid.pays.join(",") === "0,7,7" && paid.after === paid.before + 14 && paid.stamp === 1, JSON.stringify(paid));
 
 const repeat = await page.evaluate(() => {
   const PE = window.PrincessExplorer;

@@ -155,7 +155,9 @@
       mesh.rotation.z = Math.PI;
       return mesh;
     }
+    let ballCache = null;
     function ballTex(THREE) {
+      if (ballCache) return ballCache;
       const c = document.createElement("canvas");
       c.width = 256;
       c.height = 256;
@@ -175,6 +177,7 @@
       g.stroke();
       const tex = new THREE.CanvasTexture(c);
       if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      ballCache = tex;
       return tex;
     }
     function bit(mesh) {
@@ -599,9 +602,71 @@
         dressGi(THREE, g, look.gi || "#ff4d88", look.belt || "#fffdf8", [mesh.userData.arm, mesh.userData.armL].filter(Boolean), mesh.userData.legGroups);
       }
     }
+    function fillCorgi(g) {
+      while (g.children.length) g.remove(g.children[0]);
+      const fur = "#e98e35";
+      const cream = "#fff8ef";
+      const pink = "#ff8fa8";
+      const dark = "#1d1410";
+      // Earlier od() corgi, about 18% larger, still spheres so he stays round and N64-simple.
+      const k = 1.18;
+      function ball(parent, rx, ry, rz, color, x, y, z) {
+        const base = Math.max(rx, ry, rz);
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(base * k, 12, 10), new THREE.MeshLambertMaterial({ color }));
+        mesh.scale.set(rx / base, ry / base, rz / base);
+        mesh.position.set(x * k, y * k, z * k);
+        parent.add(mesh);
+        return mesh;
+      }
+      const body = new THREE.Group();
+      body.position.set(0, 0.3 * k, 0);
+      g.add(body);
+      ball(body, 0.2, 0.175, 0.34, fur, 0, 0, 0);
+      ball(body, 0.15, 0.12, 0.3, cream, 0, -0.07, 0.03);
+      ball(body, 0.16, 0.18, 0.15, cream, 0, 0.03, 0.22);
+      ball(body, 0.18, 0.16, 0.13, fur, 0, 0.02, -0.28);
+      ball(body, 0.12, 0.1, 0.08, cream, 0, 0.02, -0.34);
+      const legs = [];
+      [[-0.12, 0.16], [0.12, 0.16], [-0.12, -0.16], [0.12, -0.16]].forEach((p) => {
+        legs.push(ball(g, 0.07, 0.055, 0.075, fur, p[0], 0.11, p[1]));
+        ball(g, 0.055, 0.04, 0.07, cream, p[0], 0.045, p[1]);
+      });
+      const tail = ball(g, 0.07, 0.065, 0.09, fur, 0, 0.36, -0.32);
+      ball(g, 0.045, 0.045, 0.05, cream, 0, 0.38, -0.4);
+      const head = new THREE.Group();
+      head.position.set(0, 0.56 * k, 0.3 * k);
+      head.scale.setScalar(1.12);
+      g.add(head);
+      ball(head, 0.15, 0.145, 0.145, fur, 0, 0, 0);
+      [-1, 1].forEach((s) => ball(head, 0.075, 0.08, 0.08, cream, s * 0.07, -0.04, 0.06));
+      const muzzle = ball(head, 0.08, 0.065, 0.11, cream, 0, -0.04, 0.12);
+      muzzle.userData.part = "muzzle";
+      ball(head, 0.028, 0.022, 0.026, dark, 0, -0.02, 0.21);
+      [-1, 1].forEach((s) => {
+        ball(head, 0.055, 0.16, 0.04, fur, s * 0.09, 0.12, -0.02);
+        ball(head, 0.03, 0.1, 0.02, pink, s * 0.09, 0.11, 0.005);
+        ball(head, 0.018, 0.02, 0.016, dark, s * 0.055, 0.03, 0.12);
+      });
+      let tick = 0;
+      g.userData.animate = function (dt, moving) {
+        tick += Math.min(dt || 0.016, 0.05);
+        const bob = Math.sin(tick * 12) * (moving ? 0.035 : 0);
+        const stand = 0.11 * k;
+        legs.forEach((leg, i) => { leg.position.y = stand + (i % 2 ? bob : -bob); });
+        tail.rotation.z = Math.sin(tick * 8) * 0.35;
+      };
+      g.userData.head = head;
+      g.userData.fxCorgi = 1;
+      return g;
+    }
+    function makeCorgi() {
+      const g = new THREE.Group();
+      g.name = "sir-biscuit";
+      return fillCorgi(g);
+    }
     function character(look) {
       const kind = (look && (look.species || look.kind)) || "friend";
-      const mesh = kind === "bunny" ? makeBunny(THREE, look) : kind === "fox" ? makeFox(THREE, look) : makeFriend(THREE, look);
+      const mesh = kind === "corgi" ? makeCorgi() : kind === "bunny" ? makeBunny(THREE, look) : kind === "fox" ? makeFox(THREE, look) : makeFriend(THREE, look);
       if (look && look.id) mesh.name = "opp-" + look.id;
       mesh.userData.look = look;
       applySport(THREE, mesh, look);
@@ -613,6 +678,8 @@
       friend: function (look) { return character(Object.assign({ kind: "friend" }, look)); },
       bunny: function (look) { return character(Object.assign({ kind: "bunny" }, look)); },
       fox: function (look) { return character(Object.assign({ kind: "fox" }, look)); },
+      corgi: function () { return makeCorgi(); },
+      fillCorgi: fillCorgi,
       wearPrincess: function (look) { return wearPrincess(THREE, look); },
       sculptHair: function (head, hex) { return sculptHair(THREE, head, hex); },
       restorePrincess: restorePrincess,
@@ -625,8 +692,20 @@
   function attach() {
     const PE = window.PrincessExplorer;
     const THREE = PE && ((PE.gfx43 && PE.gfx43.THREE) || (PE.gfx && PE.gfx.THREE));
-    if (!PE || !THREE || PE.chars) return;
-    PE.chars = kit(THREE);
+    if (!PE || !THREE) return;
+    if (!PE.chars) PE.chars = kit(THREE);
+    ["v34-biscuit", "v35-biscuit", "v54-biscuit"].forEach((name) => {
+      const dog = PE.scene && PE.scene.getObjectByName(name);
+      if (!dog || dog.userData.fxCorgi || !PE.chars.fillCorgi) return;
+      const yaw = dog.rotation.y;
+      const pos = dog.position.clone();
+      const scale = dog.scale.clone();
+      PE.chars.fillCorgi(dog);
+      dog.position.copy(pos);
+      dog.rotation.y = yaw;
+      dog.scale.copy(scale);
+      dog.name = name;
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", attach);
   else attach();

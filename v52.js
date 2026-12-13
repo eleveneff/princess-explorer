@@ -70,15 +70,15 @@
     collectOccluders(PE, THREE);
     hookCamera(PE, THREE);
     hookGarden(PE);
-    window.__GAME_VERSION__ = "v5.2";
-    try { PE.version = "v5.2"; } catch (e) { /* version may be a getter */ }
+    window.__GAME_VERSION__ = "v6.0";
+    try { PE.version = "v6.0"; } catch (e) { /* version may be a getter */ }
     PE.v52 = api(PE, THREE);
     if (PE.v52error) PE.v52.error = PE.v52error;
   }
 
   function api(PE, THREE) {
     return {
-      version: "v5.2",
+      version: "v6.0",
       stats: () => ({ rails, posts, pieces: pieces.length, canopies: canopies.length, columns: columns.length, steps: stepsPlayed }),
       apply: () => {
         const p = PE.princess.position;

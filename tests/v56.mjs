@@ -139,7 +139,7 @@ const taught = await fresh.evaluate(() => {
   return { before, score: PE.state().score, log, stamp: PE.v56.quest().stamp };
 });
 check("a miss teaches and the practice pays 0", taught.log[0].tutorial === true && taught.log[1].pay === 0, JSON.stringify(taught.log[0]) + " " + JSON.stringify(taught.log[1]));
-check("a missed question pays 0 and the other two pay 4, and the stamp is free", taught.score === taught.before + 8 && taught.stamp === 1, JSON.stringify({ before: taught.before, score: taught.score }));
+check("a missed question pays 0 and the other two pay 7", taught.score === taught.before + 14 && taught.stamp === 1, JSON.stringify({ before: taught.before, score: taught.score }));
 
 const math = await fresh.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -222,7 +222,7 @@ const perfect = await old.evaluate(() => {
   while (PE.v56.lesson()) pays.push(PE.v56.answer(PE.v56.lesson().shown.answer).pay);
   return { before, score: PE.state().score, pays };
 });
-check("a perfect first clear pays 8, 4, and 4", perfect.pays.join(",") === "8,4,4" && perfect.score === perfect.before + 16, JSON.stringify(perfect));
+check("a perfect first clear pays 6, 7, and 7", perfect.pays.join(",") === "6,7,7" && perfect.score === perfect.before + 20, JSON.stringify(perfect));
 check("no asset 404 or WebGL warning", fresh._errors.length === 0 && old._errors.length === 0, fresh._errors.concat(old._errors).slice(0, 4).join(" | "));
 
 const failed = failures.filter((f) => !f.ok);
