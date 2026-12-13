@@ -8,7 +8,16 @@
     }
     if (PE._fixes) return;
     PE._fixes = 1;
+    window.__GAME_VERSION__ = "v6.0";
+    try { PE.version = "v6.0"; } catch (e) { /* getter */ }
     const pace = () => (PE.CONFIG && PE.CONFIG.SPEED) || 16;
+    let dogRef = null;
+    function pet() {
+      if (dogRef && dogRef.name === "v34-biscuit") return dogRef;
+      dogRef = PE.scene.getObjectByName("v34-biscuit");
+      return dogRef;
+    }
+    dogRef = PE.scene.getObjectByName("v34-biscuit");
     const THREE = PE.gfx43 && PE.gfx43.THREE;
     const REACH = 6.5;
     function kingdom() {
@@ -38,34 +47,43 @@
         const len = Math.hypot(fx, fz) || 1;
         fx /= len;
         fz /= len;
+        PE.fixes.face = Math.atan2(fx, fz);
         const forward = -s;
         const right = i;
-        return { i: fx * forward + fz * right, s: fz * forward - fx * right };
+        return { i: fx * forward - fz * right, s: fz * forward + fx * right };
       }
     };
     let rings = null;
+    let ringDummy = null;
+    let ringKey = "";
     function paintRings() {
       if (!THREE) return;
       const spots = playSpots();
       if (!spots.length && PE.fixes.hold) return;
+      const key = kingdom() + "|" + spots.map((s) => (s.id || "") + ":" + s.x + "," + s.z).join(";");
+      if (key === ringKey && rings) return;
+      ringKey = key;
       if (!rings) {
         rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1.15, 0.08, 6, 20), new THREE.MeshBasicMaterial({ color: "#ffe56a" }), 12);
         rings.name = "fix-beacons";
         rings.frustumCulled = false;
         PE.scene.add(rings);
       }
-      const dummy = new THREE.Object3D();
+      if (!ringDummy) ringDummy = new THREE.Object3D();
       for (let n = 0; n < 12; n++) {
         const spot = spots[n];
-        if (!spot) dummy.scale.set(0, 0, 0);
-        else {
+        if (!spot) {
+          ringDummy.position.set(0, -100, 0);
+          ringDummy.rotation.set(0, 0, 0);
+          ringDummy.scale.set(1, 1, 1);
+        } else {
           const y = PE.groundH ? PE.groundH(spot.x, spot.z) : 0;
-          dummy.position.set(spot.x, y + 0.2, spot.z);
-          dummy.rotation.set(Math.PI / 2, 0, 0);
-          dummy.scale.set(1, 1, 1);
+          ringDummy.position.set(spot.x, y + 0.2, spot.z);
+          ringDummy.rotation.set(Math.PI / 2, 0, 0);
+          ringDummy.scale.set(1, 1, 1);
         }
-        dummy.updateMatrix();
-        rings.setMatrixAt(n, dummy.matrix);
+        ringDummy.updateMatrix();
+        rings.setMatrixAt(n, ringDummy.matrix);
       }
       rings.instanceMatrix.needsUpdate = true;
       rings.visible = spots.length > 0;
@@ -100,13 +118,26 @@
       const out = prev(dt, elapsed, dt2);
       const castle = PE.v3 && PE.v3.castle;
       const indoors = castle && castle.inCastle;
-      const splash = PE.v45 && PE.v45.splash && PE.v45.splash();
-      const dog = PE.scene.getObjectByName("v34-biscuit");
-      if (dog && !indoors && splash !== "run" && splash !== "play" && splash !== "shake") {
-        const p = PE.princess.position;
-        const yaw = p && PE.princess.rotation ? PE.princess.rotation.y : 0;
-        const tx = p.x + Math.cos(yaw) * 0.95;
-        const tz = p.z - Math.sin(yaw) * 0.95;
+      const splash = PE.stream && PE.stream.splash && PE.stream.splash();
+      const spot = PE.stream && PE.stream.splashAt;
+      const p = PE.princess.position;
+      const nearSplash = !!(spot && p && Math.hypot(p.x - spot.x, p.z - spot.z) < 7);
+      const gag = nearSplash && (splash === "run" || splash === "play" || splash === "shake");
+      const dog = pet();
+      if (dog && !indoors && !gag && p) {
+        if (dog.parent !== PE.scene) {
+          const held = THREE ? new THREE.Vector3() : null;
+          if (held) {
+            dog.updateWorldMatrix(true, false);
+            dog.getWorldPosition(held);
+            PE.scene.add(dog);
+            dog.position.copy(held);
+          } else PE.scene.add(dog);
+        }
+        dog.visible = true;
+        const yaw = PE.princess.rotation ? PE.princess.rotation.y : 0;
+        const tx = p.x + Math.sin(yaw) * 0.95;
+        const tz = p.z + Math.cos(yaw) * 0.95;
         const dx = tx - dog.position.x;
         const dz = tz - dog.position.z;
         const dist = Math.hypot(dx, dz);
@@ -114,19 +145,41 @@
         const paceStep = Math.max(pace(), 14) * stepDt;
         if (dist > 8) dog.position.set(tx, dog.position.y, tz);
         else if (dist > 0.45) {
-          const move = Math.min(dist, paceStep * 1.15);
+          const move = Math.min(dist, paceStep * 1.35);
           dog.position.x += (dx / dist) * move;
           dog.position.z += (dz / dist) * move;
           dog.rotation.y = Math.atan2(dx, dz);
         }
         if (PE.groundH) dog.position.y = PE.groundH(dog.position.x, dog.position.z);
-        dog.visible = true;
       }
       paintRings();
       showPlay();
+      tintGround();
       return out;
     };
-
+    let hemiLight = null;
+    let homeGround = null;
+    let homeFog = null;
+    function tintGround() {
+      if (!hemiLight && PE.scene) {
+        PE.scene.traverse((o) => { if (!hemiLight && o.isHemisphereLight) hemiLight = o; });
+        if (hemiLight) homeGround = hemiLight.groundColor.clone();
+      }
+      if (PE.scene && homeFog == null) homeFog = PE.scene.fog && PE.scene.fog.color ? PE.scene.fog.color.clone() : false;
+      const k = kingdom();
+      if (hemiLight && homeGround) {
+        const hex = k === "frostmere" ? "#b9d6f2" : k === "cove" ? "#f0dba8" : k === "blossomvale" ? "#f6c9d8" : "";
+        if (hex) hemiLight.groundColor.set(hex);
+        else hemiLight.groundColor.copy(homeGround);
+      }
+      if (PE.scene && homeFog != null) {
+        const hex = k === "frostmere" ? "#b7dcff" : k === "cove" ? "#d5f6ff" : k === "blossomvale" ? "#ffe9f2" : "";
+        if (hex) {
+          if (!PE.scene.fog) PE.scene.fog = new THREE.Fog(hex, 36, 110);
+          else PE.scene.fog.color.set(hex);
+        } else if (homeFog) PE.scene.fog.color.copy(homeFog);
+      }
+    }
     const zoom = document.getElementById("zoom");
     if (!zoom || document.getElementById("map-back")) return;
     const back = document.createElement("button");

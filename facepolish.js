@@ -7,11 +7,25 @@
       return;
     }
     const THREE = PE.gfx43.THREE;
+    const blob = (PE.fx && PE.fx.contact && PE.fx.contact()) || (() => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const g = c.getContext("2d");
+      const ink = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+      ink.addColorStop(0, "rgba(20,34,48,0.55)");
+      ink.addColorStop(0.55, "rgba(20,34,48,0.22)");
+      ink.addColorStop(1, "rgba(20,34,48,0)");
+      g.fillStyle = ink;
+      g.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    })();
     function shade(parent, radius) {
       if (!parent || parent.getObjectByName("pe-contact")) return;
       const mesh = new THREE.Mesh(
         new THREE.CircleGeometry(radius, 18),
-        new THREE.MeshBasicMaterial({ color: "#1a2430", transparent: true, opacity: 0.2, depthWrite: false })
+        new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
       );
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.y = 0.025;

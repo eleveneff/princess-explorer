@@ -138,3 +138,18 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - The home sky is a big sphere that `showShell` turns back on. Hide it every sport frame, or a teal facet hangs in the corner of the side camera. Fans on the camera side of the piste fill the lower corner. Seat them on the far benches, past the athletes.
 - A fencing mask that is a flat disc in front of the face reads, from the side, as a plate beside the head. The down pose has to sit on the eyes and wrap the front of the head. The up pose tips that same shell onto the forehead and leaves the face clear.
 - The fencing hall and the dojo should not share one rug. The salle keeps the castle rug beside a marked strip. The scoring light is a post with a red sphere and a green sphere, and it does not carry a text sign. The dojo keeps tatami, round red and cream lanterns, a glowing paper panel, and one open panel on the garden painting. The princess's fencing mask has to wrap the eyes, which sit near the middle of her head, or a side camera still sees the eye beside the mesh.
+
+## Shared lessons (Princess Explorer and Captain Adventure)
+- Don't scale hidden InstancedMesh slots to 0. Park them at y=-100, or a near-zero scale draws as a slash.
+- Use r186 `PCFShadowMap`. `PCFSoftShadowMap` was removed and logs a warning.
+- Cache a procedural CanvasTexture the first time it is built.
+- Kingdom cameras sit behind her facing. Camera-relative strafe has to use the camera's right, (-fz, fx), and her facing has to stay on that camera forward or the chase camera turns the same key into a spiral.
+- Sir Biscuit is parented to the moat group. Parking the home scene removes that group, so follow has to keep its own reference and put him back on the scene. A test that only checks his local position at home does not show that.
+
+## Graphics skills (2026-12-13)
+- Color maps are sRGB. Data maps, including the water normal, get `NoColorSpace` assigned directly because that value is an empty string and a truthy check never stores it.
+- Fog hex matches the sky-dome horizon hex. The dome is `toneMapped: false` and `fog: false`, so the horizon does not show a seam. Kingdom entry swaps the hemisphere ground color and restores it on the way home.
+- Hidden instanced slots park at y=-100. A near-zero scale draws as a slash. Repeated bank props are one InstancedMesh each, with about ±6% lightness jitter, not a mesh per reed.
+- Water is a Phong material with a gray specular, a scrolling normal, and a fresnel foam rim. The three.js Water example re-renders the whole scene, so it stays unused.
+- Neutral tone mapping was left off this pass. The live look is ACES, and the skill says to compare shots before changing it.
+- Sir Biscuit is the same corgi sculpt in `PE.chars`: long low body, short legs, white muzzle and paws, and tall upright ears. He is not a round orange bear.

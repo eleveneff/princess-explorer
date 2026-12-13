@@ -175,15 +175,25 @@
   waterNormal.wrapS = waterNormal.wrapT = THREE.RepeatWrapping;
   waterNormal.repeat.set(4, 8);
   // NoColorSpace is "" in this three.js, so a truthy check never assigns it and the normal stays sRGB.
-  waterNormal.colorSpace = THREE.LinearSRGBColorSpace || THREE.NoColorSpace || "";
+  waterNormal.colorSpace = THREE.NoColorSpace;
   waterNormal.needsUpdate = true;
   function waterMat(color) {
-    const mat = new THREE.MeshLambertMaterial({
+    const mat = new THREE.MeshPhongMaterial({
       color,
+      specular: "#777777",
+      shininess: 75,
       normalMap: waterNormal,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9
     });
-    if (mat.normalScale) mat.normalScale.set(0.18, 0.18);
+    if (mat.normalScale) mat.normalScale.set(0.22, 0.22);
+    mat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <normal_fragment_maps>",
+        "#include <normal_fragment_maps>\n float foam = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), foam * 0.55);"
+      );
+    };
     return mat;
   }
   function waterSheet() {
@@ -213,6 +223,23 @@
     if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
     t.repeat.set(2, 5);
     return t;
+  }
+  function bankTex() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d");
+    g.fillStyle = "#7ed957";
+    g.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 80; i++) {
+      const n = 90 + (i % 5) * 18;
+      g.fillStyle = "rgb(" + (40 + (i % 3) * 20) + "," + n + "," + (40 + (i % 4) * 8) + ")";
+      g.fillRect((i * 13) % 64, (i * 7) % 64, 2, 3 + (i % 3));
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 8);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
   function grassTexture() {
     const c = document.createElement("canvas");
@@ -275,7 +302,12 @@
     lawn.receiveShadow = true;
     shapeHills(lawn);
     root.add(lawn);
-    root.add(ribbon(samples, HALF + 1.15, 0.05, "#4e6234", "v54-bank"));
+    root.add(ribbon(samples, HALF + 1.15, 0.05, "#ffffff", "v54-bank"));
+    const bankMesh = root.getObjectByName("v54-bank");
+    if (bankMesh && bankMesh.material) {
+      bankMesh.material.map = bankTex();
+      bankMesh.material.needsUpdate = true;
+    }
     root.add(ribbon(samples, HALF * 0.72, 0.12, "#072f3c", "v54-bed"));
     const water = ribbon(samples, HALF, 0.22, "#ffffff", "v54-water");
     water.material.dispose();
@@ -642,6 +674,13 @@
       deck.position.set(p[0], 0.45, p[1]);
       deck.rotation.y = i * 0.6;
       deck.name = "v54-footbridge-" + i;
+      const near = nearest(p[0], p[1]);
+      if (near.d < 8) {
+        ditch.position.x += near.s.nx * 6;
+        ditch.position.z += near.s.nz * 6;
+        deck.position.x += near.s.nx * 6;
+        deck.position.z += near.s.nz * 6;
+      }
       root.add(deck);
     });
   }
@@ -773,7 +812,7 @@
 
   const hazards = [];
   function rocks() {
-    const spots = [[-26, -34, -1.2, "rock"], [19, 18, 1.2, "rock"], [13, 34, -1.25, "log"], [6, 52, 1.15, "log"]];
+    const spots = [[-26, -34, -2.6, "rock"], [19, 18, 2.6, "rock"], [13, 34, -1.25, "log"], [6, 52, 1.15, "log"]];
     const rockList = [];
     const logList = [];
     spots.forEach((p) => {
@@ -845,7 +884,7 @@
     }
     PE.scene.traverse((o) => {
       if (!o.name || o === PE.princess || o.name.indexOf("v54") === 0 || o.name.indexOf("care-") === 0) return;
-      if (/pet|biscuit/i.test(o.name)) soften(o);
+      if (/pet|biscuit/i.test(o.name)) return;
     });
   }
 
@@ -1448,6 +1487,34 @@
     });
     reeds.name = "v54-reeds";
     root.add(reeds);
+    const tuftAt = [];
+    const bloomAt = [];
+    samples.forEach((s, i) => {
+      if (Math.hypot(s.x, s.z) < 15) return;
+      tuftAt.push([s.x + s.nx * (HALF + 1.35), s.z + s.nz * (HALF + 1.35), i]);
+      tuftAt.push([s.x - s.nx * (HALF + 1.15), s.z - s.nz * (HALF + 1.15), i + 3]);
+      if (i % 3 === 0) bloomAt.push([s.x + s.nx * (HALF + 1.6), s.z + s.nz * (HALF + 1.6)]);
+    });
+    const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.55, 5), new THREE.MeshLambertMaterial({ color: "#8dce72" }), Math.max(1, tuftAt.length));
+    tuftAt.forEach((p, i) => {
+      dummy.position.set(p[0], 0.22, p[1]);
+      dummy.rotation.set(0, p[2], 0);
+      dummy.scale.set(0.8 + (i % 5) * 0.12, 0.85 + (i % 4) * 0.1, 0.8 + (i % 3) * 0.1);
+      dummy.updateMatrix();
+      tufts.setMatrixAt(i, dummy.matrix);
+    });
+    tufts.name = "v54-bank-grass";
+    root.add(tufts);
+    const blooms = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 7, 5), new THREE.MeshLambertMaterial({ color: "#f4a3c4" }), Math.max(1, bloomAt.length));
+    bloomAt.forEach((p, i) => {
+      dummy.position.set(p[0], 0.42, p[1]);
+      dummy.rotation.set(0, i, 0);
+      dummy.scale.set(1, 0.7, 1);
+      dummy.updateMatrix();
+      blooms.setMatrixAt(i, dummy.matrix);
+    });
+    blooms.name = "v54-bank-flowers";
+    root.add(blooms);
     const pads = new THREE.InstancedMesh(new THREE.CircleGeometry(0.32, 7), new THREE.MeshLambertMaterial({ color: "#3d9a55" }), Math.max(1, padsAt.length));
     padsAt.forEach((p, i) => {
       dummy.position.set(p[0], 0.23, p[1]);

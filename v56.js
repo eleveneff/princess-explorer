@@ -971,8 +971,19 @@
     nia.rotation.y = Math.PI;
     room.add(nia);
     root.add(room);
-    const skyMat = new THREE.MeshBasicMaterial({ color: "#8fd4f6", side: THREE.BackSide, depthWrite: false, fog: false });
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 24, 16), skyMat);
+    const skyPaint = document.createElement("canvas");
+    skyPaint.width = 64;
+    skyPaint.height = 48;
+    const skyG = skyPaint.getContext("2d");
+    const skyGrad = skyG.createLinearGradient(0, 0, 0, 48);
+    [["0", "#3cc6ee"], ["0.45", "#8fe3ff"], ["1", "#d5f6ff"]].forEach(([t, col]) => skyGrad.addColorStop(+t, col));
+    skyG.fillStyle = skyGrad;
+    skyG.fillRect(0, 0, 64, 48);
+    skyG.fillStyle = "rgba(255,255,255,0.8)";
+    [[10, 14, 8], [28, 10, 6], [46, 16, 7]].forEach(([x, y, r]) => { skyG.beginPath(); skyG.ellipse(x, y, r, r * 0.4, 0, 0, 7); skyG.fill(); });
+    const skyTex = new THREE.CanvasTexture(skyPaint);
+    if (THREE.SRGBColorSpace) skyTex.colorSpace = THREE.SRGBColorSpace;
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(160, 64, 48), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
     sky.renderOrder = -1;
     sky.name = "v56-sky";
     root.userData.cols = [

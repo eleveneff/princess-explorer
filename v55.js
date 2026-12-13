@@ -1129,7 +1129,8 @@
     g.fill();
     g.globalAlpha = 1;
     const tex = new THREE.CanvasTexture(c);
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(90, 16, 12), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false }));
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(90, 64, 48), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
     mesh.frustumCulled = false;
     mesh.userData.tex = tex;
     return mesh;
@@ -1482,7 +1483,7 @@
       world = buildFrost();
       PE.scene.add(world);
       adoptObstacles();
-      PE.scene.fog = new THREE.Fog("#8eafc8", 36, 110);
+      PE.scene.fog = new THREE.Fog("#b7dcff", 36, 110);
       PE.scene.background = new THREE.Color("#6f97b8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
       mode = "frostmere";
@@ -2048,7 +2049,7 @@
           });
         }
         if (PE.scene.fog && PE.scene.fog.color) {
-          PE.scene.fog.color.set("#d7ecff");
+          PE.scene.fog.color.set("#b7dcff");
           const high = camLock === "aerial" || camLock === "map" || PE.camera.position.y > 18;
           PE.scene.fog.near = high ? 42 : 62;
           PE.scene.fog.far = high ? 118 : 160;
