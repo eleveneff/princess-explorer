@@ -325,7 +325,7 @@
     return t;
   }
   function snowMat() {
-    return new THREE.MeshLambertMaterial({ color: "#ffffff", map: loadTex("snow.jpg", 6, 6) });
+    return new THREE.MeshLambertMaterial({ color: "#d5e6f4", map: loadTex("snow.jpg", 6, 6) });
   }
   function iceMat() {
     return new THREE.MeshLambertMaterial({ color: "#eef6fb", polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -628,6 +628,9 @@
         pines.push([x, z, 1.15 + (k % 5) * 0.28]);
       }
     });
+    [[14, -36, 1.35], [-15, -33, 1.2], [17, -42, 1.45], [-13, -40, 1.15], [11, -28, 1.25]].forEach((p) => {
+      pines.push(p);
+    });
     const dummy = new THREE.Object3D();
     const n = Math.max(1, pines.length);
     const pineGeo = mergeTree();
@@ -814,7 +817,7 @@
       root.add(station);
     });
 
-    const sky = skyDome("#1d5ec4", "#b7dcff");
+    const sky = skyDome("#1a6fd4", "#c5e4fb");
     sky.name = "v55-sky";
     PE.scene.add(sky);
     const next = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.08, 6, 18), new THREE.MeshBasicMaterial({ color: "#ffe08a" }));
@@ -1103,7 +1106,7 @@
     ring.name = "v55-gate-ring";
     g.add(ring);
     const board = gateSign("Aurora Gate", "Frostmere");
-    board.position.set(5.2, 0, 1.2);
+    board.position.set(9.2, 0, 3.6);
     board.rotation.y = -0.7;
     g.add(board);
     return g;
@@ -1419,8 +1422,8 @@
     PE.princess.rotation.y = channel.yaw;
     if (channelSwan) {
       channelSwan.visible = true;
-      channelSwan.position.set(channel.x, 0.1 + bob, channel.z);
-      channelSwan.rotation.set(lean.pitch * 0.65, channel.yaw, -lean.roll * 0.85);
+      channelSwan.position.set(channel.x, 0.1 + bob + Math.sin(t * 1.7) * 0.035, channel.z);
+      channelSwan.rotation.set(lean.pitch * 0.65, channel.yaw + Math.sin(t * 1.15) * 0.05, -lean.roll * 0.85);
     }
     const parked = world && world.getObjectByName("v55-dock-swan");
     if (parked) parked.visible = false;
@@ -1483,7 +1486,7 @@
       world = buildFrost();
       PE.scene.add(world);
       adoptObstacles();
-      PE.scene.fog = new THREE.Fog("#b7dcff", 36, 110);
+      PE.scene.fog = new THREE.Fog("#c5e4fb", 36, 110);
       PE.scene.background = new THREE.Color("#6f97b8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
       mode = "frostmere";
@@ -1986,19 +1989,7 @@
     }
     if (channel && !camLock) {
       placeChannel();
-      const speed = Math.min(1, Math.abs(channel.cruise) / 11.25);
-      const back = 7.6;
-      const lift = 3.7;
-      const tx = Math.sin(channel.yaw), tz = Math.cos(channel.yaw);
-      PE.camera.position.set(channel.x - tx * back + tz * 0.35, lift, channel.z - tz * back - tx * 0.35);
-      PE.camera.lookAt(channel.x + tx * 10, 0.35, channel.z + tz * 10);
-      if (!PE.camera.userData.v54fov) PE.camera.userData.v54fov = PE.camera.fov;
-      const fov = PE.camera.userData.v54fov + speed * 8;
-      if (Math.abs(PE.camera.fov - fov) > 0.3) {
-        PE.camera.fov = fov;
-        PE.camera.updateProjectionMatrix();
-      }
-      PE.camera.userData.v54chase = 1;
+      if (PE.v54 && PE.v54.follow) PE.v54.follow({ x: channel.x, z: channel.z, yaw: channel.yaw }, Math.abs(channel.cruise || 0), 0.016);
       if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
       return;
     }
@@ -2033,8 +2024,9 @@
       renderer._v55fade = 1;
     }
     renderer.render = function (scene, camera) {
-      if (mode === "frostmere") {
+        if (mode === "frostmere") {
         frameCam();
+        if (PE.v51fade) PE.v51fade();
         if (renderer.shadowMap && renderer._v55shadow == null) {
           renderer._v55shadow = renderer.shadowMap.enabled;
           renderer.shadowMap.enabled = false;
@@ -2049,7 +2041,7 @@
           });
         }
         if (PE.scene.fog && PE.scene.fog.color) {
-          PE.scene.fog.color.set("#b7dcff");
+          PE.scene.fog.color.set("#c5e4fb");
           const high = camLock === "aerial" || camLock === "map" || PE.camera.position.y > 18;
           PE.scene.fog.near = high ? 42 : 62;
           PE.scene.fog.far = high ? 118 : 160;
@@ -2087,9 +2079,8 @@
         PE.camera.lookAt(shot[3], shot[4], shot[5]);
         PE.camera.userData.v51hold = false;
       }
-      const out = prev(scene, camera);
       if (PE.v51fade) PE.v51fade();
-      return out;
+      return prev(scene, camera);
     };
     renderer._v55 = 1;
   }
@@ -2187,7 +2178,7 @@
       showLesson();
       return { ok: true, right: false, tutorial: true, score: coins() };
     }
-    const slot = [8, 4, 4][lesson.i];
+    const slot = [6, 7, 7][lesson.i];
     const pay = lesson.due === "full" && lesson.first[lesson.i] ? slot : 0;
     if (pay) {
       PE.state().score = coins() + pay;
@@ -2256,7 +2247,7 @@
     document.head.appendChild(s);
     const map = document.createElement("div");
     map.id = "v55-map";
-    map.innerHTML = `<div class="sheet"><header><h2>Kingdom map</h2><button id="v55-map-x" type="button">Close</button></header><nav><button data-tab="home" type="button">Home</button><button data-tab="frost" type="button">Frostmere</button><button data-tab="kings" type="button">Kingdoms</button></nav><div class="body" id="v55-map-body"></div><button class="sky" id="v55-sky" type="button">Look from the sky</button></div>`;
+    map.innerHTML = `<div class="sheet"><header><h2>Kingdom map</h2><button id="v55-map-x" type="button">Close</button></header><nav><button data-tab="home" type="button">Home</button><button data-tab="frost" type="button">Frostmere</button><button data-tab="cove" type="button">Coral Cove</button><button data-tab="vale" type="button">Blossomvale</button><button data-tab="kings" type="button">Kingdoms</button></nav><div class="body" id="v55-map-body"></div><button class="sky" id="v55-sky" type="button">Look from the sky</button></div>`;
     document.body.appendChild(map);
     const lessonEl = document.createElement("div");
     lessonEl.id = "v55-lesson";
@@ -2298,9 +2289,15 @@
     if (zoom) zoom.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); openMap(); }, true);
   }
   let mapTab = "home";
+  function worldTab() {
+    if (PE.v57 && PE.v57.world && PE.v57.world() === "blossomvale") return "vale";
+    if (PE.v56 && PE.v56.world && PE.v56.world() === "cove") return "cove";
+    if (mode === "frostmere") return "frost";
+    return "home";
+  }
   function openMap(tab) {
     css();
-    mapTab = tab || (mode === "frostmere" ? "frost" : "home");
+    mapTab = tab || worldTab();
     document.getElementById("v55-map").classList.add("show");
     drawMap(mapTab);
   }
@@ -2321,10 +2318,18 @@
     canvas.style.cursor = "pointer";
     body.appendChild(canvas);
     const g = canvas.getContext("2d");
-    const spots = tab === "frost" ? AREAS : tab === "home" ? [["Castle", 0, 8], ["Aurora Gate", -46, -52], ["Swan dock", 0, 11], ["Frost Lock", -23, -29], ["Cove Lock", 8, 46]] : NEIGHBORS.map((name, i) => [name, Math.cos(i / 7 * Math.PI * 2) * 30, Math.sin(i / 7 * Math.PI * 2) * 22]);
+    const landId = tab === "frost" ? "frostmere" : tab === "cove" ? "cove" : tab === "vale" ? "blossomvale" : "home";
+    const ownMap = !!(PE.maps && PE.maps.plate && tab !== "kings");
+    const spots = ownMap && PE.maps.marks ? PE.maps.marks(landId) : tab === "frost" ? AREAS : tab === "home" ? [["Castle", 0, 8], ["Aurora Gate", -46, -52], ["Swan dock", 0, 11], ["Frost Lock", -23, -29], ["Cove Lock", 8, 46]] : NEIGHBORS.map((name, i) => [name, Math.cos(i / 7 * Math.PI * 2) * 30, Math.sin(i / 7 * Math.PI * 2) * 22]);
+    const title = document.querySelector("#v55-map h2");
+    if (title) title.textContent = ownMap ? (landId === "home" ? "Home map" : landId === "frostmere" ? "Frostmere" : landId === "cove" ? "Coral Cove" : "Blossomvale") : "Kingdom map";
     function project(x, z) {
       return [430 + x * 5.4, 290 + z * 4.6];
     }
+    if (ownMap) {
+      g.drawImage(PE.maps.plate(landId), 0, 0, 860, 560);
+      canvas.dataset.land = landId;
+    } else {
     g.fillStyle = "#e7c98a";
     g.fillRect(0, 0, 860, 560);
     g.fillStyle = "#f4e2bc";
@@ -2332,7 +2337,8 @@
     g.strokeStyle = "#8d5a34";
     g.lineWidth = 8;
     g.strokeRect(18, 18, 824, 524);
-    if (tab !== "kings") {
+    }
+    if (!ownMap && tab !== "kings") {
       g.strokeStyle = "#7eb6e8";
       g.lineWidth = 10;
       g.beginPath();
@@ -2346,7 +2352,7 @@
       g.beginPath();
       g.ellipse(pond[0], pond[1], 36, 24, 0, 0, 7);
       g.fill();
-    } else {
+    } else if (tab === "kings") {
       spots.forEach(([name, x, z]) => {
         const [px, py] = project(x, z);
         g.fillStyle = name === "Frostmere" && stamp ? "#d7f6ff" : "#efe2c4";
@@ -2360,7 +2366,7 @@
     }
     g.font = "700 22px Trebuchet MS, sans-serif";
     g.textAlign = "center";
-    spots.forEach(([name, x, z]) => {
+    if (!ownMap) spots.forEach(([name, x, z]) => {
       const [px, py] = project(x, z);
       const on = mapMark === name;
       g.fillStyle = on ? "#1d6ea8" : "#3a2a22";
@@ -2371,11 +2377,11 @@
       const label = name === "Frostmere" && stamp ? name + " stamp" : name;
       g.fillText(label, px, py - 16);
     });
-    const here = (tab === "frost" && mode === "frostmere") || (tab === "home" && mode === "home");
+    const here = ownMap ? (PE.maps.current && PE.maps.current() === landId) : ((tab === "frost" && mode === "frostmere") || (tab === "home" && mode === "home"));
     canvas.dataset.pin = here ? "1" : "0";
     const sheet = document.getElementById("v55-map");
     if (sheet) sheet.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
-    if (PE.princess && here) {
+    if (!ownMap && PE.princess && here) {
       const [px, py] = project(PE.princess.position.x, PE.princess.position.z);
       g.fillStyle = "#e23b3b";
       g.beginPath();
@@ -2400,8 +2406,11 @@
       const y = (ev.clientY - rect.top) * (canvas.height / rect.height);
       let best = null;
       let bestD = 36;
+      const pin = ownMap && PE.maps.project ? (x, z) => PE.maps.project(landId, x, z) : project;
       spots.forEach(([name, wx, wz]) => {
-        const [px, py] = project(wx, wz);
+        const hit = pin(wx, wz);
+        const px = ownMap ? hit[0] * (canvas.width / 360) : hit[0];
+        const py = ownMap ? hit[1] * (canvas.height / 240) : hit[1];
         const d = Math.hypot(px - x, py - y);
         if (d < bestD) { bestD = d; best = name; }
       });
@@ -2577,6 +2586,7 @@
       const el = document.getElementById("v55-note");
       return el && el.style.display !== "none" ? el.textContent : "";
     },
+    height: (x, z) => snowH(x, z),
     areas: () => AREAS.map((a) => a[0]),
     spots: () => QUEST.map((s) => ({ id: s.id, name: s.name, x: s.x, z: s.z })),
     neighbors: () => NEIGHBORS.slice(),

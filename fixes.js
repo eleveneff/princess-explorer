@@ -135,9 +135,24 @@
           } else PE.scene.add(dog);
         }
         dog.visible = true;
-        const yaw = PE.princess.rotation ? PE.princess.rotation.y : 0;
-        const tx = p.x + Math.sin(yaw) * 0.95;
-        const tz = p.z + Math.cos(yaw) * 0.95;
+        let node = dog.parent;
+        while (node) {
+          node.visible = true;
+          node = node.parent;
+        }
+        if (dog.scale.x < 0.25 || dog.scale.y < 0.25 || dog.scale.z < 0.25) dog.scale.setScalar(0.9);
+        const cam = PE.camera ? PE.camera.position : null;
+        let fx = Math.sin(PE.princess.rotation ? PE.princess.rotation.y : 0);
+        let fz = Math.cos(PE.princess.rotation ? PE.princess.rotation.y : 0);
+        if (cam) {
+          fx = p.x - cam.x;
+          fz = p.z - cam.z;
+          const fl = Math.hypot(fx, fz) || 1;
+          fx /= fl;
+          fz /= fl;
+        }
+        const tx = p.x + fx * 0.45 - fz * 1.05;
+        const tz = p.z + fz * 0.45 + fx * 1.05;
         const dx = tx - dog.position.x;
         const dz = tz - dog.position.z;
         const dist = Math.hypot(dx, dz);
@@ -155,6 +170,7 @@
       paintRings();
       showPlay();
       tintGround();
+      syncMap();
       return out;
     };
     let hemiLight = null;
@@ -173,13 +189,257 @@
         else hemiLight.groundColor.copy(homeGround);
       }
       if (PE.scene && homeFog != null) {
-        const hex = k === "frostmere" ? "#b7dcff" : k === "cove" ? "#d5f6ff" : k === "blossomvale" ? "#ffe9f2" : "";
+        const hex = k === "frostmere" ? "#c5e4fb" : k === "cove" ? "#d5f6ff" : k === "blossomvale" ? "#ffe9f2" : "";
         if (hex) {
           if (!PE.scene.fog) PE.scene.fog = new THREE.Fog(hex, 36, 110);
           else PE.scene.fog.color.set(hex);
         } else if (homeFog) PE.scene.fog.color.copy(homeFog);
       }
     }
+    const mapCache = {};
+    let riverPts = null;
+    const LANDS = {
+      home: { minX: -62, maxX: 62, minZ: -62, maxZ: 70, tint: [126, 184, 98], hMax: 4 },
+      frostmere: { minX: -52, maxX: 52, minZ: -52, maxZ: 52, tint: [198, 214, 228], hMax: 3.2 },
+      cove: { minX: -48, maxX: 48, minZ: -16, maxZ: 56, tint: [232, 206, 156], hMax: 1.2 },
+      blossomvale: { minX: -46, maxX: 46, minZ: -46, maxZ: 46, tint: [154, 196, 112], hMax: 2.2 }
+    };
+    function mapCurrent() {
+      return kingdom() || "home";
+    }
+    function mapProject(id, x, z) {
+      const b = LANDS[id];
+      return [
+        18 + ((x - b.minX) / (b.maxX - b.minX)) * 324,
+        18 + ((z - b.minZ) / (b.maxZ - b.minZ)) * 204
+      ];
+    }
+    function riverNear(x, z) {
+      if (!riverPts && PE.v54 && PE.v54.samples) riverPts = PE.v54.samples();
+      if (!riverPts || !riverPts.length) return 99;
+      let best = 99;
+      for (let i = 0; i < riverPts.length; i += 2) {
+        const d = Math.hypot(riverPts[i].x - x, riverPts[i].z - z);
+        if (d < best) best = d;
+      }
+      return best;
+    }
+    function mapHeight(id, x, z) {
+      if (id === "frostmere" && PE.v55 && PE.v55.height) return PE.v55.height(x, z);
+      if (id === "cove") {
+        const d = Math.hypot(x, z - 12);
+        if (d < 16 || d > 34) return 0;
+        return 0.4 + Math.sin(x * 0.21) * Math.cos(z * 0.16) * 0.28;
+      }
+      if (id === "blossomvale") return Math.max(0, Math.sin(x * 0.05) * Math.cos(z * 0.045) * 1.5);
+      return PE.groundH ? +PE.groundH(x, z) || 0 : 0;
+    }
+    function mapWater(id, x, z) {
+      if (id === "home") {
+        const moat = Math.hypot(x, z + 1);
+        if (moat > 7.4 && moat < 12.4 && Math.abs(x) > 2.2) return true;
+        return riverNear(x, z) < 3.25;
+      }
+      if (id === "frostmere") {
+        if (Math.abs(x) < 2.5 && z < -32 && z > -47) return true;
+        return [[-6, -18, 6.2], [14, 6, 5], [-22, 10, 4.4], [-8, -28, 5]].some((p) => Math.hypot(x - p[0], z - p[1]) < p[2]);
+      }
+      if (id === "cove") {
+        const d = Math.hypot(x, z - 12);
+        return d < 15.6 || d > 33;
+      }
+      return Math.hypot(x + 8, z + 4) < 4.1;
+    }
+    function mapPath(id, x, z) {
+      if (id === "home") return Math.abs(x) < 1.6 && z > -6 && z < 20;
+      if (id === "frostmere") return Math.abs(x - 10) < 1.2 && z > -20 && z < -4;
+      if (id === "cove") {
+        const d = Math.hypot(x, z - 12);
+        return d > 16.2 && d < 19.5;
+      }
+      return Math.abs(x) < 1.5 && z > -32 && z < 10;
+    }
+    function mapMarks(id) {
+      if (id === "frostmere") return [["Aurora Gate", 0, -46, "dot"], ["White Channel", 0, -36, "dot"], ["Weather Watch", 18, -8, "quiz"]];
+      if (id === "cove") return [["Lagoon", 0, 12, "dot"], ["Tide pools", 12, 10, "quiz"], ["Map house", 0, 26, "quiz"]];
+      if (id === "blossomvale") return [["Pond", -8, -4, "dot"], ["Treehouse", 14, -6, "quiz"], ["Flower bed", 2, 7, "dot"], ["Arch", 0, -30, "dot"]];
+      return [["Castle", 0, 8, "castle"], ["Swan dock", 0, 16, "dot"], ["Aurora Gate", -46, -52, "dot"], ["Cove Lock", 8, 46, "dot"]];
+    }
+    function mapTrees(id) {
+      const out = [];
+      function take(name) {
+        const mesh = PE.scene.getObjectByName(name);
+        if (!mesh || !mesh.isInstancedMesh || !THREE) return;
+        const m = new THREE.Matrix4();
+        const p = new THREE.Vector3();
+        const step = Math.max(1, Math.floor(mesh.count / 70));
+        for (let i = 0; i < mesh.count; i += step) {
+          mesh.getMatrixAt(i, m);
+          p.setFromMatrixPosition(m);
+          if (p.y > -20) out.push([p.x, p.z]);
+        }
+      }
+      if (id === "home") take("v54-trunks");
+      if (id === "frostmere") {
+        take("v55-pines");
+        if (!out.length) [[14, -36], [-15, -33], [17, -42], [11, -28], [-13, -40], [28, 14]].forEach((p) => out.push(p));
+      }
+      if (id === "cove") {
+        take("v56-palms");
+        if (!out.length) [[-18, 8], [-22, 18], [-10, 30], [16, 6], [20, 18], [11, 31], [-4, 34], [22, 28], [-16, 26]].forEach((p) => out.push(p));
+      }
+      if (id === "blossomvale") {
+        take("v57-blossoms");
+        if (!out.length) [[-10, -14], [9, -16], [-16, -4], [14, -2], [-18, 10], [8, 20], [-10, 20], [16, -12]].forEach((c) => {
+          for (let k = 0; k < 4; k++) out.push([c[0] + Math.cos(k * 1.7) * 2.4, c[1] + Math.sin(k * 1.7) * 2.4]);
+        });
+      }
+      return out;
+    }
+    function mapBake(id) {
+      if (mapCache[id]) return mapCache[id];
+      const land = LANDS[id];
+      const W = 360;
+      const H = 240;
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      const g = c.getContext("2d");
+      const img = g.createImageData(W, H);
+      const px = img.data;
+      for (let y = 0; y < H; y++) {
+        const wz = land.minZ + ((y - 18) / 204) * (land.maxZ - land.minZ);
+        for (let x = 0; x < W; x++) {
+          const wx = land.minX + ((x - 18) / 324) * (land.maxX - land.minX);
+          const i = (y * W + x) * 4;
+          if (x < 18 || y < 18 || x > 342 || y > 222) {
+            px[i] = 244;
+            px[i + 1] = 226;
+            px[i + 2] = 188;
+            px[i + 3] = 255;
+            continue;
+          }
+          let r;
+          let gc;
+          let b;
+          if (mapWater(id, wx, wz)) {
+            r = 110; gc = 186; b = 224;
+          } else if (mapPath(id, wx, wz)) {
+            r = 214; gc = 176; b = 112;
+          } else {
+            const t = Math.min(1, Math.max(0, mapHeight(id, wx, wz)) / land.hMax);
+            const band = Math.floor(t * 4) / 4;
+            const shade = 0.76 + band * 0.3;
+            r = land.tint[0] * shade;
+            gc = land.tint[1] * shade;
+            b = land.tint[2] * shade;
+          }
+          px[i] = r;
+          px[i + 1] = gc;
+          px[i + 2] = b;
+          px[i + 3] = 255;
+        }
+      }
+      g.putImageData(img, 0, 0);
+      g.fillStyle = "rgba(40,110,48,0.9)";
+      mapTrees(id).forEach((p) => {
+        const at = mapProject(id, p[0], p[1]);
+        g.beginPath();
+        g.arc(at[0], at[1], 3.2, 0, 7);
+        g.fill();
+      });
+      mapMarks(id).forEach((m) => {
+        const at = mapProject(id, m[1], m[2]);
+        if (m[3] === "castle") {
+          g.fillStyle = "#8d5a34";
+          g.fillRect(at[0] - 5, at[1] - 3, 10, 8);
+          g.beginPath();
+          g.moveTo(at[0] - 7, at[1] - 3);
+          g.lineTo(at[0], at[1] - 11);
+          g.lineTo(at[0] + 7, at[1] - 3);
+          g.fill();
+        } else if (m[3] === "quiz") {
+          g.fillStyle = "#fff8ea";
+          g.strokeStyle = "#1d6ea8";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(at[0], at[1], 6, 0, 7);
+          g.fill();
+          g.stroke();
+        } else {
+          g.fillStyle = "#1d6ea8";
+          g.beginPath();
+          g.arc(at[0], at[1], 4, 0, 7);
+          g.fill();
+        }
+        g.fillStyle = "#3a2a22";
+        g.font = "700 12px Trebuchet MS, sans-serif";
+        g.textAlign = "center";
+        g.fillText(m[0], at[0], at[1] - 10);
+      });
+      g.strokeStyle = "#8d5a34";
+      g.lineWidth = 6;
+      g.strokeRect(8, 8, W - 16, H - 16);
+      mapCache[id] = c;
+      return c;
+    }
+    function mapPlate(id) {
+      const base = mapBake(id);
+      const c = document.createElement("canvas");
+      c.width = base.width;
+      c.height = base.height;
+      const g = c.getContext("2d");
+      g.drawImage(base, 0, 0);
+      if (mapCurrent() !== id || !PE.princess) return c;
+      const you = mapProject(id, PE.princess.position.x, PE.princess.position.z);
+      g.fillStyle = "#e23b3b";
+      g.beginPath();
+      g.moveTo(you[0], you[1] - 9);
+      g.lineTo(you[0] + 6, you[1] + 6);
+      g.lineTo(you[0] - 6, you[1] + 6);
+      g.fill();
+      const dog = pet();
+      if (dog && THREE) {
+        const w = new THREE.Vector3();
+        dog.updateWorldMatrix(true, false);
+        dog.getWorldPosition(w);
+        const at = mapProject(id, w.x, w.z);
+        g.fillStyle = "#e98e35";
+        g.beginPath();
+        g.arc(at[0] + 8, at[1] + 4, 4, 0, 7);
+        g.fill();
+      }
+      return c;
+    }
+    function mapBlue(id) {
+      const c = mapBake(id);
+      const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      let blue = 0;
+      for (let i = 0; i < data.length; i += 16) {
+        n += 1;
+        if (data[i + 2] > data[i] + 20 && data[i + 2] > data[i + 1]) blue += 1;
+      }
+      return blue / n;
+    }
+    let mapWorld = "";
+    function syncMap() {
+      const world = mapCurrent();
+      const sheet = document.getElementById("v55-map");
+      if (sheet && sheet.classList.contains("show") && mapWorld && mapWorld !== world && PE.v55 && PE.v55.map) {
+        const tab = world === "frostmere" ? "frost" : world === "cove" ? "cove" : world === "blossomvale" ? "vale" : "home";
+        PE.v55.map(tab);
+      }
+      mapWorld = world;
+    }
+    PE.maps = {
+      bake: mapBake,
+      plate: mapPlate,
+      marks: mapMarks,
+      current: mapCurrent,
+      project: mapProject,
+      waterShare: mapBlue
+    };
     const zoom = document.getElementById("zoom");
     if (!zoom || document.getElementById("map-back")) return;
     const back = document.createElement("button");

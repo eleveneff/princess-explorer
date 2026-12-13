@@ -604,42 +604,55 @@
     }
     function fillCorgi(g) {
       while (g.children.length) g.remove(g.children[0]);
-      const fur = "#e98a2f";
-      const cream = "#fff6ea";
-      const pink = "#f4a0b0";
-      const dark = "#2a211c";
-      function ball(parent, r, color, x, y, z, sx, sy, sz) {
-        const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), new THREE.MeshLambertMaterial({ color }));
-        mesh.position.set(x, y, z);
-        if (sx) mesh.scale.set(sx, sy || sx, sz || sx);
+      const fur = "#e98e35";
+      const cream = "#fff8ef";
+      const pink = "#ff8fa8";
+      const dark = "#1d1410";
+      // Earlier od() corgi, about 18% larger, still spheres so he stays round and N64-simple.
+      const k = 1.18;
+      function ball(parent, rx, ry, rz, color, x, y, z) {
+        const base = Math.max(rx, ry, rz);
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(base * k, 12, 10), new THREE.MeshLambertMaterial({ color }));
+        mesh.scale.set(rx / base, ry / base, rz / base);
+        mesh.position.set(x * k, y * k, z * k);
         parent.add(mesh);
         return mesh;
       }
-      ball(g, 0.22, fur, 0, 0.2, 0, 1.05, 0.5, 1.65);
-      ball(g, 0.12, cream, 0, 0.15, 0.04, 0.75, 0.35, 1.15);
+      const body = new THREE.Group();
+      body.position.set(0, 0.3 * k, 0);
+      g.add(body);
+      ball(body, 0.2, 0.175, 0.34, fur, 0, 0, 0);
+      ball(body, 0.15, 0.12, 0.3, cream, 0, -0.07, 0.03);
+      ball(body, 0.16, 0.18, 0.15, cream, 0, 0.03, 0.22);
+      ball(body, 0.18, 0.16, 0.13, fur, 0, 0.02, -0.28);
+      ball(body, 0.12, 0.1, 0.08, cream, 0, 0.02, -0.34);
       const legs = [];
-      [[-1, 0.16], [1, 0.16], [-1, -0.16], [1, -0.16]].forEach((p) => {
-        legs.push(ball(g, 0.05, fur, p[0] * 0.1, 0.07, p[1], 0.8, 0.5, 0.8));
-        ball(g, 0.032, cream, p[0] * 0.1, 0.035, p[1]);
+      [[-0.12, 0.16], [0.12, 0.16], [-0.12, -0.16], [0.12, -0.16]].forEach((p) => {
+        legs.push(ball(g, 0.07, 0.055, 0.075, fur, p[0], 0.11, p[1]));
+        ball(g, 0.055, 0.04, 0.07, cream, p[0], 0.045, p[1]);
       });
+      const tail = ball(g, 0.07, 0.065, 0.09, fur, 0, 0.36, -0.32);
+      ball(g, 0.045, 0.045, 0.05, cream, 0, 0.38, -0.4);
       const head = new THREE.Group();
-      head.position.set(0, 0.34, 0.28);
+      head.position.set(0, 0.56 * k, 0.3 * k);
+      head.scale.setScalar(1.12);
       g.add(head);
-      ball(head, 0.13, fur, 0, 0, 0);
-      const muzzle = ball(head, 0.07, cream, 0, -0.02, 0.1, 0.8, 0.62, 1.3);
+      ball(head, 0.15, 0.145, 0.145, fur, 0, 0, 0);
+      [-1, 1].forEach((s) => ball(head, 0.075, 0.08, 0.08, cream, s * 0.07, -0.04, 0.06));
+      const muzzle = ball(head, 0.08, 0.065, 0.11, cream, 0, -0.04, 0.12);
       muzzle.userData.part = "muzzle";
-      ball(head, 0.02, dark, 0, -0.01, 0.18);
+      ball(head, 0.028, 0.022, 0.026, dark, 0, -0.02, 0.21);
       [-1, 1].forEach((s) => {
-        ball(head, 0.05, fur, s * 0.07, 0.12, -0.01, 0.42, 1.85, 0.28);
-        ball(head, 0.028, pink, s * 0.07, 0.12, 0.01, 0.22, 1.25, 0.12);
-        ball(head, 0.016, dark, s * 0.045, 0.02, 0.11);
+        ball(head, 0.055, 0.16, 0.04, fur, s * 0.09, 0.12, -0.02);
+        ball(head, 0.03, 0.1, 0.02, pink, s * 0.09, 0.11, 0.005);
+        ball(head, 0.018, 0.02, 0.016, dark, s * 0.055, 0.03, 0.12);
       });
-      const tail = ball(g, 0.045, cream, 0, 0.22, -0.28);
       let tick = 0;
       g.userData.animate = function (dt, moving) {
         tick += Math.min(dt || 0.016, 0.05);
         const bob = Math.sin(tick * 12) * (moving ? 0.035 : 0);
-        legs.forEach((leg, i) => { leg.position.y = 0.07 + (i % 2 ? bob : -bob); });
+        const stand = 0.11 * k;
+        legs.forEach((leg, i) => { leg.position.y = stand + (i % 2 ? bob : -bob); });
         tail.rotation.z = Math.sin(tick * 8) * 0.35;
       };
       g.userData.head = head;

@@ -374,7 +374,12 @@
         meshes.push(o);
       });
       const feet = new THREE.Vector3(actor.position.x, actor.position.y + 0.15, actor.position.z);
-      [head, feet].forEach((aim) => {
+      const side = new THREE.Vector3(-dir.z, 0, dir.x);
+      const sideLen = Math.hypot(side.x, side.z) || 1;
+      side.multiplyScalar(1 / sideLen);
+      const aims = [head, feet, head.clone().addScaledVector(side, 0.85), head.clone().addScaledVector(side, -0.85)];
+      let closest = null;
+      aims.forEach((aim) => {
         const step = aim.clone().sub(cam.position);
         const reach = step.length();
         if (reach < 0.45) return;
@@ -382,12 +387,29 @@
         const ray = new THREE.Raycaster(cam.position, step, 0.02, Math.max(0.2, reach - 0.15));
         ray.intersectObjects(meshes, false).forEach((h) => {
           if (isActor(h.object, actor) || ridePiece(h.object)) return;
+          if (h.object.isInstancedMesh && h.object.count > 6) return;
+          const name = h.object.name || "";
+          if (/sky|biscuit/i.test(name)) return;
+          let parent = h.object.parent;
+          while (parent) {
+            if (/sky|biscuit/i.test(parent.name || "")) return;
+            parent = parent.parent;
+          }
           const { size } = meshBox(h.object, THREE);
           if (h.object.userData && h.object.userData.v51floor && h.point.y < actor.position.y + 0.8) return;
           if (size.x > 120 && size.z > 120 && h.point.y < actor.position.y + 0.6) return;
+          const rad = h.object.geometry && h.object.geometry.parameters && h.object.geometry.parameters.radius;
+          if (rad > 40) return;
           fade.set(h.object, 0);
+          if (!closest || h.distance < closest.distance) closest = h;
         });
       });
+      if (closest && closest.distance < 3.4) {
+        const step = head.clone().sub(cam.position);
+        const reach = step.length() || 1;
+        step.multiplyScalar(1 / reach);
+        cam.position.addScaledVector(step, Math.min(1.6, closest.distance * 0.55));
+      }
     }
     applyFade(fade, viewStore);
   }

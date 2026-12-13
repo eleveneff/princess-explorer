@@ -1179,7 +1179,7 @@
   function showCard(html) {
     css();
     let el = document.getElementById("v56-card");
-    el.innerHTML = html;
+    el.innerHTML = html + `<button id="v56-card-x" type="button">Close</button>`;
     el.classList.add("show");
   }
   function hideCard() {
@@ -1255,7 +1255,7 @@
       paintLesson();
       return { ok: true, right: false, tutorial: true, score: coins() };
     }
-    const slot = [8, 4, 4][lesson.i];
+    const slot = [6, 7, 7][lesson.i];
     const pay = lesson.due === "full" && lesson.first[lesson.i] ? slot : 0;
     if (pay) PE.state().score = coins() + pay;
     lesson.i += 1;
@@ -1341,6 +1341,16 @@
     PE.camera.updateProjectionMatrix();
     const harborSwan = world && world.getObjectByName("v56-harbor-swan");
     if (harborSwan) harborSwan.visible = camLock !== "shrine" && camLock !== "shrine-close";
+    [harborSwan, world && world.getObjectByName("v56-rowboat")].forEach((boat) => {
+      if (!boat) return;
+      if (boat.userData.v56baseY == null) {
+        boat.userData.v56baseY = boat.position.y;
+        boat.userData.v56baseYaw = boat.rotation.y;
+      }
+      const t = performance.now() / 1000;
+      boat.position.y = boat.userData.v56baseY + Math.sin(t * 1.5 + boat.position.x) * 0.035;
+      boat.rotation.y = boat.userData.v56baseYaw + Math.sin(t * 0.85) * 0.04;
+    });
     const p = PE.princess.position;
     function aim(x, y, z, lx, ly, lz) {
       PE.camera.position.set(x, y, z);
@@ -1429,6 +1439,7 @@
   function onCard(ev) {
     const t = ev.target;
     if (!card) return;
+    if (t.id === "v56-card-x") { hideCard(); return; }
     if (card.kind === "menu" && t.dataset.menu) {
       hideCard();
       openLesson(t.dataset.menu);

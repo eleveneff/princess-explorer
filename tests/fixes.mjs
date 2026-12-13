@@ -67,16 +67,39 @@ await page.evaluate(() => {
   };
   window.__dog = () => {
     const dog = PE.scene.getObjectByName("v34-biscuit");
-    if (!dog) return { found: false, gap: 99, vis: false };
+    if (!dog) return { found: false, gap: 99, vis: false, inFrame: false, hidden: true, chain: false, y: -100, scale: 0 };
     const w = new THREE.Vector3();
     dog.updateWorldMatrix(true, false);
     dog.getWorldPosition(w);
+    PE.camera.updateMatrixWorld(true);
     const p = PE.princess.position;
+    const ndc = w.clone().project(PE.camera);
+    const cam = PE.camera.position;
+    const dir = w.clone().sub(cam);
+    const dist = dir.length() || 1;
+    dir.multiplyScalar(1 / dist);
+    const ray = new THREE.Raycaster(cam, dir, 0.05, Math.max(0.15, dist - 0.25));
+    const body = [];
+    PE.princess.traverse((o) => { if (o.isMesh) body.push(o); });
+    const hidden = body.length > 0 && ray.intersectObjects(body, false).length > 0;
+    let chain = true;
+    let node = dog;
+    while (node) {
+      if (node.visible === false) chain = false;
+      node = node.parent;
+    }
+    const sc = Math.hypot(dog.scale.x, dog.scale.y, dog.scale.z);
     return {
       found: true,
       gap: +Math.hypot(w.x - p.x, w.z - p.z).toFixed(2),
       vis: !!dog.visible,
-      onScene: dog.parent === PE.scene
+      onScene: dog.parent === PE.scene,
+      inFrame: Math.abs(ndc.x) < 0.92 && Math.abs(ndc.y) < 0.92 && ndc.z < 1,
+      screen: { x: +ndc.x.toFixed(2), y: +ndc.y.toFixed(2) },
+      hidden,
+      chain,
+      y: +w.y.toFixed(2),
+      scale: +sc.toFixed(2)
     };
   };
   window.__outdoors = () => {
@@ -108,9 +131,10 @@ await page.evaluate(() => {
       speed: +((dist / 0.5)).toFixed(2)
     };
   };
-  window.__walk = (key) => {
+  window.__walk = (key, x, z, yaw) => {
     window.__outdoors();
-    PE.princess.position.set(-18, 0, 30);
+    PE.princess.position.set(x == null ? -18 : x, 0, z == null ? 30 : z);
+    if (yaw != null) PE.princess.rotation.y = yaw;
     window.__clear();
     const x0 = PE.princess.position.x, z0 = PE.princess.position.z;
     PE.keys[key] = true;
@@ -211,7 +235,11 @@ check("page loads", errors.length === 0, errors[0] || "");
 check("coins stay put", result.coinsSame);
 check("the version label is 6.0 and the save key is unchanged", result.version === "v6.0" && result.saveKey === "princess-explorer-save-v1", result.version + " " + result.saveKey);
 check("she walks about 20 m at the home pace", result.homeWalk.moved > 18 && result.homeWalk.moved < 40 && result.keys.KeyW.speed > 12 && result.keys.KeyW.speed < 22, JSON.stringify(result.homeWalk));
+function biscuitSeen(dog) {
+  return !!(dog && dog.found && dog.vis && dog.chain && dog.inFrame && !dog.hidden && dog.y > -20 && dog.scale > 0.2 && dog.gap < 3);
+}
 check("Sir Biscuit stays within 3 m after that walk", result.homeWalk.dog.found && result.homeWalk.dog.gap < 3 && result.homeWalk.dog.vis && !result.homeWalk.castle, JSON.stringify(result.homeWalk));
+check("Sir Biscuit is on screen beside her at home", biscuitSeen(result.homeWalk.dog), JSON.stringify(result.homeWalk.dog));
 check("W and up go forward, Z and down go back", axisOk(result.keys.KeyW, "fwd") && axisOk(result.keys.ArrowUp, "fwd") && axisOk(result.keys.KeyZ, "back") && axisOk(result.keys.ArrowDown, "back"), JSON.stringify(result.keys));
 check("A and left go left, S and right go right", axisOk(result.keys.KeyA, "left") && axisOk(result.keys.ArrowLeft, "left") && axisOk(result.keys.KeyS, "right") && axisOk(result.keys.ArrowRight, "right"), JSON.stringify(result.keys));
 check("kingdom W is camera-forward and S is camera-right", result.aimed && result.aimed.s > 0.5 && result.strafe && result.strafe.i < -0.5, JSON.stringify({ aimed: result.aimed, strafe: result.strafe }));
@@ -240,7 +268,7 @@ for (const name of ["frostmere", "cove", "blossomvale"]) {
     window.__pump(16, 16);
     const keys = {};
     ["KeyZ", "KeyA", "KeyS", "ArrowUp", "ArrowRight", "KeyW"].forEach((k) => { keys[k] = window.__nudge(k); });
-    const walk = window.__walk("KeyW");
+    const walk = name === "blossomvale" ? window.__walk("KeyW", 0, -22, 0) : window.__walk("KeyW");
     return { world: api.world(), keys, walk, version: window.__GAME_VERSION__ };
   }, name);
   const speed = trip.keys.KeyW && trip.keys.KeyW.speed;
@@ -248,12 +276,13 @@ for (const name of ["frostmere", "cove", "blossomvale"]) {
   check(name + " W is forward and S is right", axisOk(trip.keys.KeyW, "fwd") && axisOk(trip.keys.KeyS, "right") && axisOk(trip.keys.ArrowUp, "fwd") && axisOk(trip.keys.ArrowRight, "right"), JSON.stringify(trip.keys));
   check(name + " pace matches home", speed > 12 && speed < 22 && trip.walk.moved > 16, JSON.stringify({ speed, moved: trip.walk.moved }));
   check(name + " Biscuit stays within 3 m", trip.walk.dog.found && trip.walk.dog.gap < 3 && trip.walk.dog.vis && !trip.walk.castle, JSON.stringify(trip.walk));
+  check(name + " Biscuit is on screen and not behind her", biscuitSeen(trip.walk.dog), JSON.stringify(trip.walk.dog));
   await page.evaluate((name) => {
     const PE = window.PrincessExplorer;
     const api = name === "frostmere" ? PE.v55 : name === "cove" ? PE.v56 : PE.v57;
     if (api.world() === name && api.leave) api.leave();
   }, name);
-  await new Promise((r) => setTimeout(r, 1400));
+  await new Promise((r) => setTimeout(r, 1800));
 }
 
 const restored = await page.evaluate(() => {
@@ -320,6 +349,43 @@ const beacon = await page.evaluate(() => {
   return { ring: !!(ring && ring.visible), text: text ? text.textContent : "" };
 });
 check("a play beacon and the E button show near a kingdom start", beacon.ring && /Tap to play/.test(beacon.text), JSON.stringify(beacon));
+
+const maps = await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  function px(id, x, z) {
+    const c = PE.maps.bake(id);
+    const at = PE.maps.project(id, x, z);
+    const d = c.getContext("2d").getImageData(Math.max(0, Math.round(at[0])), Math.max(0, Math.round(at[1])), 1, 1).data;
+    return { r: d[0], g: d[1], b: d[2] };
+  }
+  function wet(p) { return p.b > p.r + 40 && p.b > 160; }
+  const ids = ["home", "frostmere", "cove", "blossomvale"];
+  const rows = {};
+  const probe = {
+    home: { water: [8, -1], land: [30, -20] },
+    frostmere: { water: [0, -38], land: [24, 18] },
+    cove: { water: [0, 12], land: [26, 20] },
+    blossomvale: { water: [-4, -4], land: [24, 16] }
+  };
+  ids.forEach((id) => {
+    const a = PE.maps.bake(id);
+    rows[id] = {
+      same: a === PE.maps.bake(id),
+      w: a.width,
+      marks: PE.maps.marks(id).length,
+      water: px(id, probe[id].water[0], probe[id].water[1]),
+      land: px(id, probe[id].land[0], probe[id].land[1])
+    };
+  });
+  const ha = rows.home.land;
+  const hf = rows.frostmere.land;
+  return { rows, diff: Math.abs(ha.r - hf.r) + Math.abs(ha.g - hf.g) + Math.abs(ha.b - hf.b) };
+});
+check("each kingdom keeps its own cached overhead map", ["home", "frostmere", "cove", "blossomvale"].every((id) => {
+  const row = maps.rows[id];
+  const wet = (p) => p.b > p.r + 40 && p.b > 160;
+  return row.same && row.w === 360 && row.marks >= 3 && wet(row.water) && !wet(row.land);
+}) && maps.diff > 12, JSON.stringify(maps));
 await page.screenshot({ path: path.join(shotDir, "beacon.png") });
 
 await browser.close();
