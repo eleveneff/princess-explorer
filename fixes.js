@@ -156,20 +156,23 @@
         const stepDt = typeof dt2 === "number" ? dt2 : (typeof dt === "number" ? dt : 0.016);
         const paceStep = Math.max(pace(), 14) * stepDt;
         const riding = PE.v54 && PE.v54.riding && PE.v54.riding();
-        const goalX = riding ? p.x + fx * 0.2 - fz * 0.62 : tx;
-        const goalZ = riding ? p.z + fz * 0.2 + fx * 0.62 : tz;
+        const goalX = riding ? p.x - fz * 0.85 - fx * 0.95 : tx;
+        const goalZ = riding ? p.z + fx * 0.85 - fz * 0.95 : tz;
         const gx = goalX - dog.position.x;
         const gz = goalZ - dog.position.z;
         const gd = Math.hypot(gx, gz);
-        if (gd > 8) dog.position.set(goalX, dog.position.y, goalZ);
+        if (riding) {
+          dog.position.set(goalX, 0.95, goalZ);
+          const camP = PE.camera.position;
+          dog.rotation.y = Math.atan2(camP.x - goalX, camP.z - goalZ);
+        } else if (gd > 8) dog.position.set(goalX, dog.position.y, goalZ);
         else if (gd > 0.45) {
           const move = Math.min(gd, paceStep * 1.35);
           dog.position.x += (gx / gd) * move;
           dog.position.z += (gz / gd) * move;
           dog.rotation.y = Math.atan2(gx, gz);
         }
-        if (riding) dog.position.y = Math.max(0.62, (p.y || 1) - 0.48);
-        else if (PE.groundH) dog.position.y = PE.groundH(dog.position.x, dog.position.z);
+        if (!riding && PE.groundH) dog.position.y = PE.groundH(dog.position.x, dog.position.z);
       }
       paintRings();
       showPlay();

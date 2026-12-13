@@ -332,6 +332,26 @@ const afterReload = await page.evaluate(() => {
 });
 check("after a save and reload Biscuit still follows", afterReload.dog.gap < 3 && afterReload.dog.vis && afterReload.version === "v6.0" && afterReload.save === "princess-explorer-save-v1", JSON.stringify(afterReload));
 
+const rideDraws = await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  document.getElementById("intro")?.classList.add("hidden");
+  const castle = PE.v3 && PE.v3.castle;
+  if (castle && castle.exitCastle) castle.exitCastle();
+  if (castle) castle.inCastle = false;
+  PE.state().score = Math.max(PE.state().score || 0, 800);
+  if (PE.care && PE.care.own && !PE.care.own("swans") && PE.care.commit) PE.care.commit("swans");
+  if (PE.care && PE.care.act) PE.care.act("swans");
+  if (PE.v54.release) PE.v54.release();
+  PE.v54.start(0.42);
+  window.__pump(12, 40);
+  PE.renderer.render(PE.scene, PE.camera);
+  const calls = PE.renderer.info.render.calls;
+  if (PE.v54.stop) PE.v54.stop();
+  if (PE.care && PE.care.boat && PE.care.boat.stop) PE.care.boat.stop();
+  return calls;
+});
+check("the swan ride stays under 400 draws", rideDraws <= 400, String(rideDraws));
+
 const beacon = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
   const layer = document.getElementById("learn-layer");
