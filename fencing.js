@@ -64,6 +64,25 @@
     spark.position.set(0, 1.2, 0);
     spark.visible = false;
     spark.name = "v-fence-spark";
+    const shaft = document.createElement("canvas");
+    shaft.width = 32;
+    shaft.height = 128;
+    const sg = shaft.getContext("2d");
+    const beam = sg.createLinearGradient(0, 0, 32, 0);
+    beam.addColorStop(0, "rgba(255,244,214,0)");
+    beam.addColorStop(0.5, "rgba(255,244,214,0.55)");
+    beam.addColorStop(1, "rgba(255,244,214,0)");
+    sg.fillStyle = beam;
+    sg.fillRect(0, 0, 32, 128);
+    const shaftTex = new THREE.CanvasTexture(shaft);
+    if (THREE.SRGBColorSpace) shaftTex.colorSpace = THREE.SRGBColorSpace;
+    const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: "#fff4d2" });
+    [-2.4, 2.4].forEach((x) => {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 4.4), shaftMat);
+      pane.position.set(x, 2.5, -1.2);
+      pane.name = "v-fence-shaft";
+      arena.add(pane);
+    });
     arena.add(strip, line, spark);
     arena.userData.line = line;
     arena.userData.spark = spark;

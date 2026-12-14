@@ -1260,7 +1260,9 @@
   function rideNear(x, z) {
     let best = 1e9;
     for (let i = 0; i < samples.length; i += 3) {
-      const d = Math.hypot(samples[i].x - x, samples[i].z - z);
+      const dx = samples[i].x - x;
+      const dz = samples[i].z - z;
+      const d = dx * dx + dz * dz;
       if (d < best) best = d;
     }
     return best;
@@ -1286,7 +1288,7 @@
       if (keep) return;
       if (!drop) {
         o.getWorldPosition(tmp);
-        if (rideNear(tmp.x, tmp.z) < 9) return;
+        if (rideNear(tmp.x, tmp.z) < 81) return;
       }
       o.visible = false;
       rideHidden.push(o);
@@ -1468,7 +1470,7 @@
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(trailN * 3), 3));
       const puff = new THREE.CanvasTexture(foamDisc());
       if (THREE.SRGBColorSpace) puff.colorSpace = THREE.SRGBColorSpace;
-      trail = new THREE.Points(geo, new THREE.PointsMaterial({ map: puff, color: "#ffffff", size: 1.45, transparent: true, depthWrite: false, sizeAttenuation: true }));
+      trail = new THREE.Points(geo, new THREE.PointsMaterial({ map: puff, color: "#ffffff", size: 1.45, transparent: true, depthWrite: false, sizeAttenuation: true, alphaTest: 0.05 }));
       trail.name = "v54-foam-trail";
       trail.renderOrder = 12;
       trail.frustumCulled = false;

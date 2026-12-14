@@ -1406,6 +1406,39 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
       n++;
     });
   }
+  function pathFeather(THREE) {
+    const c = document.createElement("canvas");
+    c.width = 32;
+    c.height = 8;
+    const g = c.getContext("2d");
+    const grd = g.createLinearGradient(0, 0, 32, 0);
+    grd.addColorStop(0, "rgba(0,0,0,0)");
+    grd.addColorStop(0.2, "rgba(255,255,255,1)");
+    grd.addColorStop(0.8, "rgba(255,255,255,1)");
+    grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 32, 8);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.NoColorSpace;
+    return tex;
+  }
+  function softPuff(THREE) {
+    if (softPuff.tex) return softPuff.tex;
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext("2d");
+    const grd = g.createRadialGradient(32, 32, 1, 32, 32, 30);
+    grd.addColorStop(0, "rgba(255,255,255,0.95)");
+    grd.addColorStop(0.45, "rgba(255,255,255,0.45)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    softPuff.tex = tex;
+    return tex;
+  }
   function snowFall() {
     const THREE = PE.gfx43.THREE;
     if (PE.scene.getObjectByName("v47-fall")) return;
@@ -1418,8 +1451,9 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: "#ffffff", size: 0.18 }));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: softPuff(THREE), color: "#f7fbff", size: 0.22, transparent: true, depthWrite: false, sizeAttenuation: true, alphaTest: 0.05 }));
     pts.name = "v47-fall";
+    pts.visible = false;
     PE.scene.add(pts);
   }
   function celebrate() {
@@ -1668,7 +1702,7 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
       root.add(ban);
       gfx.sways.push(ban);
     });
-    const pathMat = new THREE.MeshLambertMaterial({ map: paving, color: "#ffffff" });
+    const pathMat = new THREE.MeshLambertMaterial({ map: paving, color: "#ffffff", alphaMap: pathFeather(THREE), transparent: true, alphaTest: 0.15, depthWrite: true });
     const walk = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 16), pathMat);
     walk.rotation.x = -Math.PI / 2;
     walk.position.set(0, 0.07, 16);
@@ -1741,9 +1775,33 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     }
     const foamGeo = new THREE.BufferGeometry();
     foamGeo.setAttribute("position", new THREE.BufferAttribute(foamPos, 3));
-    const foam = new THREE.Points(foamGeo, new THREE.PointsMaterial({ color: "#ffffff", size: 0.28 }));
+    const foam = new THREE.Points(foamGeo, new THREE.PointsMaterial({ map: softPuff(THREE), color: "#fffaf2", size: 0.34, transparent: true, depthWrite: false, sizeAttenuation: true, alphaTest: 0.05 }));
     foam.name = "v47-moat-foam";
+    foam.visible = false;
     root.add(foam);
+    const band = document.createElement("canvas");
+    band.width = 64;
+    band.height = 16;
+    const bg = band.getContext("2d");
+    const fade = bg.createLinearGradient(0, 0, 0, 16);
+    fade.addColorStop(0, "rgba(255,255,255,0)");
+    fade.addColorStop(0.35, "rgba(255,255,255,0.95)");
+    fade.addColorStop(0.7, "rgba(255,248,240,0.8)");
+    fade.addColorStop(1, "rgba(255,255,255,0)");
+    bg.fillStyle = fade;
+    bg.fillRect(0, 0, 64, 16);
+    const bandTex = new THREE.CanvasTexture(band);
+    if (THREE.SRGBColorSpace) bandTex.colorSpace = THREE.SRGBColorSpace;
+    bandTex.wrapS = THREE.RepeatWrapping;
+    bandTex.repeat.set(24, 1);
+    [[7.15, 8.55, "v61-shore-foam"], [11.35, 12.85, "v61-shore-foam-outer"]].forEach(([a, b, name]) => {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(a, b, 72), new THREE.MeshBasicMaterial({ map: bandTex, color: "#ffffff", transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(0, 0.42, -1);
+      ring.name = name;
+      ring.renderOrder = 6;
+      root.add(ring);
+    });
     const dummy = new THREE.Object3D();
     const petalColors = ["#ff5fa2", "#ffd24a", "#ffffff", "#c084fc"];
     petalColors.forEach((color, ci) => {

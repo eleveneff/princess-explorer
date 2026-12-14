@@ -418,6 +418,7 @@
     chainMesh.name = "v52-chains";
     chainMesh.userData.v52keep = 1;
     chainMesh.frustumCulled = false;
+    chainMesh.visible = false;
     PE.scene.add(chainMesh);
   }
 

@@ -367,9 +367,18 @@
     const dist = dir.length();
     const fade = new Map();
     if (dist > 0.45) {
+      const now = performance.now();
+      if (!fadeView.list || now - fadeView.stamp > 450) {
+        fadeView.list = [];
+        fadeView.stamp = now;
+        PE.scene.traverse((o) => {
+          if (!o.isMesh) return;
+          fadeView.list.push(o);
+        });
+      }
       const meshes = [];
-      PE.scene.traverse((o) => {
-        if (!o.isMesh || !o.visible) return;
+      fadeView.list.forEach((o) => {
+        if (!o.visible) return;
         if (o.userData.v51fade && o.userData.v51fade.raycast) o.raycast = o.userData.v51fade.raycast;
         meshes.push(o);
       });
@@ -404,7 +413,11 @@
           if (!closest || h.distance < closest.distance) closest = h;
         });
       });
-      if (closest && closest.distance < 3.4) {
+      const near = closest ? closest.distance : 99;
+      if (!fadeView.hold) {
+        if (near < 2.6) fadeView.hold = true;
+      } else if (near > 4.2) fadeView.hold = false;
+      if (fadeView.hold && closest && near < 4.2) {
         const step = head.clone().sub(cam.position);
         const reach = step.length() || 1;
         step.multiplyScalar(1 / reach);
@@ -438,7 +451,8 @@
       const t = ap.dot(ab) / len2;
       if (t < 0.12 || t > 0.9) return;
       const closest = cam.position.clone().addScaledVector(ab, t);
-      if (closest.distanceTo(wp) > Math.max(1.8, (o.scale.x || 1) * 0.6)) return;
+      const reach = Math.max(1.8, (o.scale.x || 1) * 0.6);
+      if (closest.distanceToSquared(wp) > reach * reach) return;
       next.add(o);
     });
     hidden.forEach((o) => { if (!next.has(o)) o.visible = true; });

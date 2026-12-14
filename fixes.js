@@ -178,6 +178,7 @@
         if (!riding && PE.groundH) dog.position.y = PE.groundH(dog.position.x, dog.position.z);
         if (dog.userData.animate) dog.userData.animate(stepDt, !riding && gd > 0.5);
       }
+      homeCull();
       paintRings();
       showPlay();
       if (window.GameKit && GameKit.wind) {
@@ -459,6 +460,128 @@
       hushHomeExit();
       requestAnimationFrame(hushLoop);
     });
+    function softDot() {
+      if (softDot.tex || !PE.gfx43) return softDot.tex;
+      const THREE = PE.gfx43.THREE;
+      const c = document.createElement("canvas");
+      c.width = 64;
+      c.height = 64;
+      const g = c.getContext("2d");
+      const grd = g.createRadialGradient(32, 32, 1, 32, 32, 30);
+      grd.addColorStop(0, "rgba(255,255,255,0.95)");
+      grd.addColorStop(0.5, "rgba(255,244,230,0.4)");
+      grd.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      softDot.tex = tex;
+      return tex;
+    }
+    const homeHidden = [];
+    const homeTmp = PE.gfx43 ? new PE.gfx43.THREE.Vector3() : null;
+    function homeCull() {
+      if (!PE.princess || !PE.scene || !homeTmp) return;
+      const riding = PE.v54 && PE.v54.riding && PE.v54.riding();
+      if (riding) return;
+      if (kingdom()) {
+        homeHidden.forEach((o) => { if (o) o.visible = true; });
+        homeHidden.length = 0;
+        if (homeCull.killed && PE.renderer && PE.renderer.shadowMap) {
+          PE.renderer.shadowMap.enabled = true;
+          homeCull.killed = false;
+        }
+        return;
+      }
+      if (PE.renderer && PE.renderer.shadowMap && PE.renderer.shadowMap.enabled) {
+        PE.renderer.shadowMap.enabled = false;
+        homeCull.killed = true;
+      }
+      const px = PE.princess.position.x;
+      const pz = PE.princess.position.z;
+      if (!homeCull.force && homeCull.px != null && (px - homeCull.px) * (px - homeCull.px) + (pz - homeCull.pz) * (pz - homeCull.pz) < 16) return;
+      homeCull.force = false;
+      homeCull.px = px;
+      homeCull.pz = pz;
+      homeHidden.forEach((o) => { if (o) o.visible = true; });
+      homeHidden.length = 0;
+      PE.scene.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || !o.visible || o === PE.princess) return;
+        const n = ((o.name || "") + " " + (o.parent && o.parent.name || "")).toLowerCase();
+        if (/sky|water|lawn|mountain|biscuit|moat|bridge|shore|foam|wake|gate|castle/.test(n)) return;
+        o.getWorldPosition(homeTmp);
+        const dx = homeTmp.x - px;
+        const dz = homeTmp.z - pz;
+        if (dx * dx + dz * dz > 12 * 12) {
+          o.visible = false;
+          homeHidden.push(o);
+        }
+      });
+      PE.scene.traverse((o) => {
+        if (!o.isPoints || !o.visible || o.name === "v54-foam-trail") return;
+        o.visible = false;
+        homeHidden.push(o);
+      });
+      PE.scene.traverse((o) => {
+        if (!o.userData || o.userData.ph == null || !o.visible) return;
+        o.visible = false;
+        homeHidden.push(o);
+      });
+    }
+    function puffSigns() {
+      if (!PE.scene || puffSigns.done) return;
+      puffSigns.done = 1;
+      const THREE = PE.gfx43 && PE.gfx43.THREE;
+      if (THREE && window.GameKit && GameKit.installMat && !PE.mat) {
+        const host = { gfxKit: { Lambert: THREE.MeshLambertMaterial } };
+        GameKit.installMat(host);
+        PE.mat = host.mat;
+      }
+      const maxA = PE.renderer && PE.renderer.capabilities ? PE.renderer.capabilities.getMaxAnisotropy() : 4;
+      const dot = softDot();
+      PE.scene.traverse((o) => {
+        if (o.isPoints && o.material && !o.material.map && dot) {
+          o.material.map = dot;
+          o.material.transparent = true;
+          o.material.depthWrite = false;
+          o.material.alphaTest = 0.05;
+          o.material.needsUpdate = true;
+        }
+        if (o.isSprite && o.scale.x > 1.5) {
+          o.scale.set(1.15, 0.4, 1);
+          if (o.material) {
+            o.material.depthTest = true;
+            o.material.depthWrite = false;
+            o.material.transparent = true;
+          }
+        }
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => {
+          ["map", "normalMap", "alphaMap"].forEach((k) => {
+            if (m[k] && m[k].anisotropy != null) m[k].anisotropy = Math.min(8, maxA || 4);
+          });
+          if (!window.GameKit || !GameKit.wind || m.userData.v8wind) return;
+          const n = ((o.name || "") + " " + (o.parent && o.parent.name || "")).toLowerCase();
+          const col = m.color;
+          const leafy = /leaf|flower|blossom|pine|petal|frond|bloom|bush/.test(n);
+          const green = col && col.g > col.r + 0.05 && col.g > 0.22 && col.b < col.g;
+          if (!leafy && !green) return;
+          if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          const rad = o.geometry && o.geometry.boundingSphere && o.geometry.boundingSphere.radius;
+          if (rad && rad > 6) return;
+          GameKit.wind.attach(m);
+        });
+        const tag = ((o.name || "") + " " + (o.parent && o.parent.name || "")).toLowerCase();
+        if (/water|sky|lawn|swan|boat|biscuit|princess|foam|wake|bridge|gate|door/.test(tag)) return;
+        const still = /fence|wall|rock|lamp|trunk|leaf|mound|peak|post|rail|hedge|tree|pine|bush|flower|pebble|stone/.test(tag);
+        if (!still) return;
+        o.castShadow = false;
+        o.matrixAutoUpdate = false;
+        o.updateMatrix();
+      });
+    }
+    puffSigns();
     let compiled = false;
     requestAnimationFrame(function compileOnce() {
       if (compiled || !PE.renderer || !PE.renderer.compile || !PE.scene || !PE.camera) return;
@@ -475,6 +598,7 @@
       }
       mapWorld = world;
     }
+    PE.fixes.prepHome = () => { homeCull.force = true; homeCull(); };
     PE.maps = {
       bake: mapBake,
       plate: mapPlate,

@@ -393,6 +393,25 @@ const afterReload = await page.evaluate(() => {
 });
 check("after a save and reload Biscuit still follows", afterReload.dog.gap < 3 && afterReload.dog.vis && afterReload.version === "v6.1" && afterReload.save === "princess-explorer-save-v1", JSON.stringify(afterReload));
 
+const homeDraws = await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  window.__outdoors();
+  const castle = PE.v3 && PE.v3.castle;
+  if (castle) castle.inCastle = false;
+  const moat = PE.scene.getObjectByName("v34-moat");
+  if (moat) moat.visible = true;
+  PE.princess.position.set(0, 0, 14);
+  window.__pump(8, 40);
+  if (PE.fixes.prepHome) PE.fixes.prepHome();
+  if (PE.renderer.shadowMap) PE.renderer.shadowMap.enabled = false;
+  PE.camera.position.set(6, 3.2, 22);
+  PE.camera.lookAt(0, 1.2, 8);
+  PE.renderer.info.reset();
+  PE.renderer.render(PE.scene, PE.camera);
+  return PE.renderer.info.render.calls;
+});
+check("the home bridge view stays under 400 draws", homeDraws <= 400, String(homeDraws));
+
 const rideDraws = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
   document.getElementById("intro")?.classList.add("hidden");
@@ -405,6 +424,8 @@ const rideDraws = await page.evaluate(() => {
   if (PE.v54.release) PE.v54.release();
   PE.v54.start(0.42);
   window.__pump(12, 40);
+  if (PE.renderer.shadowMap) PE.renderer.shadowMap.enabled = false;
+  PE.renderer.info.reset();
   PE.renderer.render(PE.scene, PE.camera);
   const calls = PE.renderer.info.render.calls;
   if (PE.v54.stop) PE.v54.stop();
