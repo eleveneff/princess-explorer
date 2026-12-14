@@ -8,8 +8,8 @@
     }
     if (PE._fixes) return;
     PE._fixes = 1;
-    window.__GAME_VERSION__ = "v6.0";
-    try { PE.version = "v6.0"; } catch (e) { /* getter */ }
+    window.__GAME_VERSION__ = "v6.1";
+    try { PE.version = "v6.1"; } catch (e) { /* getter */ }
     const pace = () => (PE.CONFIG && PE.CONFIG.SPEED) || 16;
     let dogRef = null;
     function pet() {
@@ -61,10 +61,13 @@
       const spots = playSpots();
       if (!spots.length && PE.fixes.hold) return;
       const key = kingdom() + "|" + spots.map((s) => (s.id || "") + ":" + s.x + "," + s.z).join(";");
-      if (key === ringKey && rings) return;
+      if (key === ringKey && rings) {
+        if (rings.material) rings.material.opacity = 0.72 + Math.sin(performance.now() / 420) * 0.18;
+        return;
+      }
       ringKey = key;
       if (!rings) {
-        rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1.15, 0.08, 6, 20), new THREE.MeshBasicMaterial({ color: "#ffe56a" }), 12);
+        rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1.15, 0.08, 6, 20), new THREE.MeshBasicMaterial({ color: "#ffe56a", transparent: true, opacity: 0.9 }), 12);
         rings.name = "fix-beacons";
         rings.frustumCulled = false;
         PE.scene.add(rings);
@@ -173,9 +176,17 @@
           dog.rotation.y = Math.atan2(gx, gz);
         }
         if (!riding && PE.groundH) dog.position.y = PE.groundH(dog.position.x, dog.position.z);
+        if (dog.userData.animate) dog.userData.animate(stepDt, !riding && gd > 0.5);
       }
       paintRings();
       showPlay();
+      if (window.GameKit && GameKit.wind) {
+        const paused = ["v55-lesson", "v57-lesson", "learn-layer", "v56-card"].some((id) => {
+          const el = document.getElementById(id);
+          return el && (el.classList.contains("show") || el.classList.contains("open"));
+        });
+        GameKit.wind.tick(typeof dt === "number" ? dt : 0.016, paused);
+      }
       tintGround();
       syncMap();
       return out;
@@ -348,7 +359,7 @@
         }
       }
       g.putImageData(img, 0, 0);
-      g.fillStyle = "rgba(40,110,48,0.9)";
+      g.fillStyle = id === "frostmere" ? "rgba(214,226,234,0.95)" : "rgba(40,110,48,0.9)";
       mapTrees(id).forEach((p) => {
         const at = mapProject(id, p[0], p[1]);
         g.beginPath();
@@ -432,16 +443,27 @@
     }
     function hushHomeExit() {
       const exit = document.getElementById("castle-exit-btn");
-      if (!exit || kingdom()) return;
-      const castle = PE.v3 && PE.v3.castle;
-      const indoors = castle && castle.inCastle;
+      if (!exit) return;
       const sheet = document.getElementById("v55-map");
       const mapOpen = sheet && sheet.classList.contains("show");
-      if (!indoors || mapOpen) exit.classList.remove("show");
+      if (mapOpen) {
+        exit.classList.remove("show");
+        return;
+      }
+      if (kingdom()) return;
+      const castle = PE.v3 && PE.v3.castle;
+      const indoors = castle && castle.inCastle;
+      if (!indoors) exit.classList.remove("show");
     }
     requestAnimationFrame(function hushLoop() {
       hushHomeExit();
       requestAnimationFrame(hushLoop);
+    });
+    let compiled = false;
+    requestAnimationFrame(function compileOnce() {
+      if (compiled || !PE.renderer || !PE.renderer.compile || !PE.scene || !PE.camera) return;
+      compiled = true;
+      try { PE.renderer.compile(PE.scene, PE.camera); } catch (err) { /* the first frame still draws */ }
     });
     let mapWorld = "";
     function syncMap() {

@@ -653,7 +653,10 @@
         const bob = Math.sin(tick * 12) * (moving ? 0.035 : 0);
         const stand = 0.11 * k;
         legs.forEach((leg, i) => { leg.position.y = stand + (i % 2 ? bob : -bob); });
-        tail.rotation.z = Math.sin(tick * 8) * 0.35;
+        const breath = Math.sin(tick * 1.7) * (moving ? 0.012 : 0.028);
+        body.scale.y = 1 + breath;
+        head.rotation.z = Math.sin(tick * 1.4) * (moving ? 0.03 : 0.06);
+        tail.rotation.z = Math.sin(tick * (moving ? 8 : 2.4)) * (moving ? 0.35 : 0.22);
       };
       g.userData.head = head;
       g.userData.fxCorgi = 1;

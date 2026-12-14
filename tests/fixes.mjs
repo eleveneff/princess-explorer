@@ -233,7 +233,7 @@ function axisOk(move, axis) {
 }
 check("page loads", errors.length === 0, errors[0] || "");
 check("coins stay put", result.coinsSame);
-check("the version label is 6.0 and the save key is unchanged", result.version === "v6.0" && result.saveKey === "princess-explorer-save-v1", result.version + " " + result.saveKey);
+check("the version label is 6.1 and the save key is unchanged", result.version === "v6.1" && result.saveKey === "princess-explorer-save-v1", result.version + " " + result.saveKey);
 check("she walks about 20 m at the home pace", result.homeWalk.moved > 18 && result.homeWalk.moved < 40 && result.keys.KeyW.speed > 12 && result.keys.KeyW.speed < 22, JSON.stringify(result.homeWalk));
 function biscuitSeen(dog) {
   return !!(dog && dog.found && dog.vis && dog.chain && dog.inFrame && !dog.hidden && dog.y > -20 && dog.scale > 0.2 && dog.gap < 3);
@@ -277,6 +277,16 @@ for (const name of ["frostmere", "cove", "blossomvale"]) {
   check(name + " pace matches home", speed > 12 && speed < 22 && trip.walk.moved > 16, JSON.stringify({ speed, moved: trip.walk.moved }));
   check(name + " Biscuit stays within 3 m", trip.walk.dog.found && trip.walk.dog.gap < 3 && trip.walk.dog.vis && !trip.walk.castle, JSON.stringify(trip.walk));
   check(name + " Biscuit is on screen and not behind her", biscuitSeen(trip.walk.dog), JSON.stringify(trip.walk.dog));
+  const budget = await page.evaluate(() => {
+    const PE = window.PrincessExplorer;
+    document.getElementById("v55-map")?.classList.remove("show");
+    window.__pump(3, 16);
+    PE.renderer.render(PE.scene, PE.camera);
+    const exit = document.getElementById("castle-exit-btn");
+    return { calls: PE.renderer.info.render.calls, exit: !!(exit && exit.classList.contains("show")) };
+  });
+  check(name + " stays under 400 draws", budget.calls <= 400, String(budget.calls));
+  check(name + " shows Exit to Fountain while walking there", budget.exit);
   await page.evaluate((name) => {
     const PE = window.PrincessExplorer;
     const api = name === "frostmere" ? PE.v55 : name === "cove" ? PE.v56 : PE.v57;
@@ -284,6 +294,57 @@ for (const name of ["frostmere", "cove", "blossomvale"]) {
   }, name);
   await new Promise((r) => setTimeout(r, 1800));
 }
+
+const maps61 = await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  window.__pump(4, 16);
+  function boxes(id) {
+    return PE.maps.marks(id).map((m) => {
+      const at = PE.maps.project(id, m[1], m[2]);
+      const lx = m[4] || 0;
+      const ly = m[5] == null ? -10 : m[5];
+      const w = Math.max(28, m[0].length * 7.2);
+      const x = lx > 0 ? at[0] + lx : at[0] - w / 2;
+      const y = at[1] + ly - 12;
+      return { name: m[0], x, y, w, h: 14 };
+    });
+  }
+  function overlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+  const hits = [];
+  ["home", "frostmere", "cove", "blossomvale"].forEach((id) => {
+    const list = boxes(id);
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        if (overlap(list[i], list[j])) hits.push(id + ":" + list[i].name + "/" + list[j].name);
+      }
+    }
+  });
+  const c = PE.maps.bake("frostmere");
+  const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  let greenTrees = 0;
+  let snowTrees = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    if (g > 150 && g > r + 25 && g > b + 25) greenTrees += 1;
+    if (r > 190 && g > 205 && b > 215 && b >= r) snowTrees += 1;
+  }
+  const exit = document.getElementById("castle-exit-btn");
+  return {
+    hits,
+    greenTrees,
+    snowTrees,
+    kit: !!(window.GameKit && GameKit.wind && GameKit.disposeGroup),
+    exit: !!(exit && exit.classList.contains("show"))
+  };
+});
+check("map labels do not overlap", maps61.hits.length === 0, maps61.hits.join(", ") || "clear");
+check("Frostmere map trees are snowy, not summer green", maps61.snowTrees > 8 && maps61.greenTrees < 40, JSON.stringify({ snowTrees: maps61.snowTrees, greenTrees: maps61.greenTrees }));
+check("game kit loaded", maps61.kit);
+check("Exit to Fountain stays hidden at home", maps61.exit === false);
 
 const restored = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -330,7 +391,7 @@ const afterReload = await page.evaluate(() => {
   if (PE.save) PE.save();
   return { dog: window.__dog(), version: window.__GAME_VERSION__, save: Object.keys(localStorage).find((k) => k.indexOf("princess-explorer-save") === 0) || "" };
 });
-check("after a save and reload Biscuit still follows", afterReload.dog.gap < 3 && afterReload.dog.vis && afterReload.version === "v6.0" && afterReload.save === "princess-explorer-save-v1", JSON.stringify(afterReload));
+check("after a save and reload Biscuit still follows", afterReload.dog.gap < 3 && afterReload.dog.vis && afterReload.version === "v6.1" && afterReload.save === "princess-explorer-save-v1", JSON.stringify(afterReload));
 
 const rideDraws = await page.evaluate(() => {
   const PE = window.PrincessExplorer;

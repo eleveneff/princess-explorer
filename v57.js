@@ -305,6 +305,10 @@
   }
   function disposeTree(root) {
     if (!root) return;
+    if (window.GameKit && GameKit.disposeGroup) {
+      GameKit.disposeGroup(root);
+      return;
+    }
     root.traverse((o) => {
       if (o.geometry && o.geometry.dispose) o.geometry.dispose();
       const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];

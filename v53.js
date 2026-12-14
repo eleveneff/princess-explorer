@@ -1919,10 +1919,10 @@
         if (PE.save) PE.save();
       }
     }
-    window.__GAME_VERSION__ = "v6.0";
-    try { PE.version = "v6.0"; } catch (e) { /* getter */ }
+    window.__GAME_VERSION__ = "v6.1";
+    try { PE.version = "v6.1"; } catch (e) { /* getter */ }
     const api = {
-      version: "v6.0",
+      version: "v6.1",
       here: here,
       room: () => {
         if (!c.inCastle) return "";

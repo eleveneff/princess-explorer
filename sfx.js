@@ -18,8 +18,23 @@
     } catch (err) { /* the save is not ready yet */ }
     return false;
   }
+  let lastPlay = 0;
+  let unlocked = false;
+  function unlock() {
+    if (unlocked) return;
+    unlocked = true;
+    try {
+      const warm = new Audio();
+      const pending = warm.play();
+      if (pending && pending.catch) pending.catch(function () {});
+    } catch (err) { /* a later tap can retry */ }
+  }
+  document.addEventListener("pointerdown", unlock, true);
   function play(name) {
     if (muted() || !files[name]) return false;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now - lastPlay < 90) return false;
+    lastPlay = now;
     try {
       let clip = clips[name];
       if (!clip) {
