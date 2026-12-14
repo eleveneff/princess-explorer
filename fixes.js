@@ -8,8 +8,8 @@
     }
     if (PE._fixes) return;
     PE._fixes = 1;
-    window.__GAME_VERSION__ = "v6.1";
-    try { PE.version = "v6.1"; } catch (e) { /* getter */ }
+    window.__GAME_VERSION__ = "v6.2";
+    try { PE.version = "v6.2"; } catch (e) { /* getter */ }
     const pace = () => (PE.CONFIG && PE.CONFIG.SPEED) || 16;
     let dogRef = null;
     function pet() {
@@ -175,12 +175,15 @@
           dog.position.z += (gz / gd) * move;
           dog.rotation.y = Math.atan2(gx, gz);
         }
+        if (!riding && gd < 1.2) dog.rotation.y = PE.princess.rotation.y;
         dog.rotation.x = 0;
         dog.rotation.z = 0;
         if (!riding && PE.groundH) dog.position.y = PE.groundH(dog.position.x, dog.position.z);
         if (dog.userData.animate) dog.userData.animate(stepDt, !riding && gd > 0.5);
       }
       homeCull();
+      hushHomeExit();
+      hushPills();
       paintRings();
       showPlay();
       if (window.GameKit && GameKit.wind) {
@@ -458,10 +461,49 @@
       const indoors = castle && castle.inCastle;
       if (!indoors) exit.classList.remove("show");
     }
-    requestAnimationFrame(function hushLoop() {
-      hushHomeExit();
-      requestAnimationFrame(hushLoop);
-    });
+    function hushPills() {
+      const world = kingdom();
+      const sport = document.body.classList.contains("a35");
+      const quests = { "v55-quest": "frostmere", "v57-quest": "blossomvale" };
+      Object.keys(quests).forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (sport || world !== quests[id]) el.style.display = "none";
+      });
+      if (sport) {
+        const exit = document.getElementById("castle-exit-btn");
+        if (exit) exit.classList.remove("show");
+        const court = PE.scene.getObjectByName("v35-arenas");
+        if (court) court.visible = true;
+      }
+    }
+    function softenParticles(root) {
+      const dot = softDot();
+      if (!dot || !root || !root.traverse) return;
+      root.traverse((o) => {
+        if (!o.isPoints || !o.material || o.material.map) return;
+        o.material.map = dot;
+        o.material.transparent = true;
+        o.material.depthWrite = false;
+        o.material.alphaTest = 0.05;
+        o.material.needsUpdate = true;
+      });
+    }
+    function bootOutdoors() {
+      const castle = PE.v3 && PE.v3.castle;
+      const p = PE.princess && PE.princess.position;
+      const indoors = castle && castle.inCastle;
+      if (p && (indoors || p.x > 200 || (Math.abs(p.x) < 3 && p.z > 11.5 && p.z < 13.3))) {
+        if (castle && castle.exitCastle) castle.exitCastle();
+        if (castle) castle.inCastle = false;
+        p.set(0, 0, 16);
+        if (PE.groundH) p.y = PE.groundH(0, 16) || 0;
+      }
+      const exit = document.getElementById("castle-exit-btn");
+      if (exit && !(castle && castle.inCastle)) exit.classList.remove("show");
+      if (PE.scene && PE.scene.background && PE.scene.background.set) PE.scene.background.set("#5aa6ea");
+      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
+    }
     function softDot() {
       if (softDot.tex || !PE.gfx43) return softDot.tex;
       const THREE = PE.gfx43.THREE;
@@ -482,19 +524,31 @@
     }
     const homeHidden = [];
     const homeTmp = PE.gfx43 ? new PE.gfx43.THREE.Vector3() : null;
+    function cacheHome() {
+      if (homeCull.targets || !PE.scene) return;
+      const meshes = [];
+      const points = [];
+      const sparks = [];
+      PE.scene.traverse((o) => {
+        if (o === PE.princess) return;
+        const n = ((o.name || "") + " " + (o.parent && o.parent.name || "")).toLowerCase();
+        if (/sky|water|lawn|mountain|biscuit|moat|bridge|shore|foam|wake|gate|castle|v35-/.test(n)) return;
+        if (o.isMesh && !o.isInstancedMesh) meshes.push(o);
+        else if (o.isPoints && o.name !== "v54-foam-trail") points.push(o);
+        else if (o.userData && o.userData.ph != null) sparks.push(o);
+      });
+      homeCull.targets = { meshes, points, sparks };
+    }
     function homeCull() {
       if (!PE.princess || !PE.scene || !homeTmp) return;
       const riding = PE.v54 && PE.v54.riding && PE.v54.riding();
-      if (riding) return;
-      if (kingdom()) {
+      const castle = PE.v3 && PE.v3.castle;
+      if (riding || kingdom() || (castle && castle.inCastle)) {
         homeHidden.forEach((o) => { if (o) o.visible = true; });
         homeHidden.length = 0;
-        if (homeCull.killed && PE.renderer && PE.renderer.shadowMap) {
-          PE.renderer.shadowMap.enabled = true;
-          homeCull.killed = false;
-        }
         return;
       }
+      cacheHome();
       const px = PE.princess.position.x;
       const pz = PE.princess.position.z;
       if (!homeCull.force && homeCull.px != null && (px - homeCull.px) * (px - homeCull.px) + (pz - homeCull.pz) * (pz - homeCull.pz) < 16) return;
@@ -503,10 +557,10 @@
       homeCull.pz = pz;
       homeHidden.forEach((o) => { if (o) o.visible = true; });
       homeHidden.length = 0;
-      PE.scene.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || !o.visible || o === PE.princess) return;
-        const n = ((o.name || "") + " " + (o.parent && o.parent.name || "")).toLowerCase();
-        if (/sky|water|lawn|mountain|biscuit|moat|bridge|shore|foam|wake|gate|castle/.test(n)) return;
+      const bag = homeCull.targets;
+      if (!bag) return;
+      bag.meshes.forEach((o) => {
+        if (!o.visible) return;
         o.getWorldPosition(homeTmp);
         const dx = homeTmp.x - px;
         const dz = homeTmp.z - pz;
@@ -515,13 +569,13 @@
           homeHidden.push(o);
         }
       });
-      PE.scene.traverse((o) => {
-        if (!o.isPoints || !o.visible || o.name === "v54-foam-trail") return;
+      bag.points.forEach((o) => {
+        if (!o.visible) return;
         o.visible = false;
         homeHidden.push(o);
       });
-      PE.scene.traverse((o) => {
-        if (!o.userData || o.userData.ph == null || !o.visible) return;
+      bag.sparks.forEach((o) => {
+        if (!o.visible) return;
         o.visible = false;
         homeHidden.push(o);
       });
@@ -546,9 +600,14 @@
         o.material = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
         o.castShadow = false;
         o.receiveShadow = false;
+        o.visible = false;
       });
       const dot = softDot();
       PE.scene.traverse((o) => {
+        if (o.name === "v42-motes" && o.material) {
+          o.material.size = 0.08;
+          o.material.opacity = 0.4;
+        }
         if (o.isPoints && o.material && !o.material.map && dot) {
           o.material.map = dot;
           o.material.transparent = true;
@@ -556,7 +615,7 @@
           o.material.alphaTest = 0.05;
           o.material.needsUpdate = true;
         }
-        if (o.isSprite && o.scale.x > 1.5) {
+        if (o.isSprite && o.scale.x > 2) {
           o.scale.set(1.15, 0.4, 1);
           if (o.material) {
             o.material.depthTest = true;
@@ -598,6 +657,8 @@
       });
     }
     puffSigns();
+    bootOutdoors();
+    PE.fixes.softenParticles = softenParticles;
     let compiled = false;
     requestAnimationFrame(function compileOnce() {
       if (compiled || !PE.renderer || !PE.renderer.compile || !PE.scene || !PE.camera) return;

@@ -1028,6 +1028,7 @@
     if (o === PE.princess || o === biscuit()) return true;
     if (o.isLight) return true;
     if (o.name === "v55-world" || o.name === "v55-sky" || o.name === "v56-world" || o.name === "v56-sky") return true;
+    if (o.name === "v35-arenas") return true;
     return false;
   }
   function parkHome() {
@@ -1101,6 +1102,10 @@
       world = built.root;
       PE.scene.add(world);
       PE.scene.add(built.sky);
+      if (PE.fixes && PE.fixes.softenParticles) {
+        PE.fixes.softenParticles(world);
+        PE.fixes.softenParticles(built.sky);
+      }
       adoptObstacles();
       mode = "cove";
       interior = false;

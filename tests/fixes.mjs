@@ -32,7 +32,12 @@ const browser = await puppeteer.launch({
 });
 const page = await browser.newPage();
 const errors = [];
+const shaderErrors = [];
 page.on("pageerror", (e) => errors.push(String(e.message || e).slice(0, 180)));
+page.on("console", (msg) => {
+  const text = msg.text();
+  if (/Shader Error|VALIDATE_STATUS|undeclared identifier|ERR_CERT_AUTHORITY_INVALID/.test(text)) shaderErrors.push(text.slice(0, 180));
+});
 await page.evaluateOnNewDocument(() => {
   const q = [];
   let id = 0;
@@ -52,6 +57,20 @@ await page.evaluateOnNewDocument(() => {
 await page.setViewport({ width: 1180, height: 820 });
 await page.goto("http://127.0.0.1:8896/index.html?quiet=1", { waitUntil: "networkidle0", timeout: 90000 });
 await page.waitForFunction(() => window.PrincessExplorer && window.PrincessExplorer.fixes && window.__pump);
+const boot = await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  window.__pump(8, 40);
+  const castle = PE.v3 && PE.v3.castle;
+  const exit = document.getElementById("castle-exit-btn");
+  return {
+    x: +PE.princess.position.x.toFixed(1),
+    z: +PE.princess.position.z.toFixed(1),
+    cam: +PE.camera.position.x.toFixed(1),
+    inside: !!(castle && castle.inCastle),
+    exit: !!(exit && exit.classList.contains("show"))
+  };
+});
+check("a fresh boot stays outdoors on Home Island", !boot.inside && boot.cam < 80 && boot.z > 13.4 && !boot.exit, JSON.stringify(boot));
 
 await page.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -233,7 +252,7 @@ function axisOk(move, axis) {
 }
 check("page loads", errors.length === 0, errors[0] || "");
 check("coins stay put", result.coinsSame);
-check("the version label is 6.1 and the save key is unchanged", result.version === "v6.1" && result.saveKey === "princess-explorer-save-v1", result.version + " " + result.saveKey);
+check("the version label is 6.2 and the save key is unchanged", result.version === "v6.2" && result.saveKey === "princess-explorer-save-v1", result.version + " " + result.saveKey);
 check("she walks about 20 m at the home pace", result.homeWalk.moved > 18 && result.homeWalk.moved < 40 && result.keys.KeyW.speed > 12 && result.keys.KeyW.speed < 22, JSON.stringify(result.homeWalk));
 function biscuitSeen(dog) {
   return !!(dog && dog.found && dog.vis && dog.chain && dog.inFrame && !dog.hidden && dog.y > -20 && dog.scale > 0.2 && dog.gap < 3);
@@ -293,6 +312,14 @@ for (const name of ["frostmere", "cove", "blossomvale"]) {
     if (api.world() === name && api.leave) api.leave();
   }, name);
   await new Promise((r) => setTimeout(r, 1800));
+  if (name === "frostmere" || name === "blossomvale") {
+    const pill = await page.evaluate((id) => {
+      window.__pump(4, 16);
+      const el = document.getElementById(id);
+      return el ? el.style.display : "missing";
+    }, name === "frostmere" ? "v55-quest" : "v57-quest");
+    check(name + " quest pill clears on exit", pill === "none" || pill === "missing", pill);
+  }
 }
 
 const maps61 = await page.evaluate(() => {
@@ -391,7 +418,7 @@ const afterReload = await page.evaluate(() => {
   if (PE.save) PE.save();
   return { dog: window.__dog(), version: window.__GAME_VERSION__, save: Object.keys(localStorage).find((k) => k.indexOf("princess-explorer-save") === 0) || "" };
 });
-check("after a save and reload Biscuit still follows", afterReload.dog.gap < 3 && afterReload.dog.vis && afterReload.version === "v6.1" && afterReload.save === "princess-explorer-save-v1", JSON.stringify(afterReload));
+check("after a save and reload Biscuit still follows", afterReload.dog.gap < 3 && afterReload.dog.vis && afterReload.version === "v6.2" && afterReload.save === "princess-explorer-save-v1", JSON.stringify(afterReload));
 
 const homeDraws = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -410,6 +437,46 @@ const homeDraws = await page.evaluate(() => {
   return PE.renderer.info.render.calls;
 });
 check("the home bridge view stays under 400 draws", homeDraws <= 400, String(homeDraws));
+await page.screenshot({ path: "/tmp/pe-water.png" });
+const waterSat = await (async () => {
+  const fs = await import("fs");
+  const zlib = await import("zlib");
+  const buf = fs.readFileSync("/tmp/pe-water.png");
+  let o = 8, width, height, colorType; const idat = [];
+  while (o < buf.length) {
+    const len = buf.readUInt32BE(o); o += 4;
+    const type = buf.toString("ascii", o, o + 4); o += 4;
+    const data = buf.subarray(o, o + len); o += len; o += 4;
+    if (type === "IHDR") { width = data.readUInt32BE(0); height = data.readUInt32BE(4); colorType = data[9]; }
+    else if (type === "IDAT") idat.push(data);
+    else if (type === "IEND") break;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const ch = colorType === 6 ? 4 : 3;
+  const stride = width * ch;
+  let i = 0, prev = Buffer.alloc(stride), n = 0, sat = 0, sr = 0, sg = 0, sb = 0;
+  function paeth(a, b, c) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+  for (let y = 0; y < height; y++) {
+    const filter = raw[i++];
+    const row = Buffer.from(raw.subarray(i, i + stride));
+    i += stride;
+    if (filter === 1) for (let x = 0; x < stride; x++) row[x] = (row[x] + (x >= ch ? row[x - ch] : 0)) & 255;
+    else if (filter === 2) for (let x = 0; x < stride; x++) row[x] = (row[x] + prev[x]) & 255;
+    else if (filter === 3) for (let x = 0; x < stride; x++) { const a = x >= ch ? row[x - ch] : 0; row[x] = (row[x] + ((a + prev[x]) >> 1)) & 255; }
+    else if (filter === 4) for (let x = 0; x < stride; x++) { const a = x >= ch ? row[x - ch] : 0, b = prev[x], c = x >= ch ? prev[x - ch] : 0; row[x] = (row[x] + paeth(a, b, c)) & 255; }
+    prev = row;
+    if (y % 2) continue;
+    for (let x = 0; x < width; x += 2) {
+      const r = row[x * ch], g = row[x * ch + 1], b = row[x * ch + 2];
+      if (b < 90 || b < r + 25 || g < r) continue;
+      const max = Math.max(r, g, b);
+      sat += (max - Math.min(r, g, b)) / max;
+      sr += r; sg += g; sb += b; n += 1;
+    }
+  }
+  return n ? { n, sat: sat / n, r: sr / n, g: sg / n, b: sb / n, luma: (sr + sg + sb) / (3 * n) } : { n: 0, sat: 0, r: 0, g: 0, b: 0, luma: 0 };
+})();
+check("the moat water stays saturated teal", waterSat.n > 40 && waterSat.sat >= 0.35 && waterSat.b > waterSat.r + 40 && waterSat.luma < 190, JSON.stringify({ n: waterSat.n, sat: +waterSat.sat.toFixed(3), r: Math.round(waterSat.r), g: Math.round(waterSat.g), b: Math.round(waterSat.b), luma: Math.round(waterSat.luma) }));
 await page.evaluate(() => {
   const PE = window.PrincessExplorer;
   window.__outdoors();
@@ -544,6 +611,7 @@ await page.screenshot({ path: path.join(shotDir, "beacon.png") });
 
 await browser.close();
 await new Promise((r) => server.close(r));
+check("shader compile errors stay at zero", shaderErrors.length === 0, shaderErrors.join(" | "));
 const failed = failures.filter((f) => !f.ok);
 console.log(failures.length - failed.length + " passed, " + failed.length + " failed");
 if (failed.length) process.exit(1);

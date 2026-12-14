@@ -1809,6 +1809,7 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
         if (o.material.emissive) o.material.emissive.set("#0b6e86");
         o.material.emissiveIntensity = 0.1;
         if (o.material.specular) o.material.specular.set("#7ecfe6");
+        o.material.opacity = 0.98;
       }
       if (o.name === "moat-ripple") o.material.opacity = 0.16;
     });
@@ -1835,6 +1836,7 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
       const a = i / 4 * Math.PI * 2;
       const cloud = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: "#f7fbff", transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
       cloud.name = "v47-cloud";
+      cloud.visible = false;
       cloud.scale.set(5.5, 1.3, 2.6);
       cloud.position.set(Math.cos(a) * 26, 15 + (i % 3), -1 + Math.sin(a) * 22);
       root.add(cloud);

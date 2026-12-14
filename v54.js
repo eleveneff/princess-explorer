@@ -186,18 +186,21 @@
       normalMap: waterNormal,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.9
+      opacity: 0.97
     });
     if (mat.normalScale) mat.normalScale.set(0.22, 0.22);
     const spark = { value: 0 };
     mat.userData.v61spark = spark;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uSpark = spark;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vWaterUv;")
+        .replace("#include <uv_vertex>", "#include <uv_vertex>\nvWaterUv = uv;");
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float uSpark;")
+        .replace("#include <common>", "#include <common>\nuniform float uSpark;\nvarying vec2 vWaterUv;")
         .replace(
           "#include <normal_fragment_maps>",
-          "#include <normal_fragment_maps>\n float foam = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), foam * 0.12);\n float spk = pow(max(sin(vUv.x * 46.0 + uSpark) * sin(vUv.y * 34.0 - uSpark * 0.7), 0.0), 14.0);\n diffuseColor.rgb += vec3(1.0) * spk * 0.2;"
+          "#include <normal_fragment_maps>\n float foam = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), foam * 0.04);\n float spk = pow(max(sin(vWaterUv.x * 46.0 + uSpark) * sin(vWaterUv.y * 34.0 - uSpark * 0.7), 0.0), 14.0);\n diffuseColor.rgb += vec3(1.0) * spk * 0.06;"
         );
     };
     return mat;
@@ -317,7 +320,7 @@
     root.add(ribbon(samples, HALF * 0.72, 0.12, "#1f6f88", "v54-bed"));
     const water = ribbon(samples, HALF, 0.22, "#ffffff", "v54-water");
     water.material.dispose();
-    water.material = waterMat("#7fd3f0");
+    water.material = waterMat("#1496b4");
     root.userData.waterMat = water.material;
     root.add(water);
     dressBanks();
@@ -1281,7 +1284,7 @@
       let p = o;
       while (p) {
         const n = p.name || "";
-        if (p === PE.princess || n === "v34-biscuit" || n === "v54-ride-swan" || n === "v54-water" || n === "v54-lawn" || n === "v54-bed" || n === "v54-bank" || n === "v54-basin" || n === "v54-shallows" || n === "v54-bow-wake" || n === "v54-foam-trail") { keep = true; break; }
+        if (p === PE.princess || n === "v34-biscuit" || n === "v54-ride-swan" || n === "v54-water" || n === "v54-lawn" || n === "v54-bed" || n === "v54-bank" || n === "v54-basin" || n === "v54-shallows" || n === "v54-bow-wake" || n === "v54-foam-trail" || n === "stream-mountain" || n === "stream-snowcap") { keep = true; break; }
         if (n === "v53-inside" || n === "v35-arenas" || n === "v52-post" || n === "v52-rail" || n === "v45-posts" || n === "care-swans" || n === "v46-stream" || n === "v46-skirt") drop = true;
         p = p.parent;
       }
@@ -2259,7 +2262,12 @@
         const dome = PE.scene.userData.v54sky;
         const sport = document.body.classList.contains("a35");
         if (dome) dome.visible = false;
-        PE.scene.traverse((o) => { if (o.name === "v54-cloud") o.visible = false; });
+        PE.scene.traverse((o) => {
+          if (o.name === "v54-cloud" || o.name === "v47-cloud") o.visible = false;
+          let top = o;
+          while (top.parent && top.parent !== PE.scene) top = top.parent;
+          if (top !== o && top.position && top.position.y > 18) o.visible = false;
+        });
         PE.scene.traverse((o) => {
           if (!o.isMesh || !o.geometry || !o.geometry.parameters) return;
           const p = o.geometry.parameters;
@@ -2270,11 +2278,20 @@
         if (peak) peak.visible = !sport;
         if (cap) cap.visible = !sport;
         tintSky();
+        PE.scene.traverse((o) => {
+          if (!o.isMesh || !o.geometry || !o.geometry.parameters) return;
+          const p = o.geometry.parameters;
+          if (p.radius > 80 && p.widthSegments && p.widthSegments <= 32) o.visible = false;
+        });
         PE.scene.background = PE.scene.userData.v54bg || (PE.scene.userData.v54bg = new THREE.Color("#5aa6ea"));
         if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
       }
       const pocket = PE.scene.getObjectByName("v53-inside");
       if (pocket && !indoors && PE.camera && PE.camera.position.x < 180) pocket.visible = false;
+      if (PE.v54 && PE.v54.riding && PE.v54.riding()) {
+        if (PE.renderer && PE.renderer.shadowMap) PE.renderer.shadowMap.enabled = false;
+        rideCull();
+      }
       const out = render(scene, camera);
       if (shot) {
         painting = true;

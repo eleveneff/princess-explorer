@@ -1694,7 +1694,9 @@
     if (!c.inCastle) {
       const p = PE.princess.position;
       const cove = PE.v56 && PE.v56.world && PE.v56.world() === "cove";
-      if (!cove && Math.abs(p.x) < 3 && p.z > 11.55 && p.z < 13.2) c.enterCastle();
+      const atGate = Math.abs(p.x) < 3 && p.z > 11.55 && p.z < 13.2;
+      if (!cove && atGate && tick.armed) c.enterCastle();
+      else if (!atGate) tick.armed = true;
       anchor = null;
       if (panorama) panorama.visible = false;
       if (cloaked.length) cloakWorld(false);
@@ -1919,10 +1921,10 @@
         if (PE.save) PE.save();
       }
     }
-    window.__GAME_VERSION__ = "v6.1";
-    try { PE.version = "v6.1"; } catch (e) { /* getter */ }
+    window.__GAME_VERSION__ = "v6.2";
+    try { PE.version = "v6.2"; } catch (e) { /* getter */ }
     const api = {
-      version: "v6.1",
+      version: "v6.2",
       here: here,
       room: () => {
         if (!c.inCastle) return "";

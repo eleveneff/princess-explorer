@@ -25,8 +25,8 @@
     hookInterior(PE, THREE, castle);
     hookGarden(PE, THREE);
     PE.v51fade = () => fadeView(PE, THREE);
-    window.__GAME_VERSION__ = "v6.1";
-    try { PE.version = "v6.1"; } catch (e) { /* version may be a getter */ }
+    window.__GAME_VERSION__ = "v6.2";
+    try { PE.version = "v6.2"; } catch (e) { /* version may be a getter */ }
   }
 
   function raiseInterior(PE, THREE, castle) {
