@@ -175,6 +175,7 @@
           dog.position.z += (gz / gd) * move;
           dog.rotation.y = Math.atan2(gx, gz);
         }
+        if (!riding && gd < 1.2) dog.rotation.y = PE.princess.rotation.y;
         dog.rotation.x = 0;
         dog.rotation.z = 0;
         if (!riding && PE.groundH) dog.position.y = PE.groundH(dog.position.x, dog.position.z);
@@ -603,6 +604,10 @@
       });
       const dot = softDot();
       PE.scene.traverse((o) => {
+        if (o.name === "v42-motes" && o.material) {
+          o.material.size = 0.08;
+          o.material.opacity = 0.4;
+        }
         if (o.isPoints && o.material && !o.material.map && dot) {
           o.material.map = dot;
           o.material.transparent = true;
@@ -610,8 +615,7 @@
           o.material.alphaTest = 0.05;
           o.material.needsUpdate = true;
         }
-        const spriteName = ((o.name || "") + " " + (o.parent && o.parent.name || "")).toLowerCase();
-        if (o.isSprite && o.scale.x > 1.5 && /sign|label|plaque|gate/.test(spriteName)) {
+        if (o.isSprite && o.scale.x > 2) {
           o.scale.set(1.15, 0.4, 1);
           if (o.material) {
             o.material.depthTest = true;

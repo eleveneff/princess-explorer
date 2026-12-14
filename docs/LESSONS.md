@@ -192,6 +192,6 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Kingdom snow and petals are created after the boot particle pass. Soften that kingdom root when it is built, or the points stay square.
 - A quest pill belongs to one world. Hide it on leave, and when a sport opens. Sit it below the badge row.
 - The tennis arenas live in `v35-arenas`. A kingdom that removes every other scene child also removes the court. Keep that group.
-- Blossomvale's return arch sits at z=-34. Spawning at z=-30 puts the chase camera inside the arch. Spawn at z=-27, clear of the arch and of the trees, and keep the fog on `#ffe9f2`.
+- Blossomvale's return arch sits behind the spawn. The meadow disc ends at radius 44, so a chase camera near that rim shows the raw edge as a brown wall. Spawn at z=-16, and keep the exit arch at z=-48. Fog stays `#ffe9f2`.
 - Aurora Gate letters are `#1e293b` on cream. A support post belongs in the sign's own frame, not a few meters in front of it.
 - Far cloud batches read as grey ovals on the horizon. Leave them unlit and hidden. A PMREM sky environment was left off: building one at boot is a long hitch on the iPad software renderer, and the saturation check is the gate.

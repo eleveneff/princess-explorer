@@ -1509,7 +1509,10 @@
         p.rotation.y = byBoat ? Math.PI : 0;
       }
       const dog = biscuit();
-      if (dog) dog.position.set(v.pos.x + 0.8, 0, v.pos.z + 0.4);
+      if (dog) {
+        dog.position.set(v.pos.x + 0.8, 0, v.pos.z + 0.4);
+        dog.rotation.set(0, 0, 0);
+      }
       if (byBoat) beginChannel();
       persist();
       refreshMedal();
@@ -1546,7 +1549,11 @@
         homeHold = { x: spot.x, y: y, z: spot.z, n: 20 };
       }
       const dog = biscuit();
-      if (dog && !byBoat) dog.position.set(spot.x + 0.8, y, spot.z + 0.6);
+      if (dog && !byBoat) {
+        dog.position.set(spot.x + 0.8, y, spot.z + 0.6);
+        const yaw = dog.rotation.y;
+        dog.rotation.set(0, yaw, 0);
+      }
       if (byBoat) {
         returnBlock = 90;
         if (PE.care && PE.care.own && PE.care.own("swans") && PE.care.act && !(PE.care.boat.on && PE.care.boat.on())) PE.care.act("swans");
@@ -1747,6 +1754,11 @@
       if (pose && open && Math.hypot(pose.x - GATE.x, pose.z - GATE.z) < 6) enter(true);
     }
     if (mode === "frostmere" && PE.princess) {
+      const dogUp = biscuit();
+      if (dogUp) {
+        const yaw = dogUp.rotation.y;
+        dogUp.rotation.set(0, yaw, 0);
+      }
       if (channel) steerChannel(0.016);
       else endBoats();
       if (holdSpawn > 0 && !channel) {

@@ -1809,6 +1809,7 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
         if (o.material.emissive) o.material.emissive.set("#0b6e86");
         o.material.emissiveIntensity = 0.1;
         if (o.material.specular) o.material.specular.set("#7ecfe6");
+        o.material.opacity = 0.98;
       }
       if (o.name === "moat-ripple") o.material.opacity = 0.16;
     });

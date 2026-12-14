@@ -437,6 +437,46 @@ const homeDraws = await page.evaluate(() => {
   return PE.renderer.info.render.calls;
 });
 check("the home bridge view stays under 400 draws", homeDraws <= 400, String(homeDraws));
+await page.screenshot({ path: "/tmp/pe-water.png" });
+const waterSat = await (async () => {
+  const fs = await import("fs");
+  const zlib = await import("zlib");
+  const buf = fs.readFileSync("/tmp/pe-water.png");
+  let o = 8, width, height, colorType; const idat = [];
+  while (o < buf.length) {
+    const len = buf.readUInt32BE(o); o += 4;
+    const type = buf.toString("ascii", o, o + 4); o += 4;
+    const data = buf.subarray(o, o + len); o += len; o += 4;
+    if (type === "IHDR") { width = data.readUInt32BE(0); height = data.readUInt32BE(4); colorType = data[9]; }
+    else if (type === "IDAT") idat.push(data);
+    else if (type === "IEND") break;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const ch = colorType === 6 ? 4 : 3;
+  const stride = width * ch;
+  let i = 0, prev = Buffer.alloc(stride), n = 0, sat = 0, sr = 0, sg = 0, sb = 0;
+  function paeth(a, b, c) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+  for (let y = 0; y < height; y++) {
+    const filter = raw[i++];
+    const row = Buffer.from(raw.subarray(i, i + stride));
+    i += stride;
+    if (filter === 1) for (let x = 0; x < stride; x++) row[x] = (row[x] + (x >= ch ? row[x - ch] : 0)) & 255;
+    else if (filter === 2) for (let x = 0; x < stride; x++) row[x] = (row[x] + prev[x]) & 255;
+    else if (filter === 3) for (let x = 0; x < stride; x++) { const a = x >= ch ? row[x - ch] : 0; row[x] = (row[x] + ((a + prev[x]) >> 1)) & 255; }
+    else if (filter === 4) for (let x = 0; x < stride; x++) { const a = x >= ch ? row[x - ch] : 0, b = prev[x], c = x >= ch ? prev[x - ch] : 0; row[x] = (row[x] + paeth(a, b, c)) & 255; }
+    prev = row;
+    if (y % 2) continue;
+    for (let x = 0; x < width; x += 2) {
+      const r = row[x * ch], g = row[x * ch + 1], b = row[x * ch + 2];
+      if (b < 90 || b < r + 25 || g < r) continue;
+      const max = Math.max(r, g, b);
+      sat += (max - Math.min(r, g, b)) / max;
+      sr += r; sg += g; sb += b; n += 1;
+    }
+  }
+  return n ? { n, sat: sat / n, r: sr / n, g: sg / n, b: sb / n, luma: (sr + sg + sb) / (3 * n) } : { n: 0, sat: 0, r: 0, g: 0, b: 0, luma: 0 };
+})();
+check("the moat water stays saturated teal", waterSat.n > 40 && waterSat.sat >= 0.35 && waterSat.b > waterSat.r + 40 && waterSat.luma < 190, JSON.stringify({ n: waterSat.n, sat: +waterSat.sat.toFixed(3), r: Math.round(waterSat.r), g: Math.round(waterSat.g), b: Math.round(waterSat.b), luma: Math.round(waterSat.luma) }));
 await page.evaluate(() => {
   const PE = window.PrincessExplorer;
   window.__outdoors();

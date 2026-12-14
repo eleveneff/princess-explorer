@@ -494,7 +494,8 @@
     ctx.fillText(sub, 512, 330);
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide }));
+    board.rotation.y = Math.PI;
     board.position.y = 2.45;
     const g = new THREE.Group();
     g.name = "v57-sign";
@@ -944,7 +945,7 @@
     house.position.set(HOUSE.x, 0, HOUSE.z);
     outdoor.add(house);
     const ret = blossomArch();
-    ret.position.set(0, 0, -34);
+    ret.position.set(0, 0, -48);
     ret.name = "v57-return";
     outdoor.add(ret);
     const medal = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 8, 18), lambert("#f2b6c8"));
@@ -1185,13 +1186,13 @@
       talk = 0;
       const v = ensure();
       v.world = "blossomvale";
-      v.pos = { x: 0, y: 0, z: -27 };
+      v.pos = { x: 0, y: 0, z: -16 };
       if (PE.princess) {
-        PE.princess.position.set(0, 0, -27);
+        PE.princess.position.set(0, 0, -16);
         PE.princess.rotation.y = 0;
       }
       const dog = biscuit();
-      if (dog) dog.position.set(1.2, 0, -25.6);
+      if (dog) dog.position.set(1.2, 0, -14.6);
       visitBloom();
       refreshMedal();
       persist();
@@ -1236,7 +1237,7 @@
   }
   function nearReturn() {
     if (!PE.princess || mode !== "blossomvale" || interior) return false;
-    return Math.hypot(PE.princess.position.x, PE.princess.position.z + 34) < 4.4;
+    return Math.hypot(PE.princess.position.x, PE.princess.position.z + 48) < 4.4;
   }
   function nearHouse() {
     if (!PE.princess || interior) return false;
@@ -1780,7 +1781,7 @@
     }
     const p = PE.princess.position;
     const yaw = PE.princess.rotation.y || 0;
-    PE.camera.position.set(p.x - Math.sin(yaw) * 6.2, p.y + 2.6, p.z - Math.cos(yaw) * 6.2);
+    PE.camera.position.set(p.x - Math.sin(yaw) * 5.2, p.y + 2.4, p.z - Math.cos(yaw) * 5.2);
     PE.camera.lookAt(p.x, p.y + 1.15, p.z);
   }
   function hookRender() {
