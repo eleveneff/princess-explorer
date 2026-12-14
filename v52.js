@@ -70,15 +70,15 @@
     collectOccluders(PE, THREE);
     hookCamera(PE, THREE);
     hookGarden(PE);
-    window.__GAME_VERSION__ = "v6.0";
-    try { PE.version = "v6.0"; } catch (e) { /* version may be a getter */ }
+    window.__GAME_VERSION__ = "v6.1";
+    try { PE.version = "v6.1"; } catch (e) { /* version may be a getter */ }
     PE.v52 = api(PE, THREE);
     if (PE.v52error) PE.v52.error = PE.v52error;
   }
 
   function api(PE, THREE) {
     return {
-      version: "v6.0",
+      version: "v6.1",
       stats: () => ({ rails, posts, pieces: pieces.length, canopies: canopies.length, columns: columns.length, steps: stepsPlayed }),
       apply: () => {
         const p = PE.princess.position;
@@ -418,10 +418,12 @@
     chainMesh.name = "v52-chains";
     chainMesh.userData.v52keep = 1;
     chainMesh.frustumCulled = false;
+    chainMesh.visible = false;
     PE.scene.add(chainMesh);
   }
 
   function updateChains(THREE) {
+    if (chainMesh) chainMesh.visible = false;
     if (!chainMesh || !chainLeaf) return;
     const anchors = [new THREE.Vector3(-1.2, 3.45, 5.7), new THREE.Vector3(1.2, 3.45, 5.7)];
     const corners = [new THREE.Vector3(-1.05, 0.12, 6.4), new THREE.Vector3(1.05, 0.12, 6.4)];

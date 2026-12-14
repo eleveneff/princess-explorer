@@ -233,7 +233,7 @@ function axisOk(move, axis) {
 }
 check("page loads", errors.length === 0, errors[0] || "");
 check("coins stay put", result.coinsSame);
-check("the version label is 6.0 and the save key is unchanged", result.version === "v6.0" && result.saveKey === "princess-explorer-save-v1", result.version + " " + result.saveKey);
+check("the version label is 6.1 and the save key is unchanged", result.version === "v6.1" && result.saveKey === "princess-explorer-save-v1", result.version + " " + result.saveKey);
 check("she walks about 20 m at the home pace", result.homeWalk.moved > 18 && result.homeWalk.moved < 40 && result.keys.KeyW.speed > 12 && result.keys.KeyW.speed < 22, JSON.stringify(result.homeWalk));
 function biscuitSeen(dog) {
   return !!(dog && dog.found && dog.vis && dog.chain && dog.inFrame && !dog.hidden && dog.y > -20 && dog.scale > 0.2 && dog.gap < 3);
@@ -277,6 +277,16 @@ for (const name of ["frostmere", "cove", "blossomvale"]) {
   check(name + " pace matches home", speed > 12 && speed < 22 && trip.walk.moved > 16, JSON.stringify({ speed, moved: trip.walk.moved }));
   check(name + " Biscuit stays within 3 m", trip.walk.dog.found && trip.walk.dog.gap < 3 && trip.walk.dog.vis && !trip.walk.castle, JSON.stringify(trip.walk));
   check(name + " Biscuit is on screen and not behind her", biscuitSeen(trip.walk.dog), JSON.stringify(trip.walk.dog));
+  const budget = await page.evaluate(() => {
+    const PE = window.PrincessExplorer;
+    document.getElementById("v55-map")?.classList.remove("show");
+    window.__pump(3, 16);
+    PE.renderer.render(PE.scene, PE.camera);
+    const exit = document.getElementById("castle-exit-btn");
+    return { calls: PE.renderer.info.render.calls, exit: !!(exit && exit.classList.contains("show")) };
+  });
+  check(name + " stays under 400 draws", budget.calls <= 400, String(budget.calls));
+  check(name + " shows Exit to Fountain while walking there", budget.exit);
   await page.evaluate((name) => {
     const PE = window.PrincessExplorer;
     const api = name === "frostmere" ? PE.v55 : name === "cove" ? PE.v56 : PE.v57;
@@ -284,6 +294,57 @@ for (const name of ["frostmere", "cove", "blossomvale"]) {
   }, name);
   await new Promise((r) => setTimeout(r, 1800));
 }
+
+const maps61 = await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  window.__pump(4, 16);
+  function boxes(id) {
+    return PE.maps.marks(id).map((m) => {
+      const at = PE.maps.project(id, m[1], m[2]);
+      const lx = m[4] || 0;
+      const ly = m[5] == null ? -10 : m[5];
+      const w = Math.max(28, m[0].length * 7.2);
+      const x = lx > 0 ? at[0] + lx : at[0] - w / 2;
+      const y = at[1] + ly - 12;
+      return { name: m[0], x, y, w, h: 14 };
+    });
+  }
+  function overlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+  const hits = [];
+  ["home", "frostmere", "cove", "blossomvale"].forEach((id) => {
+    const list = boxes(id);
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        if (overlap(list[i], list[j])) hits.push(id + ":" + list[i].name + "/" + list[j].name);
+      }
+    }
+  });
+  const c = PE.maps.bake("frostmere");
+  const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  let greenTrees = 0;
+  let snowTrees = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    if (g > 150 && g > r + 25 && g > b + 25) greenTrees += 1;
+    if (r > 190 && g > 205 && b > 215 && b >= r) snowTrees += 1;
+  }
+  const exit = document.getElementById("castle-exit-btn");
+  return {
+    hits,
+    greenTrees,
+    snowTrees,
+    kit: !!(window.GameKit && GameKit.wind && GameKit.disposeGroup),
+    exit: !!(exit && exit.classList.contains("show"))
+  };
+});
+check("map labels do not overlap", maps61.hits.length === 0, maps61.hits.join(", ") || "clear");
+check("Frostmere map trees are snowy, not summer green", maps61.snowTrees > 8 && maps61.greenTrees < 40, JSON.stringify({ snowTrees: maps61.snowTrees, greenTrees: maps61.greenTrees }));
+check("game kit loaded", maps61.kit);
+check("Exit to Fountain stays hidden at home", maps61.exit === false);
 
 const restored = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -330,7 +391,79 @@ const afterReload = await page.evaluate(() => {
   if (PE.save) PE.save();
   return { dog: window.__dog(), version: window.__GAME_VERSION__, save: Object.keys(localStorage).find((k) => k.indexOf("princess-explorer-save") === 0) || "" };
 });
-check("after a save and reload Biscuit still follows", afterReload.dog.gap < 3 && afterReload.dog.vis && afterReload.version === "v6.0" && afterReload.save === "princess-explorer-save-v1", JSON.stringify(afterReload));
+check("after a save and reload Biscuit still follows", afterReload.dog.gap < 3 && afterReload.dog.vis && afterReload.version === "v6.1" && afterReload.save === "princess-explorer-save-v1", JSON.stringify(afterReload));
+
+const homeDraws = await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  window.__outdoors();
+  const castle = PE.v3 && PE.v3.castle;
+  if (castle) castle.inCastle = false;
+  const moat = PE.scene.getObjectByName("v34-moat");
+  if (moat) moat.visible = true;
+  PE.princess.position.set(0, 0, 14);
+  window.__pump(8, 40);
+  if (PE.fixes.prepHome) PE.fixes.prepHome();
+  PE.camera.position.set(6, 3.2, 22);
+  PE.camera.lookAt(0, 1.2, 8);
+  PE.renderer.info.reset();
+  PE.renderer.render(PE.scene, PE.camera);
+  return PE.renderer.info.render.calls;
+});
+check("the home bridge view stays under 400 draws", homeDraws <= 400, String(homeDraws));
+await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  window.__outdoors();
+  if (PE.v3 && PE.v3.castle) PE.v3.castle.inCastle = false;
+  PE.princess.position.set(-18, 0, 30);
+  PE.princess.rotation.y = Math.PI;
+  window.__pump(6, 40);
+  PE.camera.position.set(-18, 4.2, 38);
+  PE.camera.lookAt(-18, 1.1, 30);
+  PE.camera.userData.v54holdCam = { x: -18, y: 4.2, z: 38, lx: -18, ly: 1.1, lz: 30 };
+  PE.renderer.render(PE.scene, PE.camera);
+  delete PE.camera.userData.v54holdCam;
+});
+await page.screenshot({ path: "/tmp/pe-sat.png" });
+const homeSat = await (async () => {
+  const fs = await import("fs");
+  const zlib = await import("zlib");
+  const buf = fs.readFileSync("/tmp/pe-sat.png");
+  let o = 8, width, height, colorType; const idat = [];
+  while (o < buf.length) {
+    const len = buf.readUInt32BE(o); o += 4;
+    const type = buf.toString("ascii", o, o + 4); o += 4;
+    const data = buf.subarray(o, o + len); o += len; o += 4;
+    if (type === "IHDR") { width = data.readUInt32BE(0); height = data.readUInt32BE(4); colorType = data[9]; }
+    else if (type === "IDAT") idat.push(data);
+    else if (type === "IEND") break;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const ch = colorType === 6 ? 4 : 3;
+  const stride = width * ch;
+  let i = 0, prev = Buffer.alloc(stride), n = 0, sum = 0;
+  function paeth(a, b, c) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+  const x0 = Math.floor(width * 0.2), x1 = Math.floor(width * 0.8), y0 = Math.floor(height * 0.25), y1 = Math.floor(height * 0.8);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[i++];
+    const row = Buffer.from(raw.subarray(i, i + stride));
+    i += stride;
+    if (filter === 1) for (let x = 0; x < stride; x++) row[x] = (row[x] + (x >= ch ? row[x - ch] : 0)) & 255;
+    else if (filter === 2) for (let x = 0; x < stride; x++) row[x] = (row[x] + prev[x]) & 255;
+    else if (filter === 3) for (let x = 0; x < stride; x++) { const a = x >= ch ? row[x - ch] : 0; row[x] = (row[x] + ((a + prev[x]) >> 1)) & 255; }
+    else if (filter === 4) for (let x = 0; x < stride; x++) { const a = x >= ch ? row[x - ch] : 0, b = prev[x], c = x >= ch ? prev[x - ch] : 0; row[x] = (row[x] + paeth(a, b, c)) & 255; }
+    prev = row;
+    if (y < y0 || y >= y1 || (y % 3)) continue;
+    for (let x = x0; x < x1; x += 3) {
+      const r = row[x * ch], g = row[x * ch + 1], b = row[x * ch + 2];
+      const max = Math.max(r, g, b);
+      if (max < 24) continue;
+      sum += (max - Math.min(r, g, b)) / max;
+      n += 1;
+    }
+  }
+  return n ? sum / n : 0;
+})();
+check("home color stays as saturated as v6.0", homeSat >= 0.42, homeSat.toFixed(3));
 
 const rideDraws = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -344,6 +477,7 @@ const rideDraws = await page.evaluate(() => {
   if (PE.v54.release) PE.v54.release();
   PE.v54.start(0.42);
   window.__pump(12, 40);
+  PE.renderer.info.reset();
   PE.renderer.render(PE.scene, PE.camera);
   const calls = PE.renderer.info.render.calls;
   if (PE.v54.stop) PE.v54.stop();

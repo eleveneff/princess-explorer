@@ -176,6 +176,7 @@
   waterNormal.repeat.set(4, 8);
   // NoColorSpace is "" in this three.js, so a truthy check never assigns it and the normal stays sRGB.
   waterNormal.colorSpace = THREE.NoColorSpace;
+  waterNormal.anisotropy = 4;
   waterNormal.needsUpdate = true;
   function waterMat(color) {
     const mat = new THREE.MeshPhongMaterial({
@@ -188,11 +189,16 @@
       opacity: 0.9
     });
     if (mat.normalScale) mat.normalScale.set(0.22, 0.22);
+    const spark = { value: 0 };
+    mat.userData.v61spark = spark;
     mat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <normal_fragment_maps>",
-        "#include <normal_fragment_maps>\n float foam = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), foam * 0.12);"
-      );
+      shader.uniforms.uSpark = spark;
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float uSpark;")
+        .replace(
+          "#include <normal_fragment_maps>",
+          "#include <normal_fragment_maps>\n float foam = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), foam * 0.12);\n float spk = pow(max(sin(vUv.x * 46.0 + uSpark) * sin(vUv.y * 34.0 - uSpark * 0.7), 0.0), 14.0);\n diffuseColor.rgb += vec3(1.0) * spk * 0.2;"
+        );
     };
     return mat;
   }
@@ -613,6 +619,7 @@
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 1, 7), new THREE.MeshLambertMaterial({ color: "#8d5a32" }), spots.length);
     const leafG = new THREE.SphereGeometry(1, 10, 8);
     const greens = ["#3f8f45", "#67a84a", "#2f7a55"].map((c) => new THREE.MeshLambertMaterial({ color: c }));
+    if (window.GameKit && GameKit.wind) greens.forEach((m) => GameKit.wind.attach(m));
     const leaves = greens.map((m) => new THREE.InstancedMesh(leafG, m, spots.length));
     const dummy = new THREE.Object3D();
     spots.forEach((p, i) => {
@@ -1253,7 +1260,9 @@
   function rideNear(x, z) {
     let best = 1e9;
     for (let i = 0; i < samples.length; i += 3) {
-      const d = Math.hypot(samples[i].x - x, samples[i].z - z);
+      const dx = samples[i].x - x;
+      const dz = samples[i].z - z;
+      const d = dx * dx + dz * dz;
       if (d < best) best = d;
     }
     return best;
@@ -1279,7 +1288,7 @@
       if (keep) return;
       if (!drop) {
         o.getWorldPosition(tmp);
-        if (rideNear(tmp.x, tmp.z) < 9) return;
+        if (rideNear(tmp.x, tmp.z) < 81) return;
       }
       o.visible = false;
       rideHidden.push(o);
@@ -1423,6 +1432,19 @@
     PE.gate._v54 = 1;
   }
 
+  function foamDisc() {
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext("2d");
+    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grd.addColorStop(0, "rgba(255,255,255,0.95)");
+    grd.addColorStop(0.42, "rgba(244,250,255,0.55)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    return c;
+  }
   const trailN = 14;
   const trailPts = [];
   function ensureWake() {
@@ -1445,15 +1467,10 @@
     let trail = root.getObjectByName("v54-foam-trail");
     if (!trail) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(trailN * 4 * 3), 3));
-      geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(trailN * 4 * 4), 4));
-      const idx = [];
-      for (let i = 0; i < trailN; i++) {
-        const a = i * 4;
-        idx.push(a, a + 1, a + 2, a, a + 2, a + 3);
-      }
-      geo.setIndex(idx);
-      trail = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(trailN * 3), 3));
+      const puff = new THREE.CanvasTexture(foamDisc());
+      if (THREE.SRGBColorSpace) puff.colorSpace = THREE.SRGBColorSpace;
+      trail = new THREE.Points(geo, new THREE.PointsMaterial({ map: puff, color: "#ffffff", size: 1.45, transparent: true, depthWrite: false, sizeAttenuation: true, alphaTest: 0.05 }));
       trail.name = "v54-foam-trail";
       trail.renderOrder = 12;
       trail.frustumCulled = false;
@@ -1484,32 +1501,12 @@
       trailPts.push({ x: stern.x - tx * (0.45 + i * 0.42), z: stern.z - tz * (0.45 + i * 0.42) });
     }
     const pos = parts.trail.geometry.attributes.position;
-    const col = parts.trail.geometry.attributes.color;
-    let rx = -tz, rz = tx;
-    if (PE.camera) {
-      PE.camera.updateMatrixWorld();
-      const e = PE.camera.matrixWorld.elements;
-      rx = e[0];
-      rz = e[2];
-      const rl = Math.hypot(rx, rz) || 1;
-      rx /= rl;
-      rz /= rl;
-    }
     for (let i = 0; i < trailN; i++) {
       const p = trailPts[i];
-      const w = 0.34 + i * 0.035;
-      const h = i < 4 ? 0.42 : 0.28;
-      const y = 0.3;
-      const a = i * 4;
-      pos.setXYZ(a, p.x - rx * w, y, p.z - rz * w);
-      pos.setXYZ(a + 1, p.x + rx * w, y, p.z + rz * w);
-      pos.setXYZ(a + 2, p.x + rx * w, y + h, p.z + rz * w);
-      pos.setXYZ(a + 3, p.x - rx * w, y + h, p.z - rz * w);
-      const fade = Math.max(0.62, (1 - i / trailN) * 0.98);
-      for (let k = 0; k < 4; k++) col.setXYZW(a + k, 1, 1, 1, fade);
+      const side = (i % 2 ? 1 : -1) * (0.18 + (i % 3) * 0.08);
+      pos.setXYZ(i, p.x - tz * side, 0.38, p.z + tx * side);
     }
     pos.needsUpdate = true;
-    col.needsUpdate = true;
     parts.trail.geometry.computeBoundingSphere();
     parts.trail.visible = trailPts.length > 1;
   }
@@ -1576,14 +1573,24 @@
     const t = performance.now() / 1000;
     mesh.position.y = mesh.userData.baseY + swell(mesh.position.x, mesh.position.z, t);
   }
+  function modalUp() {
+    return ["v55-lesson", "v57-lesson", "learn-layer", "v56-card"].some((id) => {
+      const el = document.getElementById(id);
+      return el && (el.classList.contains("show") || el.classList.contains("open"));
+    });
+  }
   function loop() {
     if (river && performance.now() - lastSteer > 50 && !shot) steer(0.016);
     flushHeld();
+    const paused = modalUp();
     const mat = root.userData.waterMat;
-    const scroll = (performance.now() / 1600) % 1;
-    if (mat && mat.map) mat.map.offset.y = scroll;
-    if (waterNormal) waterNormal.offset.y = scroll;
-    dressWave(root.getObjectByName("v54-water"));
+    if (!paused) {
+      const scroll = (performance.now() / 1600) % 1;
+      if (mat && mat.map) mat.map.offset.y = scroll;
+      if (waterNormal) waterNormal.offset.y = scroll;
+      if (mat && mat.userData.v61spark) mat.userData.v61spark.value = performance.now() / 700;
+      dressWave(root.getObjectByName("v54-water"));
+    }
     bobDisc(root.getObjectByName("v54-shallows"));
     bobDisc(root.getObjectByName("v54-basin"));
     const frostRide = PE.v55 && PE.v55.channel && PE.v55.channel();
@@ -1771,13 +1778,17 @@
     });
     lamps.name = "v54-lamps";
     root.add(lamps);
-    const rock = new THREE.MeshLambertMaterial({ color: "#9aa3b0" });
+    const rock = new THREE.MeshLambertMaterial({ color: "#8a8680" });
     const snow = new THREE.MeshLambertMaterial({ color: "#f7fbff" });
     [[-78, -84, 8], [-58, -92, 8], [-88, -64, 7], [-42, -90, 7]].forEach((p) => {
       const peak = new THREE.Mesh(new THREE.ConeGeometry(p[2] * 0.72, p[2], 6), rock);
       peak.position.set(p[0], p[2] * 0.32, p[1]);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(p[2] * 0.26, p[2] * 0.32, 5), snow);
       cap.position.set(p[0], p[2] * 0.7, p[1]);
+      peak.matrixAutoUpdate = false;
+      cap.matrixAutoUpdate = false;
+      peak.updateMatrix();
+      cap.updateMatrix();
       root.add(peak, cap);
     });
     const sea = new THREE.Mesh(new THREE.CircleGeometry(18, 24), new THREE.MeshLambertMaterial({ color: "#3aa0c4" }));
@@ -1854,7 +1865,7 @@
     if (!PE.scene || PE.scene.userData.v54sky) {
       const dome = PE.scene && PE.scene.userData.v54sky;
       if (dome && dome.position && PE.camera) dome.position.copy(PE.camera.position);
-      if (PE.scene) PE.scene.background = PE.scene.userData.v54bg || (PE.scene.userData.v54bg = new THREE.Color("#5aa6ea"));
+      if (PE.scene) PE.scene.background = PE.scene.userData.v54bg || (PE.scene.userData.v54bg = new THREE.Color("#7eb6f2"));
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
       tintSky();
       return;
@@ -2044,7 +2055,10 @@
     const sz = (bb.max.z - bb.min.z) * Math.abs(o.scale.z || 1);
     return Math.max(sx, sy, sz) > 2.6;
   }
+  let shellShown = false;
   function showShell() {
+    if (shell && shellShown) return;
+    shellShown = true;
     if (!shell) {
       shell = [];
       const tmp = new THREE.Vector3();
@@ -2244,10 +2258,13 @@
         }
         const dome = PE.scene.userData.v54sky;
         const sport = document.body.classList.contains("a35");
-        if (dome && dome.position && PE.camera) {
-          dome.position.copy(PE.camera.position);
-          dome.visible = !frost && !sport;
-        }
+        if (dome) dome.visible = false;
+        PE.scene.traverse((o) => { if (o.name === "v54-cloud") o.visible = false; });
+        PE.scene.traverse((o) => {
+          if (!o.isMesh || !o.geometry || !o.geometry.parameters) return;
+          const p = o.geometry.parameters;
+          if (p.radius > 80 && p.widthSegments && p.widthSegments <= 32 && o !== dome) o.visible = false;
+        });
         const peak = PE.scene.getObjectByName("stream-mountain");
         const cap = PE.scene.getObjectByName("stream-snowcap");
         if (peak) peak.visible = !sport;
