@@ -1835,6 +1835,7 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
       const a = i / 4 * Math.PI * 2;
       const cloud = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: "#f7fbff", transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
       cloud.name = "v47-cloud";
+      cloud.visible = false;
       cloud.scale.set(5.5, 1.3, 2.6);
       cloud.position.set(Math.cos(a) * 26, 15 + (i % 3), -1 + Math.sin(a) * 22);
       root.add(cloud);

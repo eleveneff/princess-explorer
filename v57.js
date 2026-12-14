@@ -271,6 +271,7 @@
     if (!o) return false;
     if (o === PE.princess || o === biscuit() || o === PE.camera) return true;
     if (o.isLight) return true;
+    if (o.name === "v35-arenas") return true;
     return false;
   }
   function blockCastle() {
@@ -1174,6 +1175,7 @@
       parkHome();
       world = buildVale();
       PE.scene.add(world);
+      if (PE.fixes && PE.fixes.softenParticles) PE.fixes.softenParticles(world);
       adoptObstacles();
       PE.scene.fog = new THREE.Fog("#ffe9f2", 28, 90);
       PE.scene.background = new THREE.Color("#8fd4f8");
@@ -1183,13 +1185,13 @@
       talk = 0;
       const v = ensure();
       v.world = "blossomvale";
-      v.pos = { x: 0, y: 0, z: -30 };
+      v.pos = { x: 0, y: 0, z: -27 };
       if (PE.princess) {
-        PE.princess.position.set(0, 0, -30);
+        PE.princess.position.set(0, 0, -27);
         PE.princess.rotation.y = 0;
       }
       const dog = biscuit();
-      if (dog) dog.position.set(1.2, 0, -28.6);
+      if (dog) dog.position.set(1.2, 0, -25.6);
       visitBloom();
       refreshMedal();
       persist();
@@ -1868,6 +1870,11 @@
     }
     const quest = document.getElementById("v57-quest");
     if (quest && mode !== "blossomvale") quest.style.display = "none";
+    if (mode === "blossomvale" && PE.scene && PE.scene.fog && PE.scene.fog.color) {
+      PE.scene.fog.color.set("#ffe9f2");
+      PE.scene.fog.near = 28;
+      PE.scene.fog.far = 90;
+    }
     refreshGateNote();
     const bar = document.getElementById("prompt");
     const promptText = document.getElementById("prompt-text");
@@ -1958,7 +1965,7 @@
       "#v57-lesson button{display:block;width:100%;margin:6px 0;text-align:left}",
       "#v57-talk{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);max-width:min(480px,92vw);background:#fff;border:4px solid #e7a0b8;border-radius:16px;padding:12px 14px;z-index:44;display:none;font:700 18px Trebuchet MS,sans-serif;color:#5a3040}",
       "#v57-talk.show{display:block}",
-      "#v57-quest{position:fixed;left:16px;top:132px;z-index:16;max-width:280px;background:#fffaf2;border:3px solid #e7a0b8;border-radius:12px;padding:8px 12px;font:700 16px Trebuchet MS,sans-serif;color:#5a3040;display:none}",
+      "#v57-quest{position:fixed;left:16px;top:188px;z-index:16;max-width:280px;background:#fffaf2;border:3px solid #e7a0b8;border-radius:12px;padding:8px 12px;font:700 16px Trebuchet MS,sans-serif;color:#5a3040;display:none}",
       "#v57-play{position:fixed;inset:0;z-index:80;display:none;background:#e7f6ff}",
       "#v57-play.show{display:block}",
       "#v57-play canvas{width:100%;height:100%;display:block;touch-action:none}",

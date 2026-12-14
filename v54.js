@@ -193,11 +193,14 @@
     mat.userData.v61spark = spark;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uSpark = spark;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vWaterUv;")
+        .replace("#include <uv_vertex>", "#include <uv_vertex>\nvWaterUv = uv;");
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float uSpark;")
+        .replace("#include <common>", "#include <common>\nuniform float uSpark;\nvarying vec2 vWaterUv;")
         .replace(
           "#include <normal_fragment_maps>",
-          "#include <normal_fragment_maps>\n float foam = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), foam * 0.12);\n float spk = pow(max(sin(vUv.x * 46.0 + uSpark) * sin(vUv.y * 34.0 - uSpark * 0.7), 0.0), 14.0);\n diffuseColor.rgb += vec3(1.0) * spk * 0.2;"
+          "#include <normal_fragment_maps>\n float foam = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), foam * 0.12);\n float spk = pow(max(sin(vWaterUv.x * 46.0 + uSpark) * sin(vWaterUv.y * 34.0 - uSpark * 0.7), 0.0), 14.0);\n diffuseColor.rgb += vec3(1.0) * spk * 0.2;"
         );
     };
     return mat;
@@ -1275,7 +1278,7 @@
     }
     const tmp = new THREE.Vector3();
     PE.scene.traverse((o) => {
-      if (!o.isMesh || !o.visible || o.isInstancedMesh) return;
+      if (!o.isMesh || !o.visible) return;
       let keep = false;
       let drop = false;
       let p = o;
@@ -1288,7 +1291,7 @@
       if (keep) return;
       if (!drop) {
         o.getWorldPosition(tmp);
-        if (rideNear(tmp.x, tmp.z) < 81) return;
+        if (rideNear(tmp.x, tmp.z) < 25) return;
       }
       o.visible = false;
       rideHidden.push(o);
@@ -2275,6 +2278,10 @@
       }
       const pocket = PE.scene.getObjectByName("v53-inside");
       if (pocket && !indoors && PE.camera && PE.camera.position.x < 180) pocket.visible = false;
+      if (PE.v54 && PE.v54.riding && PE.v54.riding()) {
+        if (PE.renderer && PE.renderer.shadowMap) PE.renderer.shadowMap.enabled = false;
+        rideCull();
+      }
       const out = render(scene, camera);
       if (shot) {
         painting = true;

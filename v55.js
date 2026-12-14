@@ -256,6 +256,7 @@
     if (!o) return false;
     if (o === PE.princess || o === biscuit()) return true;
     if (o.isLight) return true;
+    if (o.name === "v35-arenas") return true;
     return false;
   }
   function blockCastle() {
@@ -1037,12 +1038,12 @@
     const g = c.getContext("2d");
     g.fillStyle = "#c49a62";
     g.fillRect(0, 0, 512, 256);
-    g.fillStyle = "#f3e2c4";
+    g.fillStyle = "#f8fafc";
     g.fillRect(18, 18, 476, 220);
     g.strokeStyle = "#6b4632";
     g.lineWidth = 10;
     g.strokeRect(18, 18, 476, 220);
-    g.fillStyle = "#3a2a22";
+    g.fillStyle = "#1e293b";
     g.font = "700 54px Trebuchet MS, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
@@ -1099,8 +1100,8 @@
     spark.setAttribute("position", new THREE.BufferAttribute(bits, 3));
     g.add(new THREE.Points(spark, new THREE.PointsMaterial({ color: "#ffffff", size: 0.08, transparent: true, opacity: 0.9, depthWrite: false })));
     [-3.6, 3.6].forEach((x) => {
-      const post = add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.8, 6), "#6b4632", x, 0.9, 2.4);
-      post.position.set(x, 0.9, 2.4);
+      const post = add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.8, 6), "#6b4632", x, 0.9, 0.15);
+      post.position.set(x, 0.9, 0.15);
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: "#fff1b0" }));
       lamp.position.set(x, 1.9, 2.4);
       g.add(lamp);
@@ -1490,6 +1491,7 @@
       parkHome();
       world = buildFrost();
       PE.scene.add(world);
+      if (PE.fixes && PE.fixes.softenParticles) PE.fixes.softenParticles(world);
       adoptObstacles();
       PE.scene.fog = new THREE.Fog("#c5e4fb", 36, 110);
       PE.scene.background = new THREE.Color("#6f97b8");
@@ -1728,6 +1730,16 @@
       if (homeHold.n <= 0) homeHold = null;
     }
     if (returnBlock > 0) returnBlock -= 1;
+    const exitEarly = document.getElementById("castle-exit-btn");
+    if (exitEarly) {
+      if (mode === "frostmere") {
+        exitEarly.classList.add("show");
+        exitEarly.dataset.v55on = "1";
+      } else if (exitEarly.dataset.v55on === "1") {
+        exitEarly.classList.remove("show");
+        exitEarly.dataset.v55on = "";
+      }
+    }
     if (busy) return;
     if (mode === "home" && returnBlock <= 0 && PE.v54.riding && PE.v54.riding()) {
       const pose = PE.v54.pose();
@@ -1763,6 +1775,9 @@
         const visitLine = nxt ? "Next: " + nxt.name : "You visited every spot.";
         quest.textContent = proofLine + "\n" + visitLine;
       }
+    } else {
+      const quest = document.getElementById("v55-quest");
+      if (quest) quest.style.display = "none";
     }
     refreshGateNote();
     hushWorlds();
@@ -2246,7 +2261,7 @@
       "#v55-lesson .fb{font-weight:700}",
       "#v55-talk{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);max-width:min(480px,92vw);background:#fff;border:4px solid #7eb6f2;border-radius:16px;padding:12px 14px;z-index:44;display:none;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c}",
       "#v55-talk.show{display:block}",
-      "#v55-quest{position:fixed;left:16px;top:132px;z-index:16;max-width:300px;background:#fffaf2;border:3px solid #7eb6f2;border-radius:12px;padding:8px 12px;font:700 16px Trebuchet MS,sans-serif;color:#1d3a5c;display:none;white-space:pre-line}",
+      "#v55-quest{position:fixed;left:16px;top:188px;z-index:16;max-width:300px;background:#fffaf2;border:3px solid #7eb6f2;border-radius:12px;padding:8px 12px;font:700 16px Trebuchet MS,sans-serif;color:#1d3a5c;display:none;white-space:pre-line}",
       "#v55-e{display:none!important}"
     ].join("");
     document.head.appendChild(s);

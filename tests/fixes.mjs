@@ -32,7 +32,12 @@ const browser = await puppeteer.launch({
 });
 const page = await browser.newPage();
 const errors = [];
+const shaderErrors = [];
 page.on("pageerror", (e) => errors.push(String(e.message || e).slice(0, 180)));
+page.on("console", (msg) => {
+  const text = msg.text();
+  if (/Shader Error|VALIDATE_STATUS|undeclared identifier|ERR_CERT_AUTHORITY_INVALID/.test(text)) shaderErrors.push(text.slice(0, 180));
+});
 await page.evaluateOnNewDocument(() => {
   const q = [];
   let id = 0;
@@ -52,6 +57,20 @@ await page.evaluateOnNewDocument(() => {
 await page.setViewport({ width: 1180, height: 820 });
 await page.goto("http://127.0.0.1:8896/index.html?quiet=1", { waitUntil: "networkidle0", timeout: 90000 });
 await page.waitForFunction(() => window.PrincessExplorer && window.PrincessExplorer.fixes && window.__pump);
+const boot = await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  window.__pump(8, 40);
+  const castle = PE.v3 && PE.v3.castle;
+  const exit = document.getElementById("castle-exit-btn");
+  return {
+    x: +PE.princess.position.x.toFixed(1),
+    z: +PE.princess.position.z.toFixed(1),
+    cam: +PE.camera.position.x.toFixed(1),
+    inside: !!(castle && castle.inCastle),
+    exit: !!(exit && exit.classList.contains("show"))
+  };
+});
+check("a fresh boot stays outdoors on Home Island", !boot.inside && boot.cam < 80 && boot.z > 13.4 && !boot.exit, JSON.stringify(boot));
 
 await page.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -233,7 +252,7 @@ function axisOk(move, axis) {
 }
 check("page loads", errors.length === 0, errors[0] || "");
 check("coins stay put", result.coinsSame);
-check("the version label is 6.1 and the save key is unchanged", result.version === "v6.1" && result.saveKey === "princess-explorer-save-v1", result.version + " " + result.saveKey);
+check("the version label is 6.2 and the save key is unchanged", result.version === "v6.2" && result.saveKey === "princess-explorer-save-v1", result.version + " " + result.saveKey);
 check("she walks about 20 m at the home pace", result.homeWalk.moved > 18 && result.homeWalk.moved < 40 && result.keys.KeyW.speed > 12 && result.keys.KeyW.speed < 22, JSON.stringify(result.homeWalk));
 function biscuitSeen(dog) {
   return !!(dog && dog.found && dog.vis && dog.chain && dog.inFrame && !dog.hidden && dog.y > -20 && dog.scale > 0.2 && dog.gap < 3);
@@ -293,6 +312,14 @@ for (const name of ["frostmere", "cove", "blossomvale"]) {
     if (api.world() === name && api.leave) api.leave();
   }, name);
   await new Promise((r) => setTimeout(r, 1800));
+  if (name === "frostmere" || name === "blossomvale") {
+    const pill = await page.evaluate((id) => {
+      window.__pump(4, 16);
+      const el = document.getElementById(id);
+      return el ? el.style.display : "missing";
+    }, name === "frostmere" ? "v55-quest" : "v57-quest");
+    check(name + " quest pill clears on exit", pill === "none" || pill === "missing", pill);
+  }
 }
 
 const maps61 = await page.evaluate(() => {
@@ -391,7 +418,7 @@ const afterReload = await page.evaluate(() => {
   if (PE.save) PE.save();
   return { dog: window.__dog(), version: window.__GAME_VERSION__, save: Object.keys(localStorage).find((k) => k.indexOf("princess-explorer-save") === 0) || "" };
 });
-check("after a save and reload Biscuit still follows", afterReload.dog.gap < 3 && afterReload.dog.vis && afterReload.version === "v6.1" && afterReload.save === "princess-explorer-save-v1", JSON.stringify(afterReload));
+check("after a save and reload Biscuit still follows", afterReload.dog.gap < 3 && afterReload.dog.vis && afterReload.version === "v6.2" && afterReload.save === "princess-explorer-save-v1", JSON.stringify(afterReload));
 
 const homeDraws = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -544,6 +571,7 @@ await page.screenshot({ path: path.join(shotDir, "beacon.png") });
 
 await browser.close();
 await new Promise((r) => server.close(r));
+check("shader compile errors stay at zero", shaderErrors.length === 0, shaderErrors.join(" | "));
 const failed = failures.filter((f) => !f.ok);
 console.log(failures.length - failed.length + " passed, " + failed.length + " failed");
 if (failed.length) process.exit(1);

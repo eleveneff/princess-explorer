@@ -183,3 +183,15 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 
 ## Princess v6.1 kit (2026-12-13)
 - `game-kit.js` 0.1.0 loads from `https://eleveneff.github.io/game-kit/game-kit.js`, and `vendor/game-kit/game-kit.js` fills in when Pages 403s or 404s. This round calls `GameKit.wind` on the shared lawn foliage and `GameKit.disposeGroup` when Frostmere and Blossomvale leave. `PE.chars` stays in Princess: the published kit's material helper expects Captain's `gfxKit`, and a wholesale move of the character kit was left out. Saves stay on `princess-explorer-save-v1`.
+
+## Princess v6.2 (2026-12-14)
+- Load `vendor/game-kit/game-kit.js` directly. A remote script tag blocks boot and logs a certificate error before the fallback runs. Do not add that tag back until the Pages host serves the file.
+- A Phong water shader on r152+ has no `vUv`. Sparkle has to use a varying copied from `uv` in the vertex shader, or `vNormalMapUv`. A compile error drops the whole river.
+- The home spawn at z=13 sits in the castle-gate mouth, so the first tick walks her inside and the outdoors are hidden. Spawn on the path at z=16, and only enter the castle after she has stood outside that mouth.
+- `homeCull` only runs on Home Island outdoors. Inside the castle or in a kingdom it puts back anything it hid. The cull list is cached once, not three full scene walks.
+- Kingdom snow and petals are created after the boot particle pass. Soften that kingdom root when it is built, or the points stay square.
+- A quest pill belongs to one world. Hide it on leave, and when a sport opens. Sit it below the badge row.
+- The tennis arenas live in `v35-arenas`. A kingdom that removes every other scene child also removes the court. Keep that group.
+- Blossomvale's return arch sits at z=-34. Spawning at z=-30 puts the chase camera inside the arch. Spawn at z=-27, clear of the arch and of the trees, and keep the fog on `#ffe9f2`.
+- Aurora Gate letters are `#1e293b` on cream. A support post belongs in the sign's own frame, not a few meters in front of it.
+- Far cloud batches read as grey ovals on the horizon. Leave them unlit and hidden. A PMREM sky environment was left off: building one at boot is a long hitch on the iPad software renderer, and the saturation check is the gate.
