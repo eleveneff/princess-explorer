@@ -1795,12 +1795,22 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     bandTex.wrapS = THREE.RepeatWrapping;
     bandTex.repeat.set(24, 1);
     [[7.15, 8.55, "v61-shore-foam"], [11.35, 12.85, "v61-shore-foam-outer"]].forEach(([a, b, name]) => {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(a, b, 72), new THREE.MeshBasicMaterial({ map: bandTex, color: "#ffffff", transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide }));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(a, b, 72), new THREE.MeshBasicMaterial({ map: bandTex, color: "#ffffff", transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }));
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(0, 0.42, -1);
       ring.name = name;
       ring.renderOrder = 6;
       root.add(ring);
+    });
+    PE.scene.traverse((o) => {
+      if (!o.material || Array.isArray(o.material)) return;
+      if (o.name === "moat-water") {
+        o.material.color.set("#1496b4");
+        if (o.material.emissive) o.material.emissive.set("#0b6e86");
+        o.material.emissiveIntensity = 0.1;
+        if (o.material.specular) o.material.specular.set("#7ecfe6");
+      }
+      if (o.name === "moat-ripple") o.material.opacity = 0.16;
     });
     const dummy = new THREE.Object3D();
     const petalColors = ["#ff5fa2", "#ffd24a", "#ffffff", "#c084fc"];
@@ -1823,7 +1833,8 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     });
     for (let i = 0; i < 4; i++) {
       const a = i / 4 * Math.PI * 2;
-      const cloud = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, depthWrite: false }));
+      const cloud = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: "#f7fbff", transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+      cloud.name = "v47-cloud";
       cloud.scale.set(5.5, 1.3, 2.6);
       cloud.position.set(Math.cos(a) * 26, 15 + (i % 3), -1 + Math.sin(a) * 22);
       root.add(cloud);

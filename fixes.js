@@ -536,6 +536,17 @@
         PE.mat = host.mat;
       }
       const maxA = PE.renderer && PE.renderer.capabilities ? PE.renderer.capabilities.getMaxAnisotropy() : 4;
+      PE.scene.traverse((o) => {
+        if (!o.isMesh || !o.material || Array.isArray(o.material) || !THREE) return;
+        const m = o.material;
+        if (m.uniforms && m.uniforms.top) { o.castShadow = false; o.receiveShadow = false; }
+        if (!m.vertexColors || !m.isMeshLambertMaterial) return;
+        const glow = m.emissiveIntensity || 0;
+        if (glow < 0.4 || glow > 0.5) return;
+        o.material = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+        o.castShadow = false;
+        o.receiveShadow = false;
+      });
       const dot = softDot();
       PE.scene.traverse((o) => {
         if (o.isPoints && o.material && !o.material.map && dot) {
