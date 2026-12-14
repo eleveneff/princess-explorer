@@ -1855,9 +1855,9 @@
     PE.scene.traverse((o) => {
       const m = o.material;
       if (!m || !m.uniforms || !m.uniforms.top || !m.uniforms.mid || !m.uniforms.bot) return;
-      m.uniforms.top.value.set("#c5d6ea");
-      m.uniforms.mid.value.set("#d5e4f2");
-      m.uniforms.bot.value.set("#e4eef6");
+      m.uniforms.top.value.set("#2f78dc");
+      m.uniforms.mid.value.set("#6eb4f6");
+      m.uniforms.bot.value.set("#b7dcff");
       o.visible = true;
     });
   }
@@ -1865,8 +1865,8 @@
     if (!PE.scene || PE.scene.userData.v54sky) {
       const dome = PE.scene && PE.scene.userData.v54sky;
       if (dome && dome.position && PE.camera) dome.position.copy(PE.camera.position);
-      if (PE.scene) PE.scene.background = PE.scene.userData.v54bg || (PE.scene.userData.v54bg = new THREE.Color("#e4eef6"));
-      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#e4eef6");
+      if (PE.scene) PE.scene.background = PE.scene.userData.v54bg || (PE.scene.userData.v54bg = new THREE.Color("#7eb6f2"));
+      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
       tintSky();
       return;
     }
@@ -1874,10 +1874,10 @@
     c.width = 512; c.height = 512;
     const g = c.getContext("2d");
     const sky = g.createLinearGradient(0, 0, 0, 512);
-    sky.addColorStop(0, "#c5d6ea");
-    sky.addColorStop(0.35, "#d5e4f2");
-    sky.addColorStop(0.7, "#e4eef6");
-    sky.addColorStop(1, "#e4eef6");
+    sky.addColorStop(0, "#3d86e0");
+    sky.addColorStop(0.38, "#7eb6f2");
+    sky.addColorStop(0.7, "#b7dbfb");
+    sky.addColorStop(1, "#9ec8f5");
     g.fillStyle = sky;
     g.fillRect(0, 0, 512, 512);
     g.fillStyle = "rgba(255,255,255,0.9)";
@@ -1888,8 +1888,8 @@
     });
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-    PE.scene.background = new THREE.Color("#e4eef6");
-    PE.scene.fog = new THREE.Fog("#e4eef6", 80, 220);
+    PE.scene.background = new THREE.Color("#7eb6f2");
+    PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
     const skyMat = new THREE.MeshBasicMaterial({ map: tex, color: "#ffffff", side: THREE.BackSide, depthWrite: false, fog: false });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(420, 64, 48), skyMat);
     dome.name = "v54-sky";
@@ -2258,10 +2258,13 @@
         }
         const dome = PE.scene.userData.v54sky;
         const sport = document.body.classList.contains("a35");
-        if (dome && dome.position && PE.camera) {
-          dome.position.copy(PE.camera.position);
-          dome.visible = !frost && !sport;
-        }
+        if (dome) dome.visible = false;
+        PE.scene.traverse((o) => { if (o.name === "v54-cloud") o.visible = false; });
+        PE.scene.traverse((o) => {
+          if (!o.isMesh || !o.geometry || !o.geometry.parameters) return;
+          const p = o.geometry.parameters;
+          if (p.radius > 80 && p.widthSegments && p.widthSegments <= 32 && o !== dome) o.visible = false;
+        });
         const peak = PE.scene.getObjectByName("stream-mountain");
         const cap = PE.scene.getObjectByName("stream-snowcap");
         if (peak) peak.visible = !sport;

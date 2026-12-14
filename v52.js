@@ -423,6 +423,7 @@
   }
 
   function updateChains(THREE) {
+    if (chainMesh) chainMesh.visible = false;
     if (!chainMesh || !chainLeaf) return;
     const anchors = [new THREE.Vector3(-1.2, 3.45, 5.7), new THREE.Vector3(1.2, 3.45, 5.7)];
     const corners = [new THREE.Vector3(-1.05, 0.12, 6.4), new THREE.Vector3(1.05, 0.12, 6.4)];

@@ -403,7 +403,6 @@ const homeDraws = await page.evaluate(() => {
   PE.princess.position.set(0, 0, 14);
   window.__pump(8, 40);
   if (PE.fixes.prepHome) PE.fixes.prepHome();
-  if (PE.renderer.shadowMap) PE.renderer.shadowMap.enabled = false;
   PE.camera.position.set(6, 3.2, 22);
   PE.camera.lookAt(0, 1.2, 8);
   PE.renderer.info.reset();
@@ -411,6 +410,60 @@ const homeDraws = await page.evaluate(() => {
   return PE.renderer.info.render.calls;
 });
 check("the home bridge view stays under 400 draws", homeDraws <= 400, String(homeDraws));
+await page.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  window.__outdoors();
+  if (PE.v3 && PE.v3.castle) PE.v3.castle.inCastle = false;
+  PE.princess.position.set(-18, 0, 30);
+  PE.princess.rotation.y = Math.PI;
+  window.__pump(6, 40);
+  PE.camera.position.set(-18, 4.2, 38);
+  PE.camera.lookAt(-18, 1.1, 30);
+  PE.camera.userData.v54holdCam = { x: -18, y: 4.2, z: 38, lx: -18, ly: 1.1, lz: 30 };
+  PE.renderer.render(PE.scene, PE.camera);
+  delete PE.camera.userData.v54holdCam;
+});
+await page.screenshot({ path: "/tmp/pe-sat.png" });
+const homeSat = await (async () => {
+  const fs = await import("fs");
+  const zlib = await import("zlib");
+  const buf = fs.readFileSync("/tmp/pe-sat.png");
+  let o = 8, width, height, colorType; const idat = [];
+  while (o < buf.length) {
+    const len = buf.readUInt32BE(o); o += 4;
+    const type = buf.toString("ascii", o, o + 4); o += 4;
+    const data = buf.subarray(o, o + len); o += len; o += 4;
+    if (type === "IHDR") { width = data.readUInt32BE(0); height = data.readUInt32BE(4); colorType = data[9]; }
+    else if (type === "IDAT") idat.push(data);
+    else if (type === "IEND") break;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const ch = colorType === 6 ? 4 : 3;
+  const stride = width * ch;
+  let i = 0, prev = Buffer.alloc(stride), n = 0, sum = 0;
+  function paeth(a, b, c) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+  const x0 = Math.floor(width * 0.2), x1 = Math.floor(width * 0.8), y0 = Math.floor(height * 0.25), y1 = Math.floor(height * 0.8);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[i++];
+    const row = Buffer.from(raw.subarray(i, i + stride));
+    i += stride;
+    if (filter === 1) for (let x = 0; x < stride; x++) row[x] = (row[x] + (x >= ch ? row[x - ch] : 0)) & 255;
+    else if (filter === 2) for (let x = 0; x < stride; x++) row[x] = (row[x] + prev[x]) & 255;
+    else if (filter === 3) for (let x = 0; x < stride; x++) { const a = x >= ch ? row[x - ch] : 0; row[x] = (row[x] + ((a + prev[x]) >> 1)) & 255; }
+    else if (filter === 4) for (let x = 0; x < stride; x++) { const a = x >= ch ? row[x - ch] : 0, b = prev[x], c = x >= ch ? prev[x - ch] : 0; row[x] = (row[x] + paeth(a, b, c)) & 255; }
+    prev = row;
+    if (y < y0 || y >= y1 || (y % 3)) continue;
+    for (let x = x0; x < x1; x += 3) {
+      const r = row[x * ch], g = row[x * ch + 1], b = row[x * ch + 2];
+      const max = Math.max(r, g, b);
+      if (max < 24) continue;
+      sum += (max - Math.min(r, g, b)) / max;
+      n += 1;
+    }
+  }
+  return n ? sum / n : 0;
+})();
+check("home color stays as saturated as v6.0", homeSat >= 0.42, homeSat.toFixed(3));
 
 const rideDraws = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
@@ -424,7 +477,6 @@ const rideDraws = await page.evaluate(() => {
   if (PE.v54.release) PE.v54.release();
   PE.v54.start(0.42);
   window.__pump(12, 40);
-  if (PE.renderer.shadowMap) PE.renderer.shadowMap.enabled = false;
   PE.renderer.info.reset();
   PE.renderer.render(PE.scene, PE.camera);
   const calls = PE.renderer.info.render.calls;

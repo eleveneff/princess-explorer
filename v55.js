@@ -1058,7 +1058,8 @@
     const top = 128 - (lines.length - 1) * 32;
     lines.forEach((ln, i) => g.fillText(ln, 256, top + i * 64));
     const tex = new THREE.CanvasTexture(c);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.05), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.05), new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide }));
+    mesh.rotation.y = Math.PI;
     mesh.userData.tex = tex;
     return mesh;
   }

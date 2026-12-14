@@ -175,6 +175,8 @@
           dog.position.z += (gz / gd) * move;
           dog.rotation.y = Math.atan2(gx, gz);
         }
+        dog.rotation.x = 0;
+        dog.rotation.z = 0;
         if (!riding && PE.groundH) dog.position.y = PE.groundH(dog.position.x, dog.position.z);
         if (dog.userData.animate) dog.userData.animate(stepDt, !riding && gd > 0.5);
       }
@@ -493,10 +495,6 @@
         }
         return;
       }
-      if (PE.renderer && PE.renderer.shadowMap && PE.renderer.shadowMap.enabled) {
-        PE.renderer.shadowMap.enabled = false;
-        homeCull.killed = true;
-      }
       const px = PE.princess.position.x;
       const pz = PE.princess.position.z;
       if (!homeCull.force && homeCull.px != null && (px - homeCull.px) * (px - homeCull.px) + (pz - homeCull.pz) * (pz - homeCull.pz) < 16) return;
@@ -562,7 +560,9 @@
             if (m[k] && m[k].anisotropy != null) m[k].anisotropy = Math.min(8, maxA || 4);
           });
           if (!window.GameKit || !GameKit.wind || m.userData.v8wind) return;
+          if (o.isSprite || o.isPoints || m.transparent) return;
           const n = ((o.name || "") + " " + (o.parent && o.parent.name || "")).toLowerCase();
+          if (/sky|cloud|dome|sprite|fog|hemi/.test(n)) return;
           const col = m.color;
           const leafy = /leaf|flower|blossom|pine|petal|frond|bloom|bush/.test(n);
           const green = col && col.g > col.r + 0.05 && col.g > 0.22 && col.b < col.g;
@@ -573,7 +573,12 @@
           GameKit.wind.attach(m);
         });
         const tag = ((o.name || "") + " " + (o.parent && o.parent.name || "")).toLowerCase();
-        if (/water|sky|lawn|swan|boat|biscuit|princess|foam|wake|bridge|gate|door/.test(tag)) return;
+        if (!o.isInstancedMesh && o !== PE.princess) {
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          const rad = o.geometry.boundingSphere && o.geometry.boundingSphere.radius;
+          if (rad && rad < 5 && !/castle|tower|bridge|gate/.test(tag)) o.castShadow = false;
+        }
+        if (/water|sky|lawn|swan|boat|biscuit|princess|foam|wake|bridge|gate|door|cloud|dome/.test(tag)) return;
         const still = /fence|wall|rock|lamp|trunk|leaf|mound|peak|post|rail|hedge|tree|pine|bush|flower|pebble|stone/.test(tag);
         if (!still) return;
         o.castShadow = false;
