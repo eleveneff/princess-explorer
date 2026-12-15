@@ -154,6 +154,9 @@ function inventory(root) {
   rec("static", "version metadata agrees (meta, __GAME_VERSION__, package.json)", uniq.size === 1 && meta && inline && pkg ? "PASS" : "FAIL", JSON.stringify(vs));
   const title = (html.match(/<title>([^<]+)<\/title>/i) || [])[1] || "";
   const tv = (title.match(/(\d+(?:\.\d+)*)/) || [])[1];
+  const h1 = ((html.match(/<h1[^>]*>([^<]+)<\/h1>/i) || [])[1] || "").trim();
+  const hv = (h1.match(/(\d+(?:\.\d+)*)/) || [])[1];
+  globalThis.__titleH1 = { title: tv || "none", h1: hv || "none", game: inline, ok: !!tv && !!hv && norm(tv) === norm(inline) && norm(hv) === norm(inline) };
   if (tv && norm(tv) !== norm(inline)) rec("static", "page title version matches (stale title is a note, not a block)", "NOTE", "title says " + tv + ", game is " + inline);
 }
 
@@ -198,37 +201,45 @@ function runNode(file, cwd, timeoutMs) {
     p.on("close", (code) => { clearTimeout(t); resolve({ code, out }); });
   });
 }
+let portOffset = 20000 + (process.pid % 60) * 100; // parallel runs must not share ports
+const suiteCache = {};
+// Runs tests/<t>.mjs on a private port with artifacts in the work folder. One retry for timing flakes.
+async function runOne(t) {
+  if (suiteCache[t]) return suiteCache[t];
+  const srcFile = path.join(tree, "tests", t + ".mjs");
+  if (!fs.existsSync(srcFile)) return (suiteCache[t] = { status: "FAIL", detail: "test file missing", ok: false });
+  let code = fs.readFileSync(srcFile, "utf8");
+  code = code.replace(/\/tmp\/pe-tools\/node_modules\/puppeteer-core/g, PPT).replace(/\/opt\/cursor\/artifacts|\/cursor\/stores\/self\/artifacts/g, art);
+  const m = code.match(/127\.0\.0\.1:(\d{4,5})|listen\((\d{4,5})/);
+  if (m) {
+    const port = Number(m[1] || m[2]); const np = port + portOffset; portOffset += 7;
+    code = code.replace(new RegExp("\\b" + port + "\\b", "g"), String(np));
+  }
+  const tmp = path.join(tree, "tests", "_ct_" + t + ".mjs");
+  fs.writeFileSync(tmp, code);
+  const failedOf = (x) => x.out.split(/\r|\n/).map((l) => l.trim()).filter((l) => /^FAIL\b/.test(l) && !FLAKY.some((re) => re.test(l)));
+  let r = await runNode(tmp, tree, 300000);
+  let retried = "";
+  if (r.code || failedOf(r).length) {
+    const first = failedOf(r).map((l) => l.slice(0, 120));
+    r = await runNode(tmp, tree, 300000);
+    retried = (r.code || failedOf(r).length) ? " (failed twice)" : " (passed on retry; first run: " + (first.join(" | ") || "exit code") + ")";
+  }
+  const lines = r.out.split(/\r|\n/).map((l) => l.trim());
+  const fails = lines.filter((l) => /^FAIL\b/.test(l));
+  const passes = lines.filter((l) => /^PASS\b/.test(l)).length;
+  let status = "PASS";
+  if (fails.length || r.code) status = "FAIL";
+  if (status === "PASS" && retried.startsWith(" (passed")) status = "FLAKY";
+  const detail = passes + " pass / " + fails.length + " fail" + retried + (r.code && !fails.length ? " (exit " + r.code + ": " + (lines.filter(Boolean).slice(-1)[0] || "").slice(0, 160) + ")" : "") + (fails.length ? " | " + fails.slice(0, 3).map((l) => l.slice(0, 110)).join(" | ") : "");
+  fs.rmSync(tmp, { force: true });
+  return (suiteCache[t] = { status, detail, ok: status !== "FAIL" });
+}
 if (!opt.skipSuite) {
-  let offset = 20000 + (process.pid % 60) * 100; // parallel runs must not share ports
   for (const t of SUITE) {
     if (opt.only && !opt.only.includes(t)) continue;
-    const srcFile = path.join(tree, "tests", t + ".mjs");
-    if (!fs.existsSync(srcFile)) { rec("suite", t, "FAIL", "test file missing"); continue; }
-    let code = fs.readFileSync(srcFile, "utf8");
-    code = code.replace(/\/tmp\/pe-tools\/node_modules\/puppeteer-core/g, PPT).replace(/\/opt\/cursor\/artifacts|\/cursor\/stores\/self\/artifacts/g, art);
-    const m = code.match(/127\.0\.0\.1:(\d{4,5})|listen\((\d{4,5})/);
-    if (m) {
-      const port = Number(m[1] || m[2]); const np = port + offset; offset += 7;
-      code = code.replace(new RegExp("\\b" + port + "\\b", "g"), String(np));
-    }
-    const tmp = path.join(tree, "tests", "_ct_" + t + ".mjs");
-    fs.writeFileSync(tmp, code);
-    const failedOf = (x) => x.out.split(/\r|\n/).map((l) => l.trim()).filter((l) => /^FAIL\b/.test(l) && !FLAKY.some((re) => re.test(l)));
-    let r = await runNode(tmp, tree, 300000);
-    let retried = "";
-    if (r.code || failedOf(r).length) {
-      const first = failedOf(r).map((l) => l.slice(0, 120));
-      r = await runNode(tmp, tree, 300000); // one retry: timing-sensitive tests flake under CPU load
-      retried = (r.code || failedOf(r).length) ? " (failed twice)" : " (passed on retry; first run: " + (first.join(" | ") || "exit code") + ")";
-    }
-    const lines = r.out.split(/\r|\n/).map((l) => l.trim());
-    const fails = lines.filter((l) => /^FAIL\b/.test(l));
-    const passes = lines.filter((l) => /^PASS\b/.test(l)).length;
-    let status = "PASS";
-    if (fails.length || r.code) status = "FAIL";
-    if (status === "PASS" && retried.startsWith(" (passed")) status = "FLAKY";
-    rec("suite", t, status, passes + " pass / " + fails.length + " fail" + retried + (r.code && !fails.length ? " (exit " + r.code + ": " + (lines.filter(Boolean).slice(-1)[0] || "").slice(0, 160) + ")" : "") + (fails.length ? " | " + fails.slice(0, 3).map((l) => l.slice(0, 110)).join(" | ") : ""));
-    fs.rmSync(tmp, { force: true });
+    const r = await runOne(t);
+    rec("suite", t, r.status, r.detail);
   }
 }
 
@@ -237,7 +248,7 @@ if (opt.suiteOnly) { const bad = results.filter((r) => r.status === "FAIL"); con
 const server = await serve(tree, 0);
 const PORT = server.address().port;
 const URL0 = "http://127.0.0.1:" + PORT + "/index.html?quiet=1";
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new", args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new", args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--enable-precise-memory-info", "--js-flags=--expose-gc"] });
 const allErrors = [];
 async function openPage(w, h) {
   const page = await browser.newPage();
@@ -350,11 +361,68 @@ const specData = {};
   allErrors.push(...page.__errs.map((e) => "big: " + e));
   await page.close();
 }
+// 3) swan ride: new standalone scene (PE.v63.swan, spec swan-standalone-v63) or, until it exists, the legacy in-kingdom ride for before-numbers
+{
+  const page = await openPage(VIEW.w, VIEW.h);
+  await boot(page, VIEW.pr); await sleep(5000);
+  const gcHeap = () => page.evaluate(() => { if (window.gc) { window.gc(); window.gc(); } const m = window.PrincessExplorer.renderer.info.memory; return { heapMB: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), geoms: m.geometries, texs: m.textures }; });
+  const sceneMeshes = () => page.evaluate(() => { let n = 0; window.PrincessExplorer.scene.traverse((o) => { if (o.isMesh) n++; }); return n; });
+  const sampleRide = async (label) => { await sleep(700); const i = await liveInfo(page); return i; };
+  await page.evaluate(() => {
+    const PE = window.PrincessExplorer; document.getElementById("intro")?.classList.add("hidden");
+    const c = PE.v3 && PE.v3.castle; if (c && c.exitCastle) c.exitCastle(); if (c) c.inCastle = false;
+    PE.state().score = Math.max(PE.state().score || 0, 2000);
+    if (PE.care && PE.care.own && !PE.care.own("swans") && PE.care.commit) PE.care.commit("swans");
+  });
+  const has = await page.evaluate(() => !!(window.PrincessExplorer.v63 && window.PrincessExplorer.v63.swan));
+  const before = await gcHeap(); before.meshes = await sceneMeshes();
+  before.score = await page.evaluate(() => window.PrincessExplorer.state().score);
+  if (!has) {
+    // legacy ride: numbers the round must beat
+    await page.evaluate(() => { const PE = window.PrincessExplorer; PE.care.act("swans"); if (PE.v54.release) PE.v54.release(); });
+    let peak = { draws: 0, tris: 0 };
+    for (const u of [0.1, 0.42, 0.8]) { await page.evaluate((u) => window.PrincessExplorer.v54.start(u), u); const i = await sampleRide(); peak = { draws: Math.max(peak.draws, i.peakDraws), tris: Math.max(peak.tris, i.peakTris) }; }
+    const ride = await gcHeap();
+    await page.evaluate(() => { const PE = window.PrincessExplorer; PE.v54.stop(); if (PE.care.boat.stop) PE.care.boat.stop(); });
+    specData.swanLegacy = { peak, ride, before };
+    rec("budget", "swan ride today (legacy, inside the kingdom)", peak.draws > BUDGET.draws ? "OVER" : "OK", "peak " + peak.draws + " draws / " + peak.tris + " tris; GPU geometries " + ride.geoms + " (home alone " + before.geoms + "), textures " + ride.texs + ", JS heap " + ride.heapMB + " MB (home alone " + before.heapMB + " MB)");
+    specData.swan = null;
+  } else {
+    const S = {}; const errsBefore = page.__errs.length;
+    const call = (fn, ...a) => page.evaluate((fn, a) => { const s = window.PrincessExplorer.v63.swan; return s[fn] ? s[fn](...a) : null; }, fn, a);
+    const dock = await call("dock");
+    const ok1 = await call("enter"); await sleep(1800);
+    S.entered = !!ok1 && !!(await call("active"));
+    S.peakDraws = 0; S.peakTris = 0;
+    for (const u of [0.1, 0.42, 0.8]) { await call("setU", u); const i = await sampleRide(); S.peakDraws = Math.max(S.peakDraws, i.peakDraws); S.peakTris = Math.max(S.peakTris, i.peakTris); }
+    S.ride = await gcHeap(); S.ride.meshes = await sceneMeshes();
+    rec("budget", "swan ride (standalone scene)", S.peakDraws > BUDGET.draws ? "OVER" : "OK", "peak " + S.peakDraws + " draws / " + S.peakTris + " tris; GPU geometries " + S.ride.geoms + ", textures " + S.ride.texs + ", scene meshes " + S.ride.meshes + ", JS heap " + S.ride.heapMB + " MB");
+    await call("exit"); await sleep(1800);
+    S.after = await page.evaluate((dock) => { const PE = window.PrincessExplorer; const p = PE.princess.position; const w = PE.v56 && PE.v56.world ? PE.v56.world() : "home"; return { world: w, riding: !!(PE.v54 && PE.v54.riding && PE.v54.riding()), active: !!PE.v63.swan.active(), distDock: dock ? Math.hypot(p.x - dock.x, p.z - dock.z) : 999, score: PE.state().score, swans: !!(PE.care.own && PE.care.own("swans")) }; }, dock);
+    Object.assign(S.after, await gcHeap()); S.after.meshes = await sceneMeshes();
+    S.after.draws = (await sampleRide()).peakDraws;
+    S.before = before; S.dock = dock;
+    S.loops = [];
+    for (let i = 0; i < 5; i++) { await call("enter"); await sleep(1500); await call("exit"); await sleep(1500); S.loops.push(await gcHeap()); }
+    S.errors = page.__errs.slice(errsBefore);
+    specData.swan = S;
+  }
+  allErrors.push(...page.__errs.map((e) => "swan: " + e));
+  await page.close();
+}
 rec("live", "zero HTTP 404s, page errors or console errors (boot, castle, big frame)", allErrors.length ? "FAIL" : "PASS", allErrors.slice(0, 5).join(" | "));
 
 // ---------- specs (test-first acceptance; open specs are expected-fail and never block)
 // Add each check id here in the same commit as the spec file that uses it.
 const CHECKS = {
+  "swan.draws_400": () => { const s = specData.swan; return s ? [s.peakDraws <= 400, "ride peak " + s.peakDraws + " draws / " + s.peakTris + " tris (3 river positions), limit 400 draws"] : [false, "PE.v63.swan missing (round not built); today's ride: " + JSON.stringify(specData.swanLegacy && specData.swanLegacy.peak)]; },
+  "swan.home_freed": () => { const s = specData.swan; if (!s) return [false, "PE.v63.swan missing (round not built)"]; const g = s.ride.geoms <= 0.5 * s.before.geoms, x = s.ride.texs <= 0.75 * s.before.texs, m = s.ride.meshes <= 0.35 * s.before.meshes; return [s.entered && g && x && m, "in ride: GPU geometries " + s.ride.geoms + " vs " + s.before.geoms + " at home (<= 50%), textures " + s.ride.texs + " vs " + s.before.texs + " (<= 75%), scene meshes " + s.ride.meshes + " vs " + s.before.meshes + " (<= 35%)"]; },
+  "swan.heap_no_growth": () => { const s = specData.swan; if (!s) return [false, "PE.v63.swan missing (round not built)"]; const h = s.loops.map((l) => l.heapMB), g = s.loops.map((l) => l.geoms); return [h[4] <= h[0] * 1.05 && g[4] <= g[0] + 20, "after 5 enter/exit loops heap MB " + h.join(", ") + " (loop 5 <= 105% of loop 1), GPU geometries " + g.join(", ") + " (loop 5 <= loop 1 + 20)"]; },
+  "swan.clean_return": () => { const s = specData.swan; if (!s) return [false, "PE.v63.swan missing (round not built)"]; const a = s.after; const ok = a.world === "home" && !a.riding && !a.active && a.distDock <= 6 && a.score === s.before.score && a.swans && a.draws <= 400 && a.geoms >= 0.9 * s.before.geoms && (!s.errors || s.errors.length === 0); return [ok, "world " + a.world + ", riding " + a.riding + ", " + a.distDock.toFixed(1) + " m from dock (<= 6), coins " + a.score + " vs " + s.before.score + ", swan boat still owned " + a.swans + ", home draws " + a.draws + ", GPU geometries " + a.geoms + " vs " + s.before.geoms + " (>= 90%), errors " + (s.errors ? s.errors.length : "?")]; },
+  "budget.outdoor_tris_450k": () => specData.outTris == null ? [false, "tris not measured"] : [specData.outTris <= 450000, "outdoor peak tris " + specData.outTris + " at 1194x834 pr 0.75, limit 450,000"],
+  "budget.outdoor_tris_300k": () => specData.outTris == null ? [false, "tris not measured"] : [specData.outTris <= 300000, "outdoor peak tris " + specData.outTris + " at 1194x834 pr 0.75, stretch target 300,000 (Captain's budget)"],
+  "version.title_h1_match": () => { const v = globalThis.__titleH1; return v ? [v.ok, "title " + v.title + ", h1 " + v.h1 + ", game " + v.game] : [false, "not read"]; },
+  "version.is_63": () => { const v = specData.version; return v ? [v.gv === "v6.3" && v.pe === "v6.3", "__GAME_VERSION__ " + v.gv + ", PrincessExplorer.version " + v.pe] : [false, "no version read"]; },
   "errors.boot_zero": () => [specData.bootErrors === 0, specData.bootErrors + " boot errors"],
   "version.in_game_matches_meta": () => { const v = specData.version; return v ? [v.pe === v.gv, "PrincessExplorer.version " + v.pe + ", __GAME_VERSION__ " + v.gv] : [false, "no version read"]; },
   "budget.outdoor_draws_400": () => { const v = [specData.outLow, specData.outBig].filter((x) => x != null); return v.length < 2 ? [false, "outdoor draws not measured"] : [v.every((x) => x <= 400), "outdoor peak draws " + v.join(" / ") + " (1194x834 pr 0.75 / 2732x2048 pr 1.5), limit 400"]; },
@@ -365,8 +433,9 @@ const specDir = path.join(tree, "specs");
 if (fs.existsSync(specDir)) for (const f of fs.readdirSync(specDir).filter((x) => x.endsWith(".json") && x !== "TEMPLATE.json").sort()) {
   const spec = JSON.parse(fs.readFileSync(path.join(specDir, f), "utf8"));
   for (const t of spec.tests || []) {
-    const fn = CHECKS[t.check]; let ok = null, detail = "unknown check id";
-    if (fn) [ok, detail] = fn();
+    let fn = CHECKS[t.check]; let ok = null, detail = "unknown check id";
+    const sm = /^suite\.(.+)$/.exec(t.check); if (!fn && sm) fn = async () => { const r = await runOne(sm[1]); return [r.ok, r.detail]; };
+    if (fn) [ok, detail] = await fn();
     const xfail = spec.status !== "accepted";
     let st;
     if (!fn) st = "FAIL"; else if (ok === null) st = "SKIP"; else if (ok) st = xfail ? "XPASS" : "PASS"; else st = xfail ? "XFAIL" : "FAIL";

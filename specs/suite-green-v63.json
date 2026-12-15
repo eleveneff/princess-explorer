@@ -1,0 +1,25 @@
+{
+  "id": "suite-green-v63",
+  "stream": "v6.3b Four tests red on live v6.2",
+  "status": "open",
+  "request": "Make the four tests that fail on live v6.2 pass for the right reason, then add them to SUITE in tests/clean-tip-check.mjs.",
+  "tests": [
+    {
+      "check": "suite.fixes",
+      "want": "tests/fixes.mjs all green. Its one failure (swan ride draws, 429-432) is 'the swan ride stays under 400 draws' (429): solved by v6.3a; update the test to enter the ride through PrincessExplorer.v63.swan.enter()."
+    },
+    {
+      "check": "suite.castle-polish",
+      "want": "tests/castle-polish.mjs green. Its two failures assert version v5.3; read the expected version from the page or package.json instead."
+    },
+    {
+      "check": "suite.cove-perf",
+      "want": "tests/cove-perf.mjs green. It asserts >= 50 fps at the arrival and aerial cameras, which software GL (13-16 fps) cannot reach; assert the draws and triangle ceilings in tests/budgets.json instead and report fps only on real GPUs."
+    },
+    {
+      "check": "suite.garden-e",
+      "want": "tests/garden-e.mjs green (four assertions fail). After walking W the princess stands 2.6 m from the garden circle but PrincessExplorer.nearest is null and the prompt reads 'walk to a circle', and a real E key does not start the garden game. Decide whether the game or the test is stale and fix that one."
+    }
+  ],
+  "notes": "When all four pass, set status to accepted and add them to SUITE. Do not weaken an assertion just to turn it green; say in LESSONS.md what each one was."
+}

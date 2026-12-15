@@ -26,6 +26,11 @@ Mirrors Captain Adventure's. Approved by John, Dec 15, 2026. Applies to every Ge
 - Spec tests marked `accepted` must pass. Open specs report XFAIL/XPASS and do not block.
 - Budget: about 400 draws / 300k tris, live loop at 1194x834 pr 0.75 plus one 2732x2048 frame at pr 1.5, shown as OK/OVER on every line. Princess starts near 900k tris today, so tris print OVER until a stream brings them down; the baseline spec blocks anything above 1,000,000 tris or 400 draws.
 
+- Spec checks named `suite.<test>` run tests/<test>.mjs (used for the four tests that are red on live v6.2). Memory checks run Chrome with --enable-precise-memory-info and --js-flags=--expose-gc and read the heap after gc.
+
+## Current round
+[ROUND_v63.md](ROUND_v63.md): v6.3, stream order in [QUEUE.md](QUEUE.md).
+
 ## AUTO-BOUNCE
 A round that fails the check (RESULT: FAIL, or no SUMMARY pasted) is **returned with the raw check output and gets no full review**. Fix it, re-run, and resubmit. Only rounds with RESULT: PASS get a visual review and are folded.
 

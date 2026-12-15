@@ -1,0 +1,17 @@
+{
+  "id": "version-v63",
+  "stream": "v6.3d Title, heading and version",
+  "status": "open",
+  "request": "The page title and heading say 6.0 while the game is v6.2. Make every version label the real one, v6.3.",
+  "tests": [
+    {
+      "check": "version.title_h1_match",
+      "want": "the <title> number and the <h1> number equal the game version (today both say 6.0)."
+    },
+    {
+      "check": "version.is_63",
+      "want": "window.__GAME_VERSION__ and PrincessExplorer.version are both v6.3; the meta game-version and package.json version agree (the static check already enforces that)."
+    }
+  ],
+  "notes": "Do not change the save key or schema."
+}

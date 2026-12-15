@@ -1,0 +1,25 @@
+{
+  "id": "swan-standalone-v63",
+  "stream": "v6.3a Swan Boat ride as a standalone scene",
+  "status": "open",
+  "request": "The swan ride runs alone: entering it frees the main kingdom's GPU memory, exiting reloads the kingdom and puts the princess back on the dock with coins and progress kept.",
+  "tests": [
+    {
+      "check": "swan.draws_400",
+      "want": "peak draws <= 400 at three river positions (u 0.1, 0.42, 0.8), 1194x834 pr 0.75. Today: peak 394 draws (429 in tests/fixes.mjs) and 560-905k tris."
+    },
+    {
+      "check": "swan.home_freed",
+      "want": "while in the ride, GPU geometries <= 50% and textures <= 75% of the values at home, and scene meshes <= 35% of home. Today the kingdom is untouched in the ride (geometries 825 -> 908+) and parked, not freed, when she visits Frostmere or Coral Cove."
+    },
+    {
+      "check": "swan.heap_no_growth",
+      "want": "after 5 enter/exit loops (heap read after gc), loop 5 <= 105% of loop 1 and GPU geometries loop 5 <= loop 1 + 20. Today each Frostmere or Cove round trip adds about 8 MB and 45-135 geometries."
+    },
+    {
+      "check": "swan.clean_return",
+      "want": "after exit: world is home, not riding, princess within 6 m of the dock, coins unchanged, swan boat still owned, home draws <= 400, GPU geometries back to >= 90% of before, zero page errors."
+    }
+  ],
+  "notes": "API the checks call (build it exactly): PrincessExplorer.v63.swan = { enter(): boolean, exit(): void, active(): boolean, setU(u: 0..1): void, dock(): {x,z} }. Measured with --enable-precise-memory-info and --js-flags=--expose-gc. Before-numbers are printed on every run as the budget line 'swan ride today (legacy, inside the kingdom)' until PE.v63.swan exists."
+}

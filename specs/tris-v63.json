@@ -1,0 +1,17 @@
+{
+  "id": "tris-v63",
+  "stream": "v6.3c Kingdom triangle diet",
+  "status": "open",
+  "request": "Cut the home kingdom's rendered triangles from about 898k toward Captain's level without hiding scenery.",
+  "tests": [
+    {
+      "check": "budget.outdoor_tris_450k",
+      "want": "outdoor start peak triangles <= 450,000 at 1194x834 pr 0.75 (about half of today's 898k). This is the round's hard target."
+    },
+    {
+      "check": "budget.outdoor_tris_300k",
+      "want": "outdoor start peak triangles <= 300,000 (Captain's budget). Stretch target; reported, not required."
+    }
+  ],
+  "notes": "Where today's triangles are (Dec 15, 2026): one 236x236 ground plane at 200x200 segments = 80k; about ten hill and mountain meshes of 17-42k each (about 280k) that cast shadows, so they render twice; v54 lawn blooms 450 x 80 tris = 36k; the shadow pass counts in renderer.info. Ideas: ground 100x100 segments, decimate hills to about 10k and stop them casting, 24-tri blooms, shadows only near the princess. Do not hide props to pass: tests/baselines will gain a props-coverage check like Captain's."
+}
