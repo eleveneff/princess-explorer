@@ -1,0 +1,29 @@
+{
+  "id": "princess-pipeline-baseline",
+  "stream": "Pipeline baseline (Dec 15, 2026)",
+  "status": "accepted",
+  "request": "Guard what live v6.2 does today: clean boot, matching versions, outdoor and throne-room draws within budget.",
+  "tests": [
+    {
+      "check": "errors.boot_zero",
+      "want": "0 HTTP 404s, page errors or console errors while the home view boots"
+    },
+    {
+      "check": "version.in_game_matches_meta",
+      "want": "PrincessExplorer.version equals window.__GAME_VERSION__"
+    },
+    {
+      "check": "budget.outdoor_draws_400",
+      "want": "outdoor peak draws <= 400 at 1194x834 pr 0.75 and at 2732x2048 pr 1.5"
+    },
+    {
+      "check": "budget.throne_draws_400",
+      "want": "castle throne room peak draws <= 400"
+    },
+    {
+      "check": "budget.outdoor_tris_1000k",
+      "want": "outdoor peak triangles <= 1,000,000 (today about 898k; no worse than today)"
+    }
+  ],
+  "notes": "Measured at 1194x834 pr 0.75 unless stated."
+}

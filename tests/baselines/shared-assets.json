@@ -1,0 +1,98 @@
+{
+ "assets/frost/ice.jpg": {
+  "sha": "7c27b31ed859e234",
+  "users": []
+ },
+ "assets/frost/rock.jpg": {
+  "sha": "31579674997e6079",
+  "users": [
+   "v54.js",
+   "v55.js"
+  ]
+ },
+ "assets/frost/snow.jpg": {
+  "sha": "ae84940b120f1dac",
+  "users": [
+   "v55.js"
+  ]
+ },
+ "assets/frost/wood.jpg": {
+  "sha": "df3ed4003332b26b",
+  "users": [
+   "v54.js",
+   "v55.js",
+   "v56.js",
+   "v57.js"
+  ]
+ },
+ "assets/sfx/coin.ogg": {
+  "sha": "692ee3a6f1821402",
+  "users": [
+   "sfx.js"
+  ]
+ },
+ "assets/sfx/door.ogg": {
+  "sha": "a27c6bb0df7da1e6",
+  "users": [
+   "sfx.js"
+  ]
+ },
+ "assets/sfx/hit.ogg": {
+  "sha": "183eebee20eb0a53",
+  "users": [
+   "sfx.js"
+  ]
+ },
+ "assets/sfx/right.ogg": {
+  "sha": "063564703b6094d7",
+  "users": [
+   "sfx.js"
+  ]
+ },
+ "assets/sfx/wrong.ogg": {
+  "sha": "46e67425d1633977",
+  "users": [
+   "sfx.js"
+  ]
+ },
+ "assets/vendor/polyhaven/coral-gravel.jpg": {
+  "sha": "99323a903f85e42e",
+  "users": []
+ },
+ "assets/vendor/polyhaven/mossy-rock.jpg": {
+  "sha": "7eb0e68533b70974",
+  "users": [
+   "v54.js"
+  ]
+ },
+ "assets/vendor/three/waternormals.jpg": {
+  "sha": "2fdc4bc14e3bcc5d",
+  "users": [
+   "v54.js"
+  ]
+ },
+ "vendor/game-kit/game-kit.js": {
+  "sha": "8a6e71215e01b66f",
+  "users": [
+   "index.html"
+  ]
+ },
+ "saveport.js": {
+  "sha": "cde02b14fade4600",
+  "users": [
+   "index.html"
+  ]
+ },
+ "inputreset.js": {
+  "sha": "471a7f3f2c1bd187",
+  "users": [
+   "index.html"
+  ]
+ },
+ "sfx.js": {
+  "sha": "da3f665d60af1ea2",
+  "users": [
+   "index.html"
+  ]
+ }
+}
