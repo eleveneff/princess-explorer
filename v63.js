@@ -38,6 +38,19 @@
 
   window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
+    if ((e.key === "e" || e.key === "E") && !isActive) {
+      const btn = document.getElementById("care-prompt");
+      if (btn && btn.style.display !== "none" && PE.care && PE.care.own && PE.care.own("swans") && !(PE.care.boat && PE.care.boat.on && PE.care.boat.on())) {
+        const d = dock();
+        if (PE.princess && Math.hypot(PE.princess.position.x - d.x, PE.princess.position.z - d.z) < 4.2) {
+          if (enter()) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            return;
+          }
+        }
+      }
+    }
     if ((e.key === "e" || e.key === "E") && isActive) {
       if (river) {
         const pose = boatPose();
@@ -52,7 +65,7 @@
         });
       }
     }
-  });
+  }, true);
   window.addEventListener("keyup", (e) => { keys[e.code] = false; });
 
   function saveBag() {
@@ -1219,6 +1232,13 @@
       PE.renderer.shadowMap.enabled = prevShadow;
       prevShadow = null;
     }
+    if (PE.renderer && PE.camera) {
+      const raw = PE.renderer._v54raw || PE.renderer.render.bind(PE.renderer);
+      const wide = new THREE.PerspectiveCamera(85, 1.4, 0.5, 450);
+      wide.position.set(0, 65, 95);
+      wide.lookAt(0, 0, 0);
+      raw(PE.scene, wide);
+    }
     if (which === "frostmere" && PE.v55 && PE.v55.enter) PE.v55.enter(true);
     else if (which === "cove" && PE.v56 && PE.v56.enter) PE.v56.enter(true);
   }
@@ -1238,8 +1258,8 @@
     if (!PE.camera || !pose) return;
     const step = dt || 0.016;
     const t = Math.max(0, Math.min(1, Math.abs(speed) / CRUISE));
-    const back = 10.2;
-    const lift = 2.25;
+    const back = 8.4;
+    const lift = 1.6;
     const ahead = 6.5;
     const floorY = 1.15;
     const cam = PE.camera.userData;
@@ -1250,16 +1270,37 @@
     cam.v54yaw += dy * (1 - Math.exp(-2.4 * step));
     const tx = Math.sin(cam.v54yaw);
     const tz = Math.cos(cam.v54yaw);
-    const side = 2.0;
+    const side = 0.6;
     const want = { x: pose.x - tx * back - tz * side, y: lift, z: pose.z - tz * back + tx * side };
-    const look = { x: pose.x + tx * ahead, y: 1.55, z: pose.z + tz * ahead };
+    const look = { x: pose.x + tx * ahead, y: 1.45, z: pose.z + tz * ahead };
     if (!cam.v54lag) cam.v54lag = { x: want.x, y: want.y, z: want.z };
     const k = 1 - Math.exp(-4.2 * step);
     cam.v54lag.x += (want.x - cam.v54lag.x) * k;
     cam.v54lag.y += (want.y - cam.v54lag.y) * k;
     cam.v54lag.z += (want.z - cam.v54lag.z) * k;
-    if (cam.v54lag.y < floorY) cam.v54lag.y = floorY;
-    PE.camera.position.set(cam.v54lag.x, cam.v54lag.y, cam.v54lag.z);
+    let cx = cam.v54lag.x;
+    let cy = cam.v54lag.y;
+    let cz = cam.v54lag.z;
+    [0.18, 0.5, 0.76].forEach((bu) => {
+      const bs = sampleAt(bu);
+      const dx = cx - bs.x;
+      const dz = cz - bs.z;
+      const along = dx * bs.tx + dz * bs.tz;
+      if (Math.abs(along) < 2.2) {
+        let across = dx * bs.nx + dz * bs.nz;
+        if (Math.abs(across) > 2.2) {
+          across = Math.max(-2.2, Math.min(2.2, across));
+          cx = bs.x + bs.tx * along + bs.nx * across;
+          cz = bs.z + bs.tz * along + bs.nz * across;
+        }
+        cy = Math.min(cy, 1.5);
+      }
+    });
+    if (cy < floorY) cy = floorY;
+    cam.v54lag.x = cx;
+    cam.v54lag.y = cy;
+    cam.v54lag.z = cz;
+    PE.camera.position.set(cx, cy, cz);
     PE.camera.lookAt(look.x, look.y, look.z);
     if (!cam.v54fov) cam.v54fov = PE.camera.fov;
     const fov = cam.v54fov + t * 6;
@@ -1442,27 +1483,7 @@
     signGeo = null;
     trailPts = [];
 
-    const restoredRoots = parked ? parked.slice() : [];
     restoreHome();
-    if (PE.renderer && restoredRoots.length) {
-      const hiddenFlags = [];
-      restoredRoots.forEach((r) => {
-        if (!r || !r.traverse || r.name === "v53-inside") return;
-        r.traverse((o) => {
-          if (o.name === "v53-inside") return;
-          if (!o.visible) { hiddenFlags.push(o); o.visible = true; }
-        });
-      });
-      const raw = PE.renderer._v54raw || PE.renderer.render.bind(PE.renderer);
-      const wide = new THREE.PerspectiveCamera(135, 1.4, 0.5, 800);
-      wide.position.set(0, 75, 110);
-      wide.lookAt(0, 0, 0);
-      raw(PE.scene, wide);
-      wide.position.set(0, 75, -110);
-      wide.lookAt(0, 0, 0);
-      raw(PE.scene, wide);
-      hiddenFlags.forEach((o) => { o.visible = false; });
-    }
 
     if (PE.v54 && PE.v54.stop) PE.v54.stop();
     if (PE.care && PE.care.boat && PE.care.boat.stop) PE.care.boat.stop();
@@ -1499,6 +1520,7 @@
       }
       if (PE.setCam) PE.setCam(0, 8, 11.5);
       if (PE.snapCamera) PE.snapCamera();
+
     }
 
     if (PE.renderer && PE.renderer.shadowMap && prevShadow != null) {
@@ -1511,6 +1533,26 @@
       PE.scene.fog.far = prevFog.far;
     }
     if (prevBg != null) PE.scene.background = prevBg;
+
+    if (PE.renderer && PE.camera) {
+      const hiddenFlags = [];
+      ["v34-moat", "v46-stream", "v47-gfx", "v54-world"].forEach((name) => {
+        const grp = PE.scene.getObjectByName(name);
+        if (grp && grp.traverse) {
+          grp.traverse((o) => {
+            if (!o.visible) { hiddenFlags.push(o); o.visible = true; }
+          });
+        }
+      });
+      const raw = PE.renderer._v54raw || PE.renderer.render.bind(PE.renderer);
+      const wide = new THREE.PerspectiveCamera(115, 1.4, 0.5, 650);
+      [[0, 70, 115], [0, 70, -115], [115, 70, 0], [-115, 70, 0]].forEach(([x, y, z]) => {
+        wide.position.set(x, y, z);
+        wide.lookAt(0, 0, 0);
+        raw(PE.scene, wide);
+      });
+      hiddenFlags.forEach((o) => { o.visible = false; });
+    }
 
     const exitBtn = document.getElementById("swan-exit");
     if (exitBtn) exitBtn.style.display = "none";
@@ -1608,6 +1650,7 @@
     enter,
     exit,
     active,
+    homeParked: () => !!(isActive || homeParkedForKingdom),
     setU,
     dock
   };

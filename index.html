@@ -8053,7 +8053,7 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
     if (!document.getElementById("care-prompt")) {
       const c = document.createElement("button");
       c.id = "care-prompt";
-      c.onclick = () => { if (play.boat) { if (nearDock()) leaveBoat(); } else if (nearId) act(nearId); renderNear(); };
+      c.onclick = () => { if (play.boat) { if (nearDock()) leaveBoat(); } else if (nearId === "swans" && own("swans") && PE.v63 && PE.v63.swan && PE.v63.swan.enter && PE.v63.swan.enter()) {} else if (nearId) act(nearId); renderNear(); };
       document.body.appendChild(c);
     }
     if (!document.getElementById("swan-exit")) {
@@ -8569,6 +8569,7 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
     }
     const btn = document.getElementById("care-prompt");
     if (!nearId || !btn || btn.style.display === "none") return;
+    if (nearId === "swans" && own("swans") && PE.v63 && PE.v63.swan && PE.v63.swan.enter && PE.v63.swan.enter()) { renderNear(); return; }
     act(nearId);
     renderNear();
   });

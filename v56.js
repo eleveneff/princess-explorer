@@ -1670,7 +1670,7 @@
     }
   }, true);
   requestAnimationFrame(function loop() {
-    if (!(PE.v63 && PE.v63.swan && PE.v63.swan.active && PE.v63.swan.active())) poll();
+    if (!(PE.v63 && PE.v63.swan && ((PE.v63.swan.homeParked && PE.v63.swan.homeParked()) || (PE.v63.swan.active && PE.v63.swan.active())))) poll();
     requestAnimationFrame(loop);
   });
   const saved = bag();
