@@ -1669,7 +1669,10 @@
       ev.stopPropagation();
     }
   }, true);
-  requestAnimationFrame(function loop() { poll(); requestAnimationFrame(loop); });
+  requestAnimationFrame(function loop() {
+    if (!(PE.v63 && PE.v63.swan && PE.v63.swan.active && PE.v63.swan.active())) poll();
+    requestAnimationFrame(loop);
+  });
   const saved = bag();
   if (saved && saved.world === "cove") enter(false, true);
 

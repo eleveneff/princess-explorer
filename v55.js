@@ -2560,10 +2560,11 @@
     new MutationObserver(() => { if (mode === "frostmere") hushWorlds(); }).observe(homeBar, { attributes: true, attributeFilter: ["class"] });
   }
   requestAnimationFrame(function loop() {
-    if (mode === "home") homeGateMesh();
+    const swanOn = PE.v63 && PE.v63.swan && PE.v63.swan.active && PE.v63.swan.active();
+    if (mode === "home" && !swanOn) homeGateMesh();
     const quest = document.getElementById("v55-quest");
     if (quest && mode !== "frostmere") quest.style.display = "none";
-    poll();
+    if (!swanOn) poll();
     requestAnimationFrame(loop);
   });
 

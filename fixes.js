@@ -127,7 +127,8 @@
       const nearSplash = !!(spot && p && Math.hypot(p.x - spot.x, p.z - spot.z) < 7);
       const gag = nearSplash && (splash === "run" || splash === "play" || splash === "shake");
       const dog = pet();
-      if (dog && !indoors && !gag && p) {
+      const swanOn = PE.v63 && PE.v63.swan && PE.v63.swan.active && PE.v63.swan.active();
+      if (dog && !indoors && !gag && !swanOn && p) {
         if (dog.parent !== PE.scene) {
           const held = THREE ? new THREE.Vector3() : null;
           if (held) {
