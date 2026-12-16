@@ -404,6 +404,44 @@ const specData = {};
     S.before = before; S.dock = dock;
     S.loops = [];
     for (let i = 0; i < 5; i++) { await call("enter"); await sleep(1500); await call("exit"); await sleep(1500); S.loops.push(await gcHeap()); }
+    // swan.river_end_poor: drive to Frostmere & Cove river ends with 20 coins and unpaid gates
+    const poor = { frost: null, cove: null };
+    const origScore = await page.evaluate(() => window.PrincessExplorer.state().score);
+    for (const which of ["frost", "cove"]) {
+      await page.evaluate((w) => {
+        const PE = window.PrincessExplorer;
+        PE.state().score = 20;
+        const bag = PE.v54 && PE.v54.bag ? PE.v54.bag() : (PE.state().v54 = PE.state().v54 || {});
+        bag.frost = 1; bag.cove = 1;
+        if (PE.v55 && PE.v55.unlocked && PE.v55.unlocked()) { const s = PE.state(); if (s.v55) s.v55.gate = 0; }
+        if (PE.v56 && PE.v56.unlocked && PE.v56.unlocked()) { const s = PE.state(); if (s.v56) s.v56.gate = 0; }
+        PE.v63.swan.enter();
+        PE.v63.swan.setU(w === "frost" ? 0.02 : 0.99);
+      }, which);
+      await page.keyboard.down(which === "frost" ? "ArrowDown" : "ArrowUp");
+      let minRoots = 999, lowStreak = 0, maxLowStreak = 0;
+      for (let t = 0; t < 24; t++) {
+        await sleep(250);
+        if (which === "cove" && t >= 4) await page.keyboard.down("ArrowRight");
+        const st = await page.evaluate(() => ({ active: !!window.PrincessExplorer.v63.swan.active(), roots: window.PrincessExplorer.scene.children.length }));
+        if (st.roots < minRoots) minRoots = st.roots;
+        if (!st.active && st.roots < 10) { lowStreak++; maxLowStreak = Math.max(maxLowStreak, lowStreak); } else { lowStreak = 0; }
+      }
+      if (which === "cove") await page.keyboard.up("ArrowRight");
+      await page.keyboard.up(which === "frost" ? "ArrowDown" : "ArrowUp");
+      const endSt = await page.evaluate(() => {
+        const PE = window.PrincessExplorer;
+        const names = ["v34-gatehouse", "v55-home-gate", "v55-gate-ring", "v57-home-gate"];
+        const gates = {};
+        for (const n of names) gates[n] = 0;
+        PE.scene.traverse((c) => { if (c && names.includes(c.name)) gates[c.name]++; });
+        return { active: !!PE.v63.swan.active(), roots: PE.scene.children.length, score: PE.state().score, gates };
+      });
+      poor[which] = { ...endSt, minRoots, maxLowStreak };
+      if (endSt.active) { await call("exit"); await sleep(800); }
+    }
+    await page.evaluate((sc) => { window.PrincessExplorer.state().score = sc; }, origScore);
+    S.poor = poor;
     S.errors = page.__errs.slice(errsBefore);
     specData.swan = S;
   }
@@ -419,6 +457,7 @@ const CHECKS = {
   "swan.home_freed": () => { const s = specData.swan; if (!s) return [false, "PE.v63.swan missing (round not built)"]; const g = s.ride.geoms <= 0.5 * s.before.geoms, x = s.ride.texs <= 0.75 * s.before.texs, m = s.ride.meshes <= 0.35 * s.before.meshes; return [s.entered && g && x && m, "in ride: GPU geometries " + s.ride.geoms + " vs " + s.before.geoms + " at home (<= 50%), textures " + s.ride.texs + " vs " + s.before.texs + " (<= 75%), scene meshes " + s.ride.meshes + " vs " + s.before.meshes + " (<= 35%)"]; },
   "swan.heap_no_growth": () => { const s = specData.swan; if (!s) return [false, "PE.v63.swan missing (round not built)"]; const h = s.loops.map((l) => l.heapMB), g = s.loops.map((l) => l.geoms); return [h[4] <= h[0] * 1.05 && g[4] <= g[0] + 20, "after 5 enter/exit loops heap MB " + h.join(", ") + " (loop 5 <= 105% of loop 1), GPU geometries " + g.join(", ") + " (loop 5 <= loop 1 + 20)"]; },
   "swan.clean_return": () => { const s = specData.swan; if (!s) return [false, "PE.v63.swan missing (round not built)"]; const a = s.after; const ok = a.world === "home" && !a.riding && !a.active && a.distDock <= 6 && a.score === s.before.score && a.swans && a.draws <= 400 && a.geoms >= 0.9 * s.before.geoms && (!s.errors || s.errors.length === 0); return [ok, "world " + a.world + ", riding " + a.riding + ", " + a.distDock.toFixed(1) + " m from dock (<= 6), coins " + a.score + " vs " + s.before.score + ", swan boat still owned " + a.swans + ", home draws " + a.draws + ", GPU geometries " + a.geoms + " vs " + s.before.geoms + " (>= 90%), errors " + (s.errors ? s.errors.length : "?")]; },
+  "swan.river_end_poor": () => { const s = specData.swan; if (!s || !s.poor) return [false, "poor river-end not measured"]; const okOne = (p) => p && p.score === 20 && p.maxLowStreak <= 8 && (p.active || (p.roots >= 170 && Object.values(p.gates || {}).every((v) => v === 1))); const ok = okOne(s.poor.frost) && okOne(s.poor.cove); return [ok, "frost=" + JSON.stringify(s.poor.frost) + ", cove=" + JSON.stringify(s.poor.cove)]; },
   "budget.outdoor_tris_450k": () => specData.outTris == null ? [false, "tris not measured"] : [specData.outTris <= 450000, "outdoor peak tris " + specData.outTris + " at 1194x834 pr 0.75, limit 450,000"],
   "budget.outdoor_tris_300k": () => specData.outTris == null ? [false, "tris not measured"] : [specData.outTris <= 300000, "outdoor peak tris " + specData.outTris + " at 1194x834 pr 0.75, stretch target 300,000 (Captain's budget)"],
   "version.title_h1_match": () => { const v = globalThis.__titleH1; return v ? [v.ok, "title " + v.title + ", h1 " + v.h1 + ", game " + v.game] : [false, "not read"]; },

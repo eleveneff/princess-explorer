@@ -19,6 +19,10 @@
     {
       "check": "swan.clean_return",
       "want": "after exit: world is home, not riding, princess within 6 m of the dock, coins unchanged, swan boat still owned, home draws <= 400, GPU geometries back to >= 90% of before, zero page errors."
+    },
+    {
+      "check": "swan.river_end_poor",
+      "want": "driving to Frostmere or Coral Cove river end with < 40 coins and unpaid gate never leaves a blank world (< 10 scene roots for > 2 s): either the ride stays active at river end or home is restored with 173 roots and single gates, and coins remain unchanged."
     }
   ],
   "notes": "API the checks call (build it exactly): PrincessExplorer.v63.swan = { enter(): boolean, exit(): void, active(): boolean, setU(u: 0..1): void, dock(): {x,z} }. Measured with --enable-precise-memory-info and --js-flags=--expose-gc. Before-numbers are printed on every run as the budget line 'swan ride today (legacy, inside the kingdom)' until PE.v63.swan exists."

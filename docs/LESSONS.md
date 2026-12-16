@@ -208,3 +208,11 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - A camera clamp keyed to fixed `u` windows fails when the camera trails the boat. Test the camera against the actual bridge and wall meshes.
 - Do not change the chase framing for the whole ride to fix a few spots.
 - Run the full check before reporting, or say exactly why you could not. Answer every numbered item, including ones you think are not yours (item 6).
+
+## Princess v6.3 Stream 1 r3 review lessons (2026-12-16)
+- Every handoff needs a failure exit. When code parks or disposes one world and asks another to enter(), it must check enter()'s return value and have a timeout that restores the previous world. Test the "other side says no" path (unpaid gate, low coins), not just the happy path.
+- Check the precondition (the gate is affordable) before tearing anything down, not after.
+- Camera fallbacks should prefer going up over going closer, and "clear" is not the same as "well framed". Accept a camera pose only when the subject projects fully on screen at a sensible size.
+- Fix duplicates at their source (idempotent builders) instead of deduping later. If something must be removed, dispose it.
+- Never allocate in a per-frame function on the iPad target. Hoist the scratch objects.
+- Never judge goldens or budgets from a CPU-loaded machine: the adaptive tier changes what renders.

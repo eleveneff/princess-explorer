@@ -21,6 +21,25 @@
   let kingdomHandoff = null;
   let camColliders = [];
   const camRay = new THREE.Raycaster();
+  const _rayHits = [];
+  const _vAim = new THREE.Vector3();
+  const _vCand = new THREE.Vector3();
+  const _vDir = new THREE.Vector3();
+  const _vNegDir = new THREE.Vector3();
+  const _vDownStart = new THREE.Vector3();
+  const _vDownDir = new THREE.Vector3(0, -1, 0);
+  const _vDownFwd = new THREE.Vector3();
+  const _vClearDirs = [
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3()
+  ];
+  const _vProjCrown = new THREE.Vector3();
+  const _vProjFeet = new THREE.Vector3();
+  const _vProjHull = new THREE.Vector3();
+  const _savedCamPos = new THREE.Vector3();
+  const _savedCamQuat = new THREE.Quaternion();
   let prevShadow = null;
   let prevFog = null;
   let prevBg = null;
@@ -223,21 +242,63 @@
     parked.forEach(disposeObjectGpu);
   }
 
+  function disposeRemovedGate(obj, survivor) {
+    if (!obj) return;
+    const keepGeos = new Set();
+    const keepMats = new Set();
+    const keepTexs = new Set();
+    if (survivor) {
+      survivor.traverse((o) => {
+        if (o.geometry) keepGeos.add(o.geometry);
+        const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+        for (let i = 0; i < ms.length; i++) {
+          const m = ms[i];
+          if (!m) continue;
+          keepMats.add(m);
+          for (const k in m) {
+            if (m[k] && m[k].isTexture) keepTexs.add(m[k]);
+          }
+        }
+      });
+    }
+    obj.traverse((o) => {
+      if (o.geometry && !keepGeos.has(o.geometry)) o.geometry.dispose();
+      const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+      for (let i = 0; i < ms.length; i++) {
+        const m = ms[i];
+        if (!m || keepMats.has(m)) continue;
+        for (const k in m) {
+          if (m[k] && m[k].isTexture && !keepTexs.has(m[k])) m[k].dispose();
+        }
+        m.dispose();
+      }
+    });
+  }
+
   function restoreHome() {
     if (!parked) return;
     const gateNames = new Set(["v34-gatehouse", "v55-home-gate", "v55-gate-ring", "v57-home-gate"]);
-    const seen = new Set();
-    PE.scene.children.slice().forEach((c) => {
+    const seen = new Map();
+    const dupes = [];
+    PE.scene.traverse((c) => {
       if (c && gateNames.has(c.name)) {
-        if (seen.has(c.name)) PE.scene.remove(c);
-        else seen.add(c.name);
+        if (seen.has(c.name)) dupes.push(c);
+        else seen.set(c.name, c);
       }
     });
+    for (let i = 0; i < dupes.length; i++) {
+      const d = dupes[i];
+      if (d.parent) d.parent.remove(d);
+      disposeRemovedGate(d, seen.get(d.name));
+    }
     parked.forEach((o) => {
       if (!o) return;
-      if (gateNames.has(o.name) && seen.has(o.name)) return;
+      if (gateNames.has(o.name) && seen.has(o.name)) {
+        if (seen.get(o.name) !== o) disposeRemovedGate(o, seen.get(o.name));
+        return;
+      }
       if (o.parent !== PE.scene) PE.scene.add(o);
-      if (gateNames.has(o.name)) seen.add(o.name);
+      if (gateNames.has(o.name)) seen.set(o.name, o);
     });
     parked = null;
     homeParkedForKingdom = false;
@@ -1236,11 +1297,50 @@
     checkRiverEnd(pose);
   }
 
+  function canAffordKingdomGate(which) {
+    const mod = which === "frostmere" ? PE.v55 : PE.v56;
+    const price = mod && mod.price ? mod.price() : 40;
+    const unlocked = mod && mod.unlocked ? !!mod.unlocked() : false;
+    return unlocked || coins() >= price;
+  }
+
+  function clampRiverEndPoor(which) {
+    if (!river) return;
+    river.cruise = 0;
+    if (which === "frostmere") {
+      river.u = Math.max(0.03, river.u || 0.03);
+      note("Unlock Frostmere: 40 coins. Not enough coins.");
+    } else {
+      if (river.basin) {
+        const dx = river.x - COVE_DOCK.x;
+        const dz = river.z - COVE_DOCK.z;
+        const d = Math.hypot(dx, dz) || 1;
+        if (d < 5.65) {
+          river.x = COVE_DOCK.x + (dx / d) * 5.75;
+          river.z = COVE_DOCK.z + (dz / d) * 5.75;
+          const bdx = river.x - BASIN.x;
+          const bdz = river.z - BASIN.z;
+          const bd = Math.hypot(bdx, bdz) || 1;
+          if (bd > BASIN.r) {
+            river.x = BASIN.x + (bdx / bd) * BASIN.r;
+            river.z = BASIN.z + (bdz / bd) * BASIN.r;
+          }
+        }
+      }
+      note("Unlock Coral Cove: 40 coins. Not enough coins.");
+    }
+    applyPose(boatPose());
+  }
+
   function leaveToKingdom(which) {
     if (!isActive) return;
     const bag = saveBag();
     if (which === "frostmere" && !bag.frost) return;
     if (which === "cove" && !bag.cove) return;
+    if (!canAffordKingdomGate(which)) {
+      clampRiverEndPoor(which);
+      return;
+    }
     // Dispose the ride, keep home freed, and let the kingdom's own leave() restore home
     if (rideWorld) {
       if (window.GameKit && GameKit.disposeGroup) GameKit.disposeGroup(rideWorld);
@@ -1260,7 +1360,7 @@
     river = null;
     isActive = false;
     homeParkedForKingdom = true;
-    kingdomHandoff = { target: which === "frostmere" ? "frostmere" : "cove", entered: false };
+    kingdomHandoff = { target: which === "frostmere" ? "frostmere" : "cove", entered: false, startedAt: performance.now() };
     note("");
     if (savedPrincessScale != null && PE.princess) {
       PE.princess.scale.setScalar(savedPrincessScale);
@@ -1277,29 +1377,39 @@
       wide.lookAt(0, 0, 0);
       raw(PE.scene, wide);
     }
-    if (which === "frostmere" && PE.v55 && PE.v55.enter) PE.v55.enter(true);
-    else if (which === "cove" && PE.v56 && PE.v56.enter) PE.v56.enter(true);
+    let ok = false;
+    if (which === "frostmere" && PE.v55 && PE.v55.enter) ok = PE.v55.enter(true);
+    else if (which === "cove" && PE.v56 && PE.v56.enter) ok = PE.v56.enter(true);
+    if (ok === false) {
+      kingdomHandoff = null;
+      restoreHome();
+      const d = dock();
+      if (PE.princess) PE.princess.position.set(d.x, 0.1, d.z);
+    }
   }
 
   function checkRiverEnd(pose) {
     if (!isActive || !pose) return;
     if (saveBag().frost && Math.hypot(pose.x - FROST_GATE.x, pose.z - FROST_GATE.z) < 5.8) {
-      leaveToKingdom("frostmere");
+      if (!canAffordKingdomGate("frostmere")) clampRiverEndPoor("frostmere");
+      else leaveToKingdom("frostmere");
       return;
     }
     if (saveBag().cove && river && river.basin && Math.hypot(pose.x - COVE_DOCK.x, pose.z - COVE_DOCK.z) < 5.5) {
-      leaveToKingdom("cove");
+      if (!canAffordKingdomGate("cove")) clampRiverEndPoor("cove");
+      else leaveToKingdom("cove");
     }
   }
 
-  function isCamClear(cx, cy, cz, pose, tx, tz) {
+  function isCamClear(cx, cy, cz, pose, tx, tz, look) {
     if (!camColliders.length) return true;
-    const aim = new THREE.Vector3(pose.x, 1.25, pose.z);
-    const cand = new THREE.Vector3(cx, cy, cz);
-    const dir = cand.clone().sub(aim);
-    const dist = dir.length();
+    _vAim.set(pose.x, 1.25, pose.z);
+    _vCand.set(cx, cy, cz);
+    _vDir.copy(_vCand).sub(_vAim);
+    const dist = _vDir.length();
     if (dist < 0.2) return false;
-    dir.divideScalar(dist);
+    _vDir.divideScalar(dist);
+    _vNegDir.copy(_vDir).negate();
     const noop = function () {};
     for (let i = 0; i < camColliders.length; i++) {
       const m = camColliders[i];
@@ -1309,35 +1419,55 @@
     try {
       camRay.near = 0.05;
       camRay.far = dist + 0.55;
-      camRay.set(aim, dir);
-      if (camRay.intersectObjects(camColliders, false).length) {
+      camRay.set(_vAim, _vDir);
+      _rayHits.length = 0;
+      if (camRay.intersectObjects(camColliders, false, _rayHits).length) {
         blocked = true;
       } else {
-        camRay.set(cand, dir.clone().negate());
-        if (camRay.intersectObjects(camColliders, false).length) {
+        camRay.set(_vCand, _vNegDir);
+        _rayHits.length = 0;
+        if (camRay.intersectObjects(camColliders, false, _rayHits).length) {
           blocked = true;
         } else {
           // Never sit under a bridge deck
           camRay.far = 8.3;
-          camRay.set(new THREE.Vector3(cx, cy + 8, cz), new THREE.Vector3(0, -1, 0));
-          const downHits = camRay.intersectObjects(camColliders, false);
-          if (downHits.some((h) => h.object.name === "v63-bridge-garden" || h.object.name === "v63-bridge-abut")) {
-            blocked = true;
-          } else {
+          _vDownStart.set(cx, cy + 8, cz);
+          camRay.set(_vDownStart, _vDownDir);
+          _rayHits.length = 0;
+          camRay.intersectObjects(camColliders, false, _rayHits);
+          for (let j = 0; j < _rayHits.length; j++) {
+            const nm = _rayHits[j].object.name;
+            if (nm === "v63-bridge-garden" || nm === "v63-bridge-abut") {
+              blocked = true;
+              break;
+            }
+          }
+          if (!blocked) {
             // Lateral / fore-aft clearance margin
             camRay.far = 0.75;
-            const dirs = [
-              new THREE.Vector3(tx, 0, tz),
-              new THREE.Vector3(-tx, 0, -tz),
-              new THREE.Vector3(-tz, 0, tx),
-              new THREE.Vector3(tz, 0, -tx)
-            ];
-            for (let j = 0; j < dirs.length; j++) {
-              camRay.set(cand, dirs[j]);
-              if (camRay.intersectObjects(camColliders, false).length) {
+            _vClearDirs[0].set(tx, 0, tz);
+            _vClearDirs[1].set(-tx, 0, -tz);
+            _vClearDirs[2].set(-tz, 0, tx);
+            _vClearDirs[3].set(tz, 0, -tx);
+            for (let j = 0; j < 4; j++) {
+              camRay.set(_vCand, _vClearDirs[j]);
+              _rayHits.length = 0;
+              if (camRay.intersectObjects(camColliders, false, _rayHits).length) {
                 blocked = true;
                 break;
               }
+            }
+          }
+          if (!blocked && look) {
+            // P1: Down-forward near-lens check (~15 deg down, 3 m long)
+            camRay.far = 3.0;
+            _vDownFwd.set(look.x - cx, look.y - cy, look.z - cz).normalize();
+            _vDownFwd.y -= 0.27;
+            _vDownFwd.normalize();
+            camRay.set(_vCand, _vDownFwd);
+            _rayHits.length = 0;
+            if (camRay.intersectObjects(camColliders, false, _rayHits).length) {
+              blocked = true;
             }
           }
         }
@@ -1346,6 +1476,28 @@
       for (let i = 0; i < camColliders.length; i++) camColliders[i].raycast = noop;
     }
     return !blocked;
+  }
+
+  function isCamFramed(cx, cy, cz, look, pose) {
+    if (!PE.camera || !pose) return true;
+    _savedCamPos.copy(PE.camera.position);
+    _savedCamQuat.copy(PE.camera.quaternion);
+    PE.camera.position.set(cx, cy, cz);
+    THREE.Object3D.prototype.lookAt.call(PE.camera, look.x, look.y, look.z);
+    PE.camera.updateMatrixWorld(true);
+    PE.camera.matrixWorldInverse.copy(PE.camera.matrixWorld).invert();
+    const baseY = PE.princess ? PE.princess.position.y : 0.45;
+    _vProjCrown.set(pose.x, baseY + 1.85, pose.z).project(PE.camera);
+    _vProjFeet.set(pose.x, baseY + 0.35, pose.z).project(PE.camera);
+    _vProjHull.set(pose.x, 0.15, pose.z).project(PE.camera);
+    PE.camera.position.copy(_savedCamPos);
+    PE.camera.quaternion.copy(_savedCamQuat);
+    PE.camera.updateMatrixWorld(true);
+    if (_vProjCrown.z < -1 || _vProjCrown.z > 1 || _vProjHull.z < -1 || _vProjHull.z > 1) return false;
+    if (_vProjCrown.y > 0.85 || _vProjCrown.y < -0.85) return false;
+    if (_vProjHull.y > 0.85 || _vProjHull.y < -0.85) return false;
+    const pHeight = Math.abs(_vProjCrown.y - _vProjFeet.y) * 0.5;
+    return pHeight <= 0.45;
   }
 
   function updateChaseCamera(pose, speed, dt) {
@@ -1375,16 +1527,25 @@
     let cx = cam.v54lag.x;
     let cy = Math.max(floorY, cam.v54lag.y);
     let cz = cam.v54lag.z;
-    if (!isCamClear(cx, cy, cz, pose, tx, tz)) {
+    if (!isCamClear(cx, cy, cz, pose, tx, tz, look) || !isCamFramed(cx, cy, cz, look, pose)) {
       const cands = [
+        [10.2, 3.2, 1.0],
+        [9.0, 4.0, 0.5],
+        [8.0, 4.8, 0],
+        [8.0, 3.2, 2.2],
+        [8.0, 3.2, -2.2],
+        [7.2, 4.2, 1.8],
+        [7.2, 4.2, -1.8],
         [8.8, 2.35, 0.5],
         [7.4, 2.4, 0.2],
         [6.2, 2.45, 0],
         [5.0, 2.5, 0],
         [4.0, 2.35, 0],
-        [3.2, 2.2, 0],
-        [6.0, 3.2, 0]
+        [6.0, 3.2, 0],
+        [3.2, 2.2, 0]
       ];
+      let firstClear = null;
+      let picked = null;
       for (let i = 0; i < cands.length; i++) {
         const b = cands[i][0];
         const yOff = cands[i][1];
@@ -1392,12 +1553,19 @@
         const nx = pose.x - tx * b - tz * (side * sMul);
         const ny = Math.max(floorY, yOff);
         const nz = pose.z - tz * b + tx * (side * sMul);
-        if (isCamClear(nx, ny, nz, pose, tx, tz)) {
-          cx = nx;
-          cy = ny;
-          cz = nz;
-          break;
+        if (isCamClear(nx, ny, nz, pose, tx, tz, look)) {
+          if (!firstClear) firstClear = [nx, ny, nz];
+          if (isCamFramed(nx, ny, nz, look, pose)) {
+            picked = [nx, ny, nz];
+            break;
+          }
         }
+      }
+      const chosen = picked || firstClear;
+      if (chosen) {
+        cx = chosen[0];
+        cy = chosen[1];
+        cz = chosen[2];
       }
     }
     PE.camera.position.set(cx, cy, cz);
@@ -1738,6 +1906,11 @@
       if (kingdomHandoff && !kingdomHandoff.entered) {
         if ((kingdomHandoff.target === "frostmere" && w55 === "frostmere") || (kingdomHandoff.target === "cove" && w56 === "cove")) {
           kingdomHandoff.entered = true;
+        } else if (performance.now() - kingdomHandoff.startedAt > 2000) {
+          kingdomHandoff = null;
+          restoreHome();
+          const d = dock();
+          if (PE.princess) PE.princess.position.set(d.x, 0.1, d.z);
         }
       } else if (w55 === "home" && w56 === "home" && w57 === "home") {
         restoreHome();
