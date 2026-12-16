@@ -202,3 +202,9 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - JS heap cannot drop significantly during the ride (~85.3 MB in ride vs ~95.1–96.7 MB after return) because `parked[]` retains the JS scene-graph objects for `restoreHome()`; across 5 `enter()`/`exit()` loops, JS heap stays flat (**95.1 -> 96.7 MB**, +1.7%, limit <= 105%) and GPU geometries stay flat (**2,093** across all 5 loops, +0).
 - Three home RAF loops (`v55.js` `homeGateMesh`, `v57.js` `homeGateMesh`, and `fixes.js` `dogRef` re-attach) will re-create `v55-home-gate`, `v57-home-gate`, or re-add `v34-biscuit` into `PE.scene` while home is parked unless guarded on `!PE.v63.swan.active()`; leaving them unguarded adds ~58–85 meshes and ~59 geometries on every `exit()`.
 - After `restoreHome()` on `exit()`, Three.js only re-uploads geometries inside the active camera frustum unless a synchronous wide-angle pre-warm render runs behind the fade curtain; doing a 1-frame pre-warm restores >= 90% of home GPU geometries immediately.
+
+## Princess v6.3 Stream 1 review lessons (2026-12-16)
+- A "parked" flag must follow the real parked state. If a restore can run during a handoff gap, check that the destination was entered before treating "all home" as a return. Test river-end trips, not only dock exits.
+- A camera clamp keyed to fixed `u` windows fails when the camera trails the boat. Test the camera against the actual bridge and wall meshes.
+- Do not change the chase framing for the whole ride to fix a few spots.
+- Run the full check before reporting, or say exactly why you could not. Answer every numbered item, including ones you think are not yours (item 6).

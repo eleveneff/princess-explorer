@@ -18,6 +18,9 @@
   let rideWorld = null;
   let parked = null;
   let homeParkedForKingdom = false;
+  let kingdomHandoff = null;
+  let camColliders = [];
+  const camRay = new THREE.Raycaster();
   let prevShadow = null;
   let prevFog = null;
   let prevBg = null;
@@ -222,11 +225,23 @@
 
   function restoreHome() {
     if (!parked) return;
+    const gateNames = new Set(["v34-gatehouse", "v55-home-gate", "v55-gate-ring", "v57-home-gate"]);
+    const seen = new Set();
+    PE.scene.children.slice().forEach((c) => {
+      if (c && gateNames.has(c.name)) {
+        if (seen.has(c.name)) PE.scene.remove(c);
+        else seen.add(c.name);
+      }
+    });
     parked.forEach((o) => {
-      if (o && o.parent !== PE.scene) PE.scene.add(o);
+      if (!o) return;
+      if (gateNames.has(o.name) && seen.has(o.name)) return;
+      if (o.parent !== PE.scene) PE.scene.add(o);
+      if (gateNames.has(o.name)) seen.add(o.name);
     });
     parked = null;
     homeParkedForKingdom = false;
+    kingdomHandoff = null;
   }
 
   function endBoats() {
@@ -952,8 +967,29 @@
     guide.renderOrder = 5;
     root.add(guide);
 
-    // Disable raycasting on ride world props
-    root.traverse((o) => { if (o.raycast) o.raycast = function () {}; });
+    // Collect camera clearance colliders and disable pointer raycasting on ride world props
+    const colliderNames = new Set([
+      "v63-bridge-garden",
+      "v63-bridge-abut",
+      "v63-castle-skyline",
+      "v63-bank-trunks",
+      "v63-bank-crowns",
+      "v63-bank-rocks",
+      "v63-lock-frost",
+      "v63-lock-cove",
+      "v63-lock-sign-frost",
+      "v63-lock-sign-cove",
+      "v63-frost-sign",
+      "v63-cove-sign"
+    ]);
+    camColliders = [];
+    root.traverse((o) => {
+      if ((o.isMesh || o.isInstancedMesh) && colliderNames.has(o.name)) {
+        o.userData.v63Ray = o.raycast;
+        camColliders.push(o);
+      }
+      if (o.raycast) o.raycast = function () {};
+    });
     return root;
   }
 
@@ -1213,6 +1249,7 @@
     }
     rideWorld = null;
     rideSwan = null;
+    camColliders = [];
     goods = [];
     hazards = [];
     popPool = [];
@@ -1223,6 +1260,7 @@
     river = null;
     isActive = false;
     homeParkedForKingdom = true;
+    kingdomHandoff = { target: which === "frostmere" ? "frostmere" : "cove", entered: false };
     note("");
     if (savedPrincessScale != null && PE.princess) {
       PE.princess.scale.setScalar(savedPrincessScale);
@@ -1254,12 +1292,68 @@
     }
   }
 
+  function isCamClear(cx, cy, cz, pose, tx, tz) {
+    if (!camColliders.length) return true;
+    const aim = new THREE.Vector3(pose.x, 1.25, pose.z);
+    const cand = new THREE.Vector3(cx, cy, cz);
+    const dir = cand.clone().sub(aim);
+    const dist = dir.length();
+    if (dist < 0.2) return false;
+    dir.divideScalar(dist);
+    const noop = function () {};
+    for (let i = 0; i < camColliders.length; i++) {
+      const m = camColliders[i];
+      if (m.userData.v63Ray) m.raycast = m.userData.v63Ray;
+    }
+    let blocked = false;
+    try {
+      camRay.near = 0.05;
+      camRay.far = dist + 0.55;
+      camRay.set(aim, dir);
+      if (camRay.intersectObjects(camColliders, false).length) {
+        blocked = true;
+      } else {
+        camRay.set(cand, dir.clone().negate());
+        if (camRay.intersectObjects(camColliders, false).length) {
+          blocked = true;
+        } else {
+          // Never sit under a bridge deck
+          camRay.far = 8.3;
+          camRay.set(new THREE.Vector3(cx, cy + 8, cz), new THREE.Vector3(0, -1, 0));
+          const downHits = camRay.intersectObjects(camColliders, false);
+          if (downHits.some((h) => h.object.name === "v63-bridge-garden" || h.object.name === "v63-bridge-abut")) {
+            blocked = true;
+          } else {
+            // Lateral / fore-aft clearance margin
+            camRay.far = 0.75;
+            const dirs = [
+              new THREE.Vector3(tx, 0, tz),
+              new THREE.Vector3(-tx, 0, -tz),
+              new THREE.Vector3(-tz, 0, tx),
+              new THREE.Vector3(tz, 0, -tx)
+            ];
+            for (let j = 0; j < dirs.length; j++) {
+              camRay.set(cand, dirs[j]);
+              if (camRay.intersectObjects(camColliders, false).length) {
+                blocked = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+    } finally {
+      for (let i = 0; i < camColliders.length; i++) camColliders[i].raycast = noop;
+    }
+    return !blocked;
+  }
+
   function updateChaseCamera(pose, speed, dt) {
     if (!PE.camera || !pose) return;
     const step = dt || 0.016;
     const t = Math.max(0, Math.min(1, Math.abs(speed) / CRUISE));
-    const back = 8.4;
-    const lift = 1.6;
+    const back = 10.2;
+    const lift = 2.25;
     const ahead = 6.5;
     const floorY = 1.15;
     const cam = PE.camera.userData;
@@ -1270,7 +1364,7 @@
     cam.v54yaw += dy * (1 - Math.exp(-2.4 * step));
     const tx = Math.sin(cam.v54yaw);
     const tz = Math.cos(cam.v54yaw);
-    const side = 0.6;
+    const side = 2.0;
     const want = { x: pose.x - tx * back - tz * side, y: lift, z: pose.z - tz * back + tx * side };
     const look = { x: pose.x + tx * ahead, y: 1.45, z: pose.z + tz * ahead };
     if (!cam.v54lag) cam.v54lag = { x: want.x, y: want.y, z: want.z };
@@ -1279,29 +1373,35 @@
     cam.v54lag.y += (want.y - cam.v54lag.y) * k;
     cam.v54lag.z += (want.z - cam.v54lag.z) * k;
     let cx = cam.v54lag.x;
-    let cy = cam.v54lag.y;
+    let cy = Math.max(floorY, cam.v54lag.y);
     let cz = cam.v54lag.z;
-    [0.18, 0.5, 0.76].forEach((bu) => {
-      const bs = sampleAt(bu);
-      const dx = cx - bs.x;
-      const dz = cz - bs.z;
-      const along = dx * bs.tx + dz * bs.tz;
-      if (Math.abs(along) < 2.2) {
-        let across = dx * bs.nx + dz * bs.nz;
-        if (Math.abs(across) > 2.2) {
-          across = Math.max(-2.2, Math.min(2.2, across));
-          cx = bs.x + bs.tx * along + bs.nx * across;
-          cz = bs.z + bs.tz * along + bs.nz * across;
+    if (!isCamClear(cx, cy, cz, pose, tx, tz)) {
+      const cands = [
+        [8.8, 2.35, 0.5],
+        [7.4, 2.4, 0.2],
+        [6.2, 2.45, 0],
+        [5.0, 2.5, 0],
+        [4.0, 2.35, 0],
+        [3.2, 2.2, 0],
+        [6.0, 3.2, 0]
+      ];
+      for (let i = 0; i < cands.length; i++) {
+        const b = cands[i][0];
+        const yOff = cands[i][1];
+        const sMul = cands[i][2];
+        const nx = pose.x - tx * b - tz * (side * sMul);
+        const ny = Math.max(floorY, yOff);
+        const nz = pose.z - tz * b + tx * (side * sMul);
+        if (isCamClear(nx, ny, nz, pose, tx, tz)) {
+          cx = nx;
+          cy = ny;
+          cz = nz;
+          break;
         }
-        cy = Math.min(cy, 1.5);
       }
-    });
-    if (cy < floorY) cy = floorY;
-    cam.v54lag.x = cx;
-    cam.v54lag.y = cy;
-    cam.v54lag.z = cz;
+    }
     PE.camera.position.set(cx, cy, cz);
-    PE.camera.lookAt(look.x, look.y, look.z);
+    THREE.Object3D.prototype.lookAt.call(PE.camera, look.x, look.y, look.z);
     if (!cam.v54fov) cam.v54fov = PE.camera.fov;
     const fov = cam.v54fov + t * 6;
     if (Math.abs(PE.camera.fov - fov) > 0.25) {
@@ -1475,6 +1575,7 @@
       rideWorld = null;
     }
     rideSwan = null;
+    camColliders = [];
     goods = [];
     hazards = [];
     popPool = [];
@@ -1634,7 +1735,11 @@
       const w55 = PE.v55 && PE.v55.world ? PE.v55.world() : "home";
       const w56 = PE.v56 && PE.v56.world ? PE.v56.world() : "home";
       const w57 = PE.v57 && PE.v57.world ? PE.v57.world() : "home";
-      if (w55 === "home" && w56 === "home" && w57 === "home") {
+      if (kingdomHandoff && !kingdomHandoff.entered) {
+        if ((kingdomHandoff.target === "frostmere" && w55 === "frostmere") || (kingdomHandoff.target === "cove" && w56 === "cove")) {
+          kingdomHandoff.entered = true;
+        }
+      } else if (w55 === "home" && w56 === "home" && w57 === "home") {
         restoreHome();
       }
     }
