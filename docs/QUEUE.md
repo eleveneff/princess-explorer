@@ -11,3 +11,6 @@ Rule (John, Dec 15, 2026): one work stream per game. Only the **top** stream is 
 
 Round brief: [ROUND_v63.md](ROUND_v63.md). Streams 1-3 together are the v6.3 release; the live site changes only with John's OK.
 Pipeline set up Dec 15, 2026 (Kiwi). The baseline guards in specs/princess-pipeline-baseline.json are accepted and block.
+
+## Stream 2 backlog (carried from v6.3a)
+- P1 leftover from r4: the down-forward camera ray never sees v63-guide or the pickups, because the ride builder disables raycast on every ride mesh except the named colliders. Add them to colliderNames (or hide ride props within ~2.5 m of the camera) so the dark triangle at u 0.42 and the pink ball at u 0.76 leave the bottom centre of the frame.
