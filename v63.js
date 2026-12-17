@@ -612,6 +612,15 @@
     root.add(mesh);
   }
 
+  function minRiverDist(x, z) {
+    let best = 1e9;
+    for (let i = 0; i < samples.length; i += 2) {
+      const d = Math.hypot(x - samples[i].x, z - samples[i].z);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
   function buildBanksDressing(root) {
     // Low-draw instanced trees and rocks along the river corridor
     const treeSpots = [];
@@ -619,11 +628,27 @@
     for (let i = 1; i < samples.length - 1; i += 2) {
       const s = samples[i];
       const sideSign = i % 4 === 0 ? 1 : -1;
-      const distOut = 9.5 + ((i * 7) % 14);
+      const distOut = 9.2 + ((i * 7) % 14);
       const tx = s.x + s.nx * sideSign * distOut;
       const tz = s.z + s.nz * sideSign * distOut;
-      if (Math.hypot(tx, tz + 1) > 13 && Math.hypot(tx - BASIN.x, tz - BASIN.z) > 11) {
+      if (
+        Math.hypot(tx, tz + 1) > 13 &&
+        Math.hypot(tx - BASIN.x, tz - BASIN.z) > 12 &&
+        minRiverDist(tx, tz) > HALF + 5.2
+      ) {
         treeSpots.push({ x: tx, z: tz, sc: 0.85 + ((i * 3) % 5) * 0.12 });
+      }
+      // Second outer tree row for lush valley framing
+      const distOut2 = 16.5 + ((i * 11) % 16);
+      const tx2 = s.x - s.nx * sideSign * distOut2;
+      const tz2 = s.z - s.nz * sideSign * distOut2;
+      if (
+        i % 4 === 1 &&
+        Math.hypot(tx2, tz2 + 1) > 15 &&
+        Math.hypot(tx2 - BASIN.x, tz2 - BASIN.z) > 14 &&
+        minRiverDist(tx2, tz2) > HALF + 6.5
+      ) {
+        treeSpots.push({ x: tx2, z: tz2, sc: 1.05 + ((i * 5) % 4) * 0.14 });
       }
       if (i % 3 === 0) {
         const rSide = -sideSign;
@@ -644,9 +669,15 @@
       );
       const crowns = new THREE.InstancedMesh(
         new THREE.ConeGeometry(1.35, 3.0, 7),
-        new THREE.MeshLambertMaterial({ color: "#4aa654" }),
+        new THREE.MeshLambertMaterial({ color: "#44a852" }),
         treeSpots.length
       );
+      const treeColors = [
+        new THREE.Color("#3f9a4b"),
+        new THREE.Color("#52b257"),
+        new THREE.Color("#69c25b"),
+        new THREE.Color("#48a860")
+      ];
       treeSpots.forEach((t, i) => {
         dummy.position.set(t.x, 1.1 * t.sc, t.z);
         dummy.rotation.set(0, i * 0.7, 0);
@@ -683,6 +714,236 @@
       rocksMesh.name = "v63-bank-rocks";
       root.add(rocksMesh);
     }
+
+    // Riverbank cattails / reeds (2 instanced draws)
+    const reedSpots = [];
+    for (let i = 2; i < samples.length - 2; i++) {
+      const s = samples[i];
+      for (let side = -1; side <= 1; side += 2) {
+        if ((i + (side > 0 ? 1 : 0)) % 2 !== 0) continue;
+        const rOff = HALF + 0.55 + ((i * 13 + side * 3) % 7) * 0.14;
+        const rx = s.x + s.nx * side * rOff;
+        const rz = s.z + s.nz * side * rOff;
+        if (Math.hypot(rx - BASIN.x, rz - BASIN.z) < BASIN.r + 1.2) continue;
+        if (Math.hypot(rx - FROST_GATE.x, rz - FROST_GATE.z) < 5.5) continue;
+        const h = 0.95 + ((i * 7 + side) % 5) * 0.16;
+        reedSpots.push({ x: rx, z: rz, h, tilt: ((i * 3) % 5 - 2) * 0.08, yaw: i * 1.3 });
+      }
+    }
+    if (reedSpots.length) {
+      const stalks = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.035, 0.055, 1.0, 5),
+        new THREE.MeshLambertMaterial({ color: "#5f8f43" }),
+        reedSpots.length
+      );
+      const tips = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.075, 0.07, 0.34, 6),
+        new THREE.MeshLambertMaterial({ color: "#7a4b2a" }),
+        reedSpots.length
+      );
+      reedSpots.forEach((r, i) => {
+        dummy.position.set(r.x, 0.5 * r.h, r.z);
+        dummy.rotation.set(r.tilt, r.yaw, -r.tilt * 0.6);
+        dummy.scale.set(1, r.h, 1);
+        dummy.updateMatrix();
+        stalks.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(r.x, r.h * 0.96, r.z);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        tips.setMatrixAt(i, dummy.matrix);
+      });
+      stalks.instanceMatrix.needsUpdate = true;
+      tips.instanceMatrix.needsUpdate = true;
+      stalks.name = "v63-bank-reeds";
+      tips.name = "v63-bank-reed-tips";
+      root.add(stalks, tips);
+    }
+
+    // Pastel wildflower meadow clusters (1 instanced draw with instanceColor)
+    const flowerSpots = [];
+    for (let i = 1; i < samples.length - 1; i++) {
+      const s = samples[i];
+      for (let k = 0; k < 2; k++) {
+        const side = (i + k) % 2 === 0 ? 1 : -1;
+        const fOff = HALF + 1.4 + ((i * 5 + k * 9) % 10) * 0.65;
+        const fx = s.x + s.nx * side * fOff;
+        const fz = s.z + s.nz * side * fOff;
+        if (Math.hypot(fx - BASIN.x, fz - BASIN.z) < BASIN.r + 1.5 || minRiverDist(fx, fz) < HALF + 1.1) continue;
+        flowerSpots.push({ x: fx, z: fz, sc: 0.7 + ((i * 3 + k) % 4) * 0.22, ci: (i + k * 2) % 5 });
+      }
+    }
+    if (flowerSpots.length) {
+      const flowers = new THREE.InstancedMesh(
+        new THREE.DodecahedronGeometry(0.24, 0),
+        new THREE.MeshBasicMaterial({ color: "#ff90c2" }),
+        flowerSpots.length
+      );
+      const pal = [
+        new THREE.Color("#ff9ec7"),
+        new THREE.Color("#ffe066"),
+        new THREE.Color("#c4a7ff"),
+        new THREE.Color("#9ad7ff"),
+        new THREE.Color("#fff9f0")
+      ];
+      flowerSpots.forEach((f, i) => {
+        dummy.position.set(f.x, 0.22 * f.sc, f.z);
+        dummy.rotation.set(0, i * 0.9, 0);
+        dummy.scale.set(f.sc * 1.15, f.sc * 0.7, f.sc * 1.15);
+        dummy.updateMatrix();
+        flowers.setMatrixAt(i, dummy.matrix);
+      });
+      flowers.instanceMatrix.needsUpdate = true;
+      flowers.name = "v63-bank-flowers";
+      root.add(flowers);
+    }
+
+    // Warm cozy riverbank lanterns (2 instanced draws)
+    const lanternSpots = [];
+    for (let i = 4; i < samples.length - 3; i += 7) {
+      const s = samples[i];
+      const side = (i % 2 === 0) ? 1 : -1;
+      const lx = s.x + s.nx * side * (HALF + 1.65);
+      const lz = s.z + s.nz * side * (HALF + 1.65);
+      if (Math.hypot(lx - BASIN.x, lz - BASIN.z) < BASIN.r + 1.5) continue;
+      lanternSpots.push({ x: lx, z: lz });
+    }
+    if (lanternSpots.length) {
+      const posts = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.06, 0.085, 2.0, 6),
+        new THREE.MeshLambertMaterial({ color: "#6e4c30" }),
+        lanternSpots.length
+      );
+      const glows = new THREE.InstancedMesh(
+        new THREE.OctahedronGeometry(0.24, 0),
+        new THREE.MeshBasicMaterial({ color: "#ffe28a" }),
+        lanternSpots.length
+      );
+      lanternSpots.forEach((l, i) => {
+        dummy.position.set(l.x, 1.0, l.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        posts.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(l.x, 2.18, l.z);
+        dummy.rotation.set(0, Math.PI * 0.25, 0);
+        dummy.scale.set(1, 1.15, 1);
+        dummy.updateMatrix();
+        glows.setMatrixAt(i, dummy.matrix);
+      });
+      posts.instanceMatrix.needsUpdate = true;
+      glows.instanceMatrix.needsUpdate = true;
+      posts.name = "v63-lantern-posts";
+      glows.name = "v63-lantern-glow";
+      root.add(posts, glows);
+    }
+
+    // Gentle distant rolling hill ring (1 instanced draw)
+    const hillCount = 26;
+    const hills = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      new THREE.MeshLambertMaterial({ color: "#6ec06b" }),
+      hillCount
+    );
+    const hillPalette = [
+      new THREE.Color("#7bc46b"),
+      new THREE.Color("#6bb36f"),
+      new THREE.Color("#88cc7a"),
+      new THREE.Color("#7ebfb3")
+    ];
+    for (let i = 0; i < hillCount; i++) {
+      const a = (i / hillCount) * Math.PI * 2;
+      const dist = 108 + (i % 3) * 18;
+      const sx = 18 + (i % 4) * 5;
+      const sy = 9 + ((i * 7) % 5) * 2.8;
+      dummy.position.set(Math.cos(a) * dist, -0.5, Math.sin(a) * dist);
+      dummy.rotation.set(0, a, 0);
+      dummy.scale.set(sx, sy, sx * 0.8);
+      dummy.updateMatrix();
+      hills.setMatrixAt(i, dummy.matrix);
+    }
+    hills.instanceMatrix.needsUpdate = true;
+    hills.name = "v63-hills";
+    root.add(hills);
+
+    // Soft drifting low-poly clouds (1 instanced draw)
+    const cloudCount = 16;
+    const clouds = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 8, 6),
+      new THREE.MeshBasicMaterial({ color: "#f6fbff", transparent: true, opacity: 0.86, depthWrite: false }),
+      cloudCount
+    );
+    const cloudMeta = [];
+    for (let i = 0; i < cloudCount; i++) {
+      const a = (i / cloudCount) * Math.PI * 2;
+      const r = 55 + (i % 3) * 28;
+      const cx = Math.cos(a) * r;
+      const cz = Math.sin(a) * r;
+      const cy = 22 + (i % 4) * 3.5;
+      const sx = 6.5 + (i % 3) * 2.6;
+      const sy = 1.9 + (i % 2) * 0.6;
+      const sz = 4.2 + (i % 3) * 1.4;
+      cloudMeta.push({ x: cx, y: cy, z: cz, sx, sy, sz, speed: 0.35 + (i % 3) * 0.14 });
+      dummy.position.set(cx, cy, cz);
+      dummy.rotation.set(0, a * 0.5, 0);
+      dummy.scale.set(sx, sy, sz);
+      dummy.updateMatrix();
+      clouds.setMatrixAt(i, dummy.matrix);
+    }
+    clouds.instanceMatrix.needsUpdate = true;
+    clouds.name = "v63-clouds";
+    clouds.userData.cloudMeta = cloudMeta;
+    root.add(clouds);
+
+    // Frostmere ice crystal spires framing upstream gate (1 instanced draw)
+    const spireOffsets = [
+      [-5.5, -1.5, 3.6], [-4.2, -3.2, 2.5], [5.2, -2.0, 3.4], [4.0, -3.6, 2.2],
+      [-6.5, 1.5, 2.4], [6.2, 1.0, 2.6]
+    ];
+    const iceSpires = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(0.85, 1.0, 5),
+      new THREE.MeshLambertMaterial({ color: "#b7ecff" }),
+      spireOffsets.length
+    );
+    spireOffsets.forEach((sp, i) => {
+      dummy.position.set(FROST_GATE.x + sp[0], sp[2] * 0.5, FROST_GATE.z + sp[1]);
+      dummy.rotation.set(0.06 * (i % 2 ? 1 : -1), i * 1.1, 0.08 * (i % 3 - 1));
+      dummy.scale.set(0.9 + (i % 2) * 0.25, sp[2], 0.9 + (i % 2) * 0.25);
+      dummy.updateMatrix();
+      iceSpires.setMatrixAt(i, dummy.matrix);
+    });
+    iceSpires.instanceMatrix.needsUpdate = true;
+    iceSpires.name = "v63-ice-spires";
+    root.add(iceSpires);
+
+    // Coral Cove warm coral pillars framing downstream basin (1 instanced draw)
+    const coralOffsets = [];
+    for (let i = 0; i < 6; i++) {
+      const a = 0.4 + (i / 6) * (Math.PI * 1.35);
+      coralOffsets.push({
+        x: BASIN.x + Math.cos(a) * (BASIN.r + 3.6),
+        z: BASIN.z + Math.sin(a) * (BASIN.r + 3.6),
+        h: 1.4 + (i % 3) * 0.55,
+        ci: i % 3
+      });
+    }
+    const corals = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.28, 0.52, 1.0, 6),
+      new THREE.MeshLambertMaterial({ color: "#ff85a2" }),
+      coralOffsets.length
+    );
+    const coralPal = [new THREE.Color("#ff8fa3"), new THREE.Color("#ffb38a"), new THREE.Color("#ff6f91")];
+    coralOffsets.forEach((c, i) => {
+      dummy.position.set(c.x, c.h * 0.5, c.z);
+      dummy.rotation.set(0.08, i * 0.9, -0.06);
+      dummy.scale.set(1, c.h, 1);
+      dummy.updateMatrix();
+      corals.setMatrixAt(i, dummy.matrix);
+    });
+    corals.instanceMatrix.needsUpdate = true;
+    corals.name = "v63-coral-pillars";
+    root.add(corals);
   }
 
   let lilyCache = null;
@@ -1027,6 +1288,61 @@
     guide.rotation.x = Math.PI / 2;
     guide.renderOrder = 5;
     root.add(guide);
+
+    // Expanding concentric wake ripple rings (1 shared geo/mat -> animated in updateWake)
+    const wakeRingGeo = new THREE.RingGeometry(0.85, 1.08, 20);
+    wakeRingGeo.rotateX(-Math.PI / 2);
+    const wakeRings = [];
+    for (let i = 0; i < 3; i++) {
+      const rm = new THREE.MeshBasicMaterial({
+        color: "#e6f8ff",
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const rMesh = new THREE.Mesh(wakeRingGeo, rm);
+      rMesh.name = "v63-wake-ring-" + i;
+      rMesh.renderOrder = 4;
+      rMesh.visible = false;
+      root.add(rMesh);
+      wakeRings.push(rMesh);
+    }
+    root.userData.wakeRings = wakeRings;
+
+    // Gentle sunlight sparkles along the river (reuses foamTex -> 0 new textures)
+    const sparkCount = 48;
+    const sparkPos = new Float32Array(sparkCount * 3);
+    const sparkBaseY = new Float32Array(sparkCount);
+    for (let i = 0; i < sparkCount; i++) {
+      const si = Math.min(samples.length - 1, Math.floor((i / sparkCount) * samples.length));
+      const s = samples[si];
+      const lat = (((i * 37) % 100) / 100 - 0.5) * (HALF * 1.65);
+      sparkPos[i * 3] = s.x + s.nx * lat;
+      sparkBaseY[i] = 0.28 + (i % 3) * 0.08;
+      sparkPos[i * 3 + 1] = sparkBaseY[i];
+      sparkPos[i * 3 + 2] = s.z + s.nz * lat;
+    }
+    const sparkGeo = new THREE.BufferGeometry();
+    sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
+    const sparkles = new THREE.Points(
+      sparkGeo,
+      new THREE.PointsMaterial({
+        map: foamTex,
+        color: "#fffbe0",
+        size: 0.72,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        sizeAttenuation: true,
+        alphaTest: 0.08
+      })
+    );
+    sparkles.name = "v63-water-sparkles";
+    sparkles.renderOrder = 6;
+    sparkles.frustumCulled = false;
+    sparkles.userData.baseY = sparkBaseY;
+    root.add(sparkles);
 
     // Collect camera clearance colliders and disable pointer raycasting on ride world props
     const colliderNames = new Set([
@@ -1614,6 +1930,22 @@
     pos.needsUpdate = true;
     trail.geometry.computeBoundingSphere();
     trail.visible = trailPts.length > 1;
+
+    // Animated expanding wake ripple rings behind the swan
+    const wakeRings = rideWorld.userData.wakeRings;
+    if (wakeRings && wakeRings.length) {
+      const now = performance.now() / 1000;
+      for (let i = 0; i < wakeRings.length; i++) {
+        const ring = wakeRings[i];
+        const phase = (now * 0.55 + i / wakeRings.length) % 1;
+        ring.visible = true;
+        const back = 1.65 + phase * 3.1;
+        ring.position.set(pose.x - tx * back, 0.27, pose.z - tz * back);
+        const sc = 0.75 + phase * 2.15;
+        ring.scale.set(sc, 1, sc);
+        ring.material.opacity = (1 - phase) * 0.52;
+      }
+    }
   }
 
   function updateActiveVisuals() {
@@ -1676,6 +2008,13 @@
       const bar = rideWorld.getObjectByName("v63-lock-" + id);
       if (bar) bar.visible = !saveBag()[id];
     });
+
+    // Gentle sparkle shimmer (no allocations)
+    const sparkles = rideWorld.getObjectByName("v63-water-sparkles");
+    if (sparkles && sparkles.material) {
+      sparkles.material.opacity = 0.55 + Math.sin(t * 2.6) * 0.22;
+      sparkles.material.size = 0.65 + Math.sin(t * 3.3) * 0.14;
+    }
 
     if (PE.scene.fog) {
       PE.scene.fog.color.set("#c5e6fc");

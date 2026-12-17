@@ -216,3 +216,9 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Fix duplicates at their source (idempotent builders) instead of deduping later. If something must be removed, dispose it.
 - Never allocate in a per-frame function on the iPad target. Hoist the scratch objects.
 - Never judge goldens or budgets from a CPU-loaded machine: the adaptive tier changes what renders.
+
+## Princess v6.3 Swan Boat v4 review lessons (2026-12-17)
+- Rebase onto the current main and re-read what changed (v63.js replaced the swan entry).
+- Measure through the path the child actually uses (the dock button), not a debug entry point.
+- Show a visual improvement with a before/after pair from a camera where the change is visible.
+- Camera constants stay locked, even on old paths.
