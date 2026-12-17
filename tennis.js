@@ -74,34 +74,38 @@
     g.fillStyle = "#e7b89a";
     g.fillRect(70, 70, 580, 1140);
     const court = { x: 110, y: 120, w: 500, h: 1040 };
-    g.fillStyle = "#e08972";
+    g.fillStyle = "#cc6852";
     g.fillRect(court.x, court.y, court.w, court.h);
-    g.fillStyle = "#d97862";
+    g.fillStyle = "#c25c47";
     g.fillRect(court.x + 18, court.y + 18, court.w - 36, court.h - 36);
-    g.strokeStyle = "#fffaf4";
-    g.lineWidth = 8;
-    g.lineJoin = "round";
-    g.strokeRect(court.x, court.y, court.w, court.h);
     const alley = court.w * (4.5 / 36);
-    g.strokeRect(court.x + alley, court.y, court.w - alley * 2, court.h);
     const mid = court.y + court.h / 2;
-    g.beginPath();
-    g.moveTo(court.x, mid);
-    g.lineTo(court.x + court.w, mid);
-    g.stroke();
     const service = court.h * (21 / 78);
-    g.strokeRect(court.x + alley, mid - service, court.w - alley * 2, service * 2);
-    g.beginPath();
-    g.moveTo(court.x + court.w / 2, mid - service);
-    g.lineTo(court.x + court.w / 2, mid + service);
-    g.stroke();
-    g.lineWidth = 6;
-    g.beginPath();
-    g.moveTo(court.x + court.w / 2, court.y);
-    g.lineTo(court.x + court.w / 2, court.y + 28);
-    g.moveTo(court.x + court.w / 2, court.y + court.h);
-    g.lineTo(court.x + court.w / 2, court.y + court.h - 28);
-    g.stroke();
+    function drawCourtLines(color, wMain, wMark) {
+      g.strokeStyle = color;
+      g.lineWidth = wMain;
+      g.lineJoin = "round";
+      g.strokeRect(court.x, court.y, court.w, court.h);
+      g.strokeRect(court.x + alley, court.y, court.w - alley * 2, court.h);
+      g.beginPath();
+      g.moveTo(court.x, mid);
+      g.lineTo(court.x + court.w, mid);
+      g.stroke();
+      g.strokeRect(court.x + alley, mid - service, court.w - alley * 2, service * 2);
+      g.beginPath();
+      g.moveTo(court.x + court.w / 2, mid - service);
+      g.lineTo(court.x + court.w / 2, mid + service);
+      g.stroke();
+      g.lineWidth = wMark;
+      g.beginPath();
+      g.moveTo(court.x + court.w / 2, court.y);
+      g.lineTo(court.x + court.w / 2, court.y + 28);
+      g.moveTo(court.x + court.w / 2, court.y + court.h);
+      g.lineTo(court.x + court.w / 2, court.y + court.h - 28);
+      g.stroke();
+    }
+    drawCourtLines("rgba(104,42,28,0.42)", 14, 10);
+    drawCourtLines("#ffffff", 10, 7);
     for (let i = 0; i < 520; i++) {
       const x = (i * 47) % 720;
       const y = (i * 91) % 1280;
@@ -282,6 +286,41 @@
       if (o.geometry && o.geometry.type === "ConeGeometry" && o.geometry.parameters && o.geometry.parameters.radius < 0.45) o.visible = false;
     });
     window.PEMatch.placeBears(THREE, arena, "court");
+    // Cache bear-crowd meshes for gentle cheering bob on scored points (0 extra draws/tris)
+    arena.userData.cheerMeshes = [
+      arena.getObjectByName("v-tennis-crowd"),
+      arena.getObjectByName("v-match-faces"),
+      arena.getObjectByName("v-match-shirts"),
+      arena.getObjectByName("v-tennis-pennants")
+    ].filter(Boolean);
+    arena.userData.cheerBaseY = arena.userData.cheerMeshes.map((o) => o.position.y);
+
+    // Pooled golden power-shot impact ring & tiny sparkle starburst (~32 tris total, hidden when idle)
+    if (!arena.getObjectByName("v-tennis-impact-ring")) {
+      const impactRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.38, 0.56, 16),
+        new THREE.MeshBasicMaterial({ color: "#ffe066", transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })
+      );
+      impactRing.name = "v-tennis-impact-ring";
+      impactRing.visible = false;
+      impactRing.renderOrder = 10;
+      arena.add(impactRing);
+
+      const spPos = new Float32Array([
+        0.55, 0, 0,  -0.55, 0, 0,  0, 0.55, 0,  0, -0.55, 0,
+        0.38, 0.38, 0,  -0.38, 0.38, 0,  0.38, -0.38, 0,  -0.38, -0.38, 0
+      ]);
+      const spGeo = new THREE.BufferGeometry();
+      spGeo.setAttribute("position", new THREE.BufferAttribute(spPos, 3));
+      const impactSparks = new THREE.Points(
+        spGeo,
+        new THREE.PointsMaterial({ color: "#fff29e", size: 0.28, transparent: true, opacity: 0.95, depthWrite: false, sizeAttenuation: true })
+      );
+      impactSparks.name = "v-tennis-impact-sparks";
+      impactSparks.visible = false;
+      impactSparks.renderOrder = 11;
+      arena.add(impactSparks);
+    }
   }
   function paintBar(m) {
     window.PEMatch.paintTennis(m);
@@ -413,6 +452,42 @@
         }
       }
       if (state.bSwing > 0) state.bSwing -= dt;
+      // Golden power-shot impact ring/sparkle animation
+      const fxArena = state.dyn && state.dyn.parent;
+      if (fxArena) {
+        const iRing = fxArena.getObjectByName("v-tennis-impact-ring");
+        const iSparks = fxArena.getObjectByName("v-tennis-impact-sparks");
+        if (state.impactT > 0) {
+          state.impactT = Math.max(0, state.impactT - dt);
+          const p = 1 - state.impactT / 0.38;
+          if (iRing) {
+            iRing.visible = state.impactT > 0;
+            iRing.scale.setScalar(0.75 + p * 1.45);
+            iRing.material.opacity = (1 - p) * 0.92;
+          }
+          if (iSparks) {
+            iSparks.visible = state.impactT > 0;
+            iSparks.scale.setScalar(0.8 + p * 1.65);
+            iSparks.material.opacity = (1 - p) * 0.95;
+          }
+        } else {
+          if (iRing) iRing.visible = false;
+          if (iSparks) iSparks.visible = false;
+        }
+        // Gentle bear-crowd cheering bob on scored points (0 extra draws/tris)
+        if (fxArena.userData.cheerMeshes && fxArena.userData.cheerBaseY) {
+          const cm = fxArena.userData.cheerMeshes;
+          const by = fxArena.userData.cheerBaseY;
+          if (state.cheerT > 0) {
+            state.cheerT = Math.max(0, state.cheerT - dt);
+            const fade = Math.min(1, state.cheerT / 0.4);
+            const hop = Math.abs(Math.sin(state.cheerT * 13.0)) * 0.28 * fade;
+            for (let i = 0; i < cm.length; i++) cm[i].position.y = by[i] + hop;
+          } else {
+            for (let i = 0; i < cm.length; i++) cm[i].position.y = by[i];
+          }
+        }
+      }
       const ball = state.ball;
       if (window.PEMatch.holdLet(state, dt)) {
         if (shell.say && state.letT > 0.55) shell.say(clip("Let. Replay the serve"), 400);
@@ -497,7 +572,17 @@
           state.swingHeld = 0;
           state.swingTier = null;
           state.trailGold = power;
-          if (power) state.hitStop = 0.055;
+          if (power) {
+            state.hitStop = 0.055;
+            state.impactT = 0.38;
+            const hitArena = state.dyn && state.dyn.parent;
+            if (hitArena) {
+              const iRing = hitArena.getObjectByName("v-tennis-impact-ring");
+              const iSparks = hitArena.getObjectByName("v-tennis-impact-sparks");
+              if (iRing) { iRing.position.set(s.x, 1.2, s.z); iRing.visible = true; iRing.scale.setScalar(0.8); }
+              if (iSparks) { iSparks.position.set(s.x, 1.2, s.z); iSparks.visible = true; iSparks.scale.setScalar(0.85); }
+            }
+          }
           state.swing = 0.3;
           state.rally = (state.rally || 0) + 1;
           shell.stat("ret");
@@ -541,6 +626,7 @@
         } else {
           const cause = back.wide ? "You placed it wide" : "Opp could not reach";
           scorePoint(m, "you");
+          state.cheerT = 1.25;
           m.log.push({ who: "you", cause: cause });
           shell.stat("win");
           shell.add(2, "Winner", back.tx, 2.2, -8.2, "#ff9f1a");
