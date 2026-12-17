@@ -26,7 +26,7 @@
     if (el) return el;
     el = document.createElement("div");
     el.id = id;
-    el.style.cssText = "position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:62;display:none;align-items:center;gap:18px;min-width:280px;padding:8px 18px;background:#fffaf2;border:4px solid " + (accent || "#2f6b45") + ";border-radius:18px;font:800 20px Trebuchet MS,sans-serif;color:#234028;box-shadow:0 4px 0 rgba(0,0,0,.12)";
+    el.style.cssText = "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:62;display:none;align-items:center;gap:18px;min-width:280px;padding:8px 18px;background:#fffaf2;border:4px solid " + (accent || "#2f6b45") + ";border-radius:18px;font:800 20px Trebuchet MS,sans-serif;color:#234028;box-shadow:0 4px 0 rgba(0,0,0,.12)";
     document.body.appendChild(el);
     return el;
   }
@@ -81,11 +81,13 @@
   function tennisCam(state, shell) {
     const ball = state.ball && state.ball.position;
     const player = shell && shell.P;
-    const x = player ? player.x * 0.55 : (ball ? ball.x * 0.3 : 0);
-    const z = player ? player.z + 3.4 : 11.5;
-    const lookX = ball ? ball.x * 0.45 : 0;
-    const lookZ = ball ? ball.z : 0;
-    return [x, 3.5, z, lookX, 1.2, lookZ];
+    const px = player ? player.x : 0;
+    const pz = player ? player.z : 8.4;
+    const x = px * 0.55 + 1.55;
+    const z = pz + 5.25;
+    const lookX = px * 0.42 + (ball ? ball.x * 0.32 : 0);
+    const lookZ = ball ? Math.min(2.0, ball.z * 0.42 - 2.2) : -2.4;
+    return [x, 3.55, z, lookX, 1.05, lookZ];
   }
   function followCam(player, focus, y, back) {
     const x = player ? player.x * 0.45 : 0;
@@ -102,6 +104,15 @@
     let node = arena;
     while (node) { keep.add(node); node = node.parent; }
     if (PE.princess) keep.add(PE.princess);
+    const arenas = scene.getObjectByName("v35-arenas");
+    if (!hide && arenas) {
+      arenas.children.forEach((child) => {
+        if (child.userData._matchWas != null) {
+          child.visible = child.userData._matchWas;
+          child.userData._matchWas = null;
+        }
+      });
+    }
     scene.children.forEach((child) => {
       if (keep.has(child) || child.isLight) return;
       if (hide) {
@@ -127,10 +138,18 @@
       scene.userData._matchBg = undefined;
     }
   }
-  function parkScene() {
+  function parkScene(arena) {
     const PE = window.PrincessExplorer;
     const arenas = PE && PE.scene && PE.scene.getObjectByName("v35-arenas");
     if (arenas) hushWorld(arenas, true);
+    if (arena && arena.parent) {
+      arena.parent.children.forEach((child) => {
+        if (child !== arena && !child.isLight) {
+          if (child.userData._matchWas == null) child.userData._matchWas = child.visible;
+          child.visible = false;
+        }
+      });
+    }
   }
   function hideScenery(arena) {
     arena.children.slice().forEach((child) => {
@@ -302,64 +321,81 @@
       smile.rotateZ(Math.PI);
       push(paintGeo(THREE, smile, "#c45a6a"), 0, 0.56, 0.16, 1, 1, 1);
     } else {
-      push(new THREE.BoxGeometry(0.28, 0.22, 0.2), 0, 0.38, 0.04, 1, 1, 1);
+      push(new THREE.SphereGeometry(0.248, 16, 12), 0, 0.34, 0, 1.08, 1.02, 0.94);
+    }
+    return mergeParts(THREE, parts);
+  }
+  function bakeColoredCrowd(THREE, baseGeo, matrices, hexColors) {
+    const parts = [];
+    for (let i = 0; i < matrices.length; i++) {
+      const g = baseGeo.clone();
+      g.applyMatrix4(matrices[i]);
+      paintGeo(THREE, g, hexColors[i]);
+      parts.push(g);
     }
     return mergeParts(THREE, parts);
   }
   function placeBears(THREE, parent, mode) {
     const court = mode !== "bench";
-    const count = court ? 10 : 8;
-    const crowd = new THREE.InstancedMesh(bearMesh(THREE), new THREE.MeshLambertMaterial({ color: "#ffffff" }), count);
-    const faces = new THREE.InstancedMesh(bearExtra(THREE, "face"), new THREE.MeshLambertMaterial({ color: "#ffffff", vertexColors: true }), count);
-    const shirts = new THREE.InstancedMesh(bearExtra(THREE, "shirt"), new THREE.MeshLambertMaterial({ color: "#ffffff" }), count);
+    const count = court ? 18 : 8;
     const dummy = new THREE.Object3D();
-    const colors = ["#f6e6d0", "#e7c9a4", "#f3d7b8", "#d7b08a", "#fff6ea"];
-    const shirtColors = ["#ff5fa2", "#3d7dff", "#ffd84a", "#7dce6a", "#ff8a3d"];
+    const colors = ["#f2d8b8", "#e0bc90", "#f7dfc2", "#d0a478", "#fae8d4"];
+    const shirtColors = ["#ff5fa2", "#3d7dff", "#ffd84a", "#5ec97a", "#ff8a3d"];
     const seats = [];
-    const mat = new THREE.Matrix4();
+    const mats = [];
+    const furCols = [];
+    const shirtCols = [];
     for (let i = 0; i < count; i++) {
-      const side = court ? (i < 5 ? -1 : 1) : 0;
-      const k = court ? i % 5 : i % 4;
-      const seat = court
-        ? { x: side * 7.05, y: 0, z: -5.4 + k * 2.5, yaw: side > 0 ? -1.15 : 1.15, roll: k % 2 ? -0.08 : 0.05, scale: 1.55 + (k % 3) * 0.08 }
-        : { x: -6.6 - (i % 3) * 0.15, y: 0.42 + Math.floor(i / 4) * 0.48, z: -3.6 + (i % 4) * 2.4, yaw: 1.15, roll: 0, scale: 1.05 };
+      let seat;
+      if (!court) {
+        seat = { x: -6.6 - (i % 3) * 0.15, y: 0.42 + Math.floor(i / 4) * 0.48, z: -3.6 + (i % 4) * 2.4, yaw: 1.15, roll: 0, scale: 1.05 };
+      } else if (i < 12) {
+        const side = i < 6 ? -1 : 1;
+        const j = i % 6;
+        const tier = j < 4 ? 0 : 1;
+        const idx = tier === 0 ? j : j - 4;
+        const z = tier === 0 ? -5.4 + idx * 3.6 : -2.6 + idx * 5.2;
+        seat = { x: side * (8.5 + tier * 1.2), y: 0.48 + tier * 0.52, z: z, yaw: side > 0 ? -1.25 : 1.25, roll: j % 2 ? -0.06 : 0.05, scale: 1.48 + (j % 3) * 0.08 };
+      } else {
+        const k = i - 12;
+        seat = { x: -5.5 + k * 2.2, y: 0.2, z: -11.6, yaw: 0, roll: k % 2 ? -0.05 : 0.05, scale: 1.5 };
+      }
+      const k = i % 5;
       seats.push(seat);
       dummy.position.set(seat.x, seat.y, seat.z);
       dummy.rotation.set(seat.roll, seat.yaw, 0);
       dummy.scale.setScalar(seat.scale);
       dummy.updateMatrix();
-      crowd.setMatrixAt(i, dummy.matrix);
-      faces.setMatrixAt(i, dummy.matrix);
-      shirts.setMatrixAt(i, dummy.matrix);
-      crowd.setColorAt(i, new THREE.Color(colors[k % colors.length]));
-      shirts.setColorAt(i, new THREE.Color(shirtColors[i % shirtColors.length]));
+      mats.push(dummy.matrix.clone());
+      furCols.push(colors[k % colors.length]);
+      shirtCols.push(shirtColors[i % shirtColors.length]);
     }
-    crowd.instanceMatrix.needsUpdate = true;
-    if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+    const crowd = new THREE.Mesh(bakeColoredCrowd(THREE, bearMesh(THREE), mats, furCols), new THREE.MeshLambertMaterial({ color: "#ffffff", vertexColors: true }));
+    const shirts = new THREE.Mesh(bakeColoredCrowd(THREE, bearExtra(THREE, "shirt"), mats, shirtCols), new THREE.MeshLambertMaterial({ color: "#ffffff", vertexColors: true }));
+    const faceBase = bearExtra(THREE, "face");
+    const faceParts = mats.map((m) => { const g = faceBase.clone(); g.applyMatrix4(m); return g; });
+    const faces = new THREE.Mesh(mergeParts(THREE, faceParts), new THREE.MeshLambertMaterial({ color: "#ffffff", vertexColors: true }));
     crowd.frustumCulled = false;
     faces.frustumCulled = false;
     shirts.frustumCulled = false;
-    faces.instanceMatrix.needsUpdate = true;
-    shirts.instanceMatrix.needsUpdate = true;
-    if (shirts.instanceColor) shirts.instanceColor.needsUpdate = true;
     crowd.name = court ? "v-tennis-crowd" : "v-match-crowd";
     faces.name = "v-match-faces";
     shirts.name = "v-match-shirts";
-    const which = court ? [0, 2, 4, 7, 9] : [0, 2, 5, 7];
-    const pennants = new THREE.InstancedMesh(pennantGeo(THREE), new THREE.MeshLambertMaterial({ color: "#ffffff", side: THREE.DoubleSide }), which.length);
-    const flagColors = ["#ff5fa2", "#ffd84a", "#4fc3ff", "#ff8a3d", "#7dce6a"];
+
+    const which = court ? [0, 3, 6, 9, 13, 16] : [0, 2, 5, 7];
+    const flagColors = ["#ff5fa2", "#ffd84a", "#4fc3ff", "#ff8a3d", "#5ec97a", "#b388ff", "#ff5fa2"];
     const hand = court ? new THREE.Vector3(0.2, 1.08, 0.1) : new THREE.Vector3(0.28, 1.22, 0.16);
+    const pMats = [];
+    const pCols = [];
     which.forEach((bear, n) => {
-      crowd.getMatrixAt(bear, mat);
-      dummy.position.copy(hand).applyMatrix4(mat);
+      dummy.position.copy(hand).applyMatrix4(mats[bear]);
       dummy.rotation.set(0, seats[bear].yaw, 0);
       dummy.scale.setScalar(court ? 1.2 : 1.45);
       dummy.updateMatrix();
-      pennants.setMatrixAt(n, dummy.matrix);
-      pennants.setColorAt(n, new THREE.Color(flagColors[n]));
+      pMats.push(dummy.matrix.clone());
+      pCols.push(flagColors[n % flagColors.length]);
     });
-    pennants.instanceMatrix.needsUpdate = true;
-    if (pennants.instanceColor) pennants.instanceColor.needsUpdate = true;
+    const pennants = new THREE.Mesh(bakeColoredCrowd(THREE, pennantGeo(THREE), pMats, pCols), new THREE.MeshLambertMaterial({ color: "#ffffff", vertexColors: true, side: THREE.DoubleSide }));
     pennants.frustumCulled = false;
     pennants.name = court ? "v-tennis-pennants" : "v-match-pennants";
     parent.add(crowd, faces, shirts, pennants);
@@ -593,6 +629,7 @@
     contact: contact,
     muteDecals: muteDecals,
     parkScene: parkScene,
+    hushWorld: hushWorld,
     lamp: lamp,
     meter: meter
   };
