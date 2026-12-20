@@ -12,11 +12,63 @@
     const s = String(text || "");
     return s.length <= 30 ? s : s.slice(0, 30);
   }
+  function paceMul(bag) {
+    const p = bag && bag.matchPace;
+    if (p === "Friendly") return 0.78;
+    if (p === "Champ") return 1.28;
+    return 1.0;
+  }
   function rotate(bag, key) {
+    if (bag && typeof bag[key + "Pick"] === "number") {
+      const picked = ((bag[key + "Pick"] % LOOKS.length) + LOOKS.length) % LOOKS.length;
+      bag[key] = picked;
+      return picked;
+    }
     const prev = bag && bag[key];
     const idx = typeof prev === "number" ? (prev + 1) % LOOKS.length : 0;
     if (bag) bag[key] = idx;
     return idx;
+  }
+  function mountLobbyPicker(sportId, bagKey) {
+    setTimeout(function () {
+      const card = document.getElementById("a35-card");
+      if (!card || card.classList.contains("hidden") || getComputedStyle(card).display === "none") return;
+      const old = document.getElementById("v-match-picker");
+      if (old) old.remove();
+      const PE = window.PrincessExplorer;
+      const st = PE && PE.state ? PE.state() : null;
+      if (!st) return;
+      const curOpp = typeof st[bagKey] === "number" ? st[bagKey] % LOOKS.length : 0;
+      const curPace = st.matchPace || "Normal";
+      const wrap = document.createElement("div");
+      wrap.id = "v-match-picker";
+      wrap.style.cssText = "margin:8px 0 6px;padding:7px 10px;background:#fff8ee;border:2px solid #e6d4b8;border-radius:12px;font:700 12px Trebuchet MS,sans-serif;color:#4a3520;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center";
+      const oppHtml = LOOKS.slice(0, 4).map((lk, i) =>
+        `<button type="button" data-opp="${i}" style="padding:3px 9px;border-radius:999px;border:2px solid ${i === curOpp ? "#ff5fa2" : "#dcc8ac"};background:${i === curOpp ? "#ffe6f1" : "#ffffff"};color:#3a2845;font:700 11px Trebuchet MS,sans-serif;cursor:pointer">${lk.name}</button>`
+      ).join("");
+      const paceHtml = ["Friendly", "Normal", "Champ"].map((pc) =>
+        `<button type="button" data-pace="${pc}" style="padding:3px 8px;border-radius:999px;border:2px solid ${pc === curPace ? "#2f6b45" : "#dcc8ac"};background:${pc === curPace ? "#e3f5e9" : "#ffffff"};color:#234028;font:700 11px Trebuchet MS,sans-serif;cursor:pointer">${pc}</button>`
+      ).join("");
+      wrap.innerHTML = `<span style="opacity:.8">vs:</span>${oppHtml}<span style="width:100%;height:0"></span><span style="opacity:.8">Pace:</span>${paceHtml}`;
+      const goBtn = Array.from(card.querySelectorAll("button")).find(b => /let's play/i.test(b.textContent || ""));
+      if (goBtn && goBtn.parentNode) goBtn.parentNode.insertBefore(wrap, goBtn);
+      else card.appendChild(wrap);
+      wrap.querySelectorAll("[data-opp]").forEach((btn) => {
+        btn.onclick = function () {
+          const i = Number(btn.getAttribute("data-opp"));
+          st[bagKey + "Pick"] = i;
+          st[bagKey] = i;
+          if (window.PEMatch && typeof window.PEMatch.onOppPick === "function") window.PEMatch.onOppPick(i, sportId);
+          mountLobbyPicker(sportId, bagKey);
+        };
+      });
+      wrap.querySelectorAll("[data-pace]").forEach((btn) => {
+        btn.onclick = function () {
+          st.matchPace = btn.getAttribute("data-pace");
+          mountLobbyPicker(sportId, bagKey);
+        };
+      });
+    }, 60);
   }
   function sportLooks(sport) {
     return LOOKS.map((look) => Object.assign({}, look, sport ? { sport: sport } : {}));
@@ -26,7 +78,7 @@
     if (el) return el;
     el = document.createElement("div");
     el.id = id;
-    el.style.cssText = "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:62;display:none;align-items:center;gap:18px;min-width:280px;padding:8px 18px;background:#fffaf2;border:4px solid " + (accent || "#2f6b45") + ";border-radius:18px;font:800 20px Trebuchet MS,sans-serif;color:#234028;box-shadow:0 4px 0 rgba(0,0,0,.12)";
+    el.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:62;display:none;align-items:center;gap:20px;min-width:300px;padding:9px 22px;background:rgba(255,250,242,0.96);border:4px solid " + (accent || "#2f6b45") + ";border-radius:999px;font:800 20px Trebuchet MS,sans-serif;color:#234028;box-shadow:0 6px 18px rgba(35,64,40,.22),0 3px 0 rgba(0,0,0,.12);letter-spacing:0.2px";
     document.body.appendChild(el);
     return el;
   }
@@ -54,7 +106,11 @@
       const node = document.getElementById(other);
       if (node) node.style.display = "none";
     });
-    const el = showBar(id, accent, on);
+    const hud = document.getElementById("a35-hud");
+    const card = document.getElementById("a35-card");
+    const cardOn = !!(card && !card.classList.contains("hidden") && getComputedStyle(card).display !== "none");
+    const live = !!(on && hud && !hud.classList.contains("hidden") && !cardOn);
+    const el = showBar(id, accent, live);
     el.innerHTML = "<span>" + left + "</span><span style=\"color:" + accent + "\">" + mid + "</span><span>" + right + "</span>";
     return el;
   }
@@ -138,18 +194,88 @@
       scene.userData._matchBg = undefined;
     }
   }
+  function addDaylightRig(THREE, arena) {
+    if (!arena || !THREE || arena.getObjectByName("v-match-rim")) return;
+    const key = new THREE.DirectionalLight("#ffe7c4", 0.72);
+    key.position.set(10, 14, 12);
+    key.name = "v-match-key";
+    const rim = new THREE.DirectionalLight("#bfd9ff", 0.45);
+    rim.position.set(-10, 9, -11);
+    rim.name = "v-match-rim";
+    arena.add(key, rim);
+  }
   function parkScene(arena) {
     const PE = window.PrincessExplorer;
-    const arenas = PE && PE.scene && PE.scene.getObjectByName("v35-arenas");
-    if (arenas) hushWorld(arenas, true);
-    if (arena && arena.parent) {
-      arena.parent.children.forEach((child) => {
-        if (child !== arena && !child.isLight) {
+    const scene = PE && PE.scene;
+    if (!scene) return;
+    const arenas = scene.getObjectByName("v35-arenas");
+    if (arenas) {
+      hushWorld(arenas, true);
+      arenas.visible = true;
+      const target = arena || arenas.children.find((c) => c.visible && c.name && c.name.startsWith("v35-") && c.name !== "v35-biscuit");
+      arenas.children.forEach((child) => {
+        if (child.isLight || child.name === "v35-biscuit") return;
+        if (target && child !== target) {
           if (child.userData._matchWas == null) child.userData._matchWas = child.visible;
           child.visible = false;
+        } else if (target && child === target) {
+          child.visible = true;
         }
       });
     }
+  }
+  function disposeObjectGpu(root) {
+    if (!root) return;
+    const PE = window.PrincessExplorer;
+    const keepRoot = PE && PE.princess;
+    const seenGeo = new Set();
+    const seenMat = new Set();
+    const seenTex = new Set();
+    root.traverse((o) => {
+      if (o === keepRoot || (keepRoot && o.parent === keepRoot)) return;
+      if (o.name === "v35-biscuit") return;
+      if (o.geometry && !seenGeo.has(o.geometry) && o.geometry.dispose) {
+        seenGeo.add(o.geometry);
+        o.geometry.dispose();
+      }
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      mats.forEach((m) => {
+        if (!m || seenMat.has(m)) return;
+        seenMat.add(m);
+        ["map", "alphaMap", "roughnessMap", "metalnessMap", "normalMap", "emissiveMap"].forEach((k) => {
+          const t = m[k];
+          if (t && t.isCanvasTexture && !seenTex.has(t) && t.dispose) {
+            seenTex.add(t);
+            t.dispose();
+          }
+        });
+        if (m.dispose) m.dispose();
+      });
+    });
+  }
+  function disposeActiveArena() {
+    const PE = window.PrincessExplorer;
+    const arenas = PE && PE.scene && PE.scene.getObjectByName("v35-arenas");
+    if (!arenas) return;
+    const active = arenas.children.slice().filter((c) => c.visible && c.name && c.name.startsWith("v35-") && c.name !== "v35-biscuit");
+    active.forEach((arena) => {
+      // Dispose per-session roster clones (rebuilt lazily in init() if null)
+      if (arena.userData && arena.userData.roster) {
+        arena.userData.roster.forEach((mesh) => {
+          disposeObjectGpu(mesh);
+          if (mesh.parent) mesh.parent.remove(mesh);
+        });
+        arena.userData.roster = null;
+      }
+      // Dispose dynamic session groups created by shell.init()
+      arena.children.slice().forEach((child) => {
+        if (child.isLight) return;
+        if (child.isGroup && child.children.length > 0 && !child.name) {
+          disposeObjectGpu(child);
+          arena.remove(child);
+        }
+      });
+    });
   }
   function hideScenery(arena) {
     arena.children.slice().forEach((child) => {
@@ -193,12 +319,19 @@
     if (!sports || sports._matchClose) return;
     const close = sports.close;
     sports.close = function () {
-      const chars = window.PrincessExplorer && window.PrincessExplorer.chars;
+      const PE = window.PrincessExplorer;
+      const chars = PE && PE.chars;
       if (chars) chars.restorePrincess();
+      if (PE && PE.princess && PE.princess.scale) PE.princess.scale.set(1, 1, 1);
+      disposeActiveArena();
       hushWorld(null, false);
       muteDecals(false);
       const meter = document.getElementById("v-jiu-meter");
       if (meter) meter.style.display = "none";
+      ["v-tennis-bar", "v-fence-bar", "v-jiu-bar"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = "none";
+      });
       return close.apply(this, arguments);
     };
     sports._matchClose = 1;
@@ -207,7 +340,14 @@
     setTimeout(function () {
       const card = document.getElementById("a35-card");
       if (!card || document.getElementById(id)) return;
-      card.insertAdjacentHTML("beforeend", html);
+      const sport = id.indexOf("tennis") >= 0 ? "tennis" : (id.indexOf("fence") >= 0 ? "fencing" : "jiujitsu");
+      const banner = `<div style="margin-top:10px;padding:8px 12px;border-radius:14px;background:linear-gradient(90deg,#fff3c4,#ffe4f1);border:2px solid #f0b84a;color:#4a2c6f;font:800 13px Trebuchet MS,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:8px"><span>🎉 Great match!</span><button type="button" id="${id}-rematch" style="padding:5px 12px;border-radius:999px;border:2px solid #ff5fa2;background:#ff5fa2;color:#fff;font:800 12px Trebuchet MS,sans-serif;cursor:pointer">↻ Rematch</button></div>`;
+      card.insertAdjacentHTML("beforeend", html + banner);
+      const rm = document.getElementById(id + "-rematch");
+      if (rm) rm.onclick = function () {
+        const PE = window.PrincessExplorer;
+        if (PE && PE.openGame) PE.openGame(sport);
+      };
     }, 30);
   }
   function muteDecals(hide) {
@@ -491,8 +631,8 @@
           arena.add(open);
         }
         if (R.lantern) {
-          R.lantern(arena, -1.4, 3.55, -2.2, "red");
-          R.lantern(arena, 1.6, 3.55, 2.4, "cream");
+          R.lantern(arena, -3.6, 3.45, -3.2, "red");
+          R.lantern(arena, 3.4, 3.45, -3.2, "cream");
         }
       }
       if (kind !== "dojo" && R.arch) {
@@ -512,9 +652,10 @@
       if (R.topiary) R.topiary(arena, [{ x: -8.8, y: 0, z: -3.2 }, { x: -8.8, y: 0, z: 3.4 }, { x: 8.6, y: 0, z: 4.8 }]);
     }
     placeBears(THREE, arena, "bench");
-    const warm = new THREE.PointLight("#ffe0b0", 0.85, 16);
-    warm.position.set(0, 3.5, 0);
+    const warm = new THREE.PointLight("#ffe7c4", 0.82, 18);
+    warm.position.set(2, 4.2, 2);
     arena.add(warm);
+    addDaylightRig(THREE, arena);
     if (kind === "fence") {
       if (R) R.drop(arena, "woodDark", [{ kind: "cyl", x: 1.45, y: 0.55, z: 4.7, rt: 0.055, rb: 0.08, h: 1.05, seg: 8 }]);
       const red = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshLambertMaterial({ color: "#e24b6a", emissive: "#e24b6a", emissiveIntensity: 0.15 }));
@@ -566,11 +707,14 @@
     if (!el) {
       el = document.createElement("div");
       el.id = "v-jiu-meter";
-      el.style.cssText = "position:fixed;left:50%;bottom:150px;transform:translateX(-50%);width:min(560px,88vw);z-index:70;padding:10px 14px 12px;background:#fffaf2;border:4px solid #2a6b8a;border-radius:16px;font:800 20px Trebuchet MS,sans-serif;color:#234028";
+      el.style.cssText = "position:fixed;left:50%;bottom:138px;transform:translateX(-50%);width:min(540px,84vw);z-index:70;padding:10px 16px 12px;background:rgba(255,250,242,0.96);border:4px solid #2a6b8a;border-radius:18px;font:800 20px Trebuchet MS,sans-serif;color:#234028;box-shadow:0 6px 18px rgba(42,107,138,.22)";
       el.innerHTML = "<div id=\"v-jiu-move\" style=\"margin-bottom:6px\"></div><div style=\"position:relative;height:28px;background:#efe6d6;border-radius:14px;overflow:hidden\"><div style=\"position:absolute;left:42%;width:20%;top:0;bottom:0;background:#b7ebc6\"></div><div id=\"v-jiu-bead\" style=\"position:absolute;top:2px;width:22px;height:22px;border-radius:50%;background:#ffd84a;border:3px solid #2a6b8a\"></div></div>";
       document.body.appendChild(el);
     }
-    el.style.display = "block";
+    const hud = document.getElementById("a35-hud");
+    const card = document.getElementById("a35-card");
+    const cardOn = !!(card && !card.classList.contains("hidden") && getComputedStyle(card).display !== "none");
+    el.style.display = hud && !hud.classList.contains("hidden") && !cardOn ? "block" : "none";
     const move = document.getElementById("v-jiu-move");
     if (move) move.textContent = label;
     const bead = document.getElementById("v-jiu-bead");
@@ -630,6 +774,11 @@
     muteDecals: muteDecals,
     parkScene: parkScene,
     hushWorld: hushWorld,
+    addDaylightRig: addDaylightRig,
+    disposeActiveArena: disposeActiveArena,
+    mountLobbyPicker: mountLobbyPicker,
+    paceMul: paceMul,
+    onOppPick: null,
     lamp: lamp,
     meter: meter
   };

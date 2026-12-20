@@ -29,6 +29,12 @@
     g.strokeStyle = "#2f6b45";
     g.lineWidth = 10;
     g.strokeRect(18, 18, 220, 220);
+    g.strokeStyle = "rgba(110, 82, 42, 0.28)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(128, 30); g.lineTo(128, 226);
+    g.moveTo(30, 128); g.lineTo(226, 128);
+    g.stroke();
     g.strokeStyle = "#f4efe4";
     g.lineWidth = 3;
     g.strokeRect(30, 30, 196, 196);
@@ -43,6 +49,19 @@
     mat.rotation.x = -Math.PI / 2;
     mat.position.y = 0.2;
     arena.add(mat);
+    const jDust = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.11, 6, 5),
+      new THREE.MeshBasicMaterial({ color: "#f6efe0", transparent: true, opacity: 0.52, depthWrite: false }),
+      4
+    );
+    jDust.name = "v-jiu-dust";
+    jDust.visible = false;
+    arena.add(jDust);
+    arena.userData.dust = jDust;
+    const warmGlow = new THREE.PointLight("#ffd6a1", 0.55, 14);
+    warmGlow.position.set(0, 3.6, -2.5);
+    warmGlow.name = "v-jiu-warm-glow";
+    arena.add(warmGlow);
     const roster = M.fillRoster(THREE, arena, M.sportLooks("gi"), -1.4);
     roster.forEach((mesh) => M.contact(THREE, mesh, 0.38));
   }
@@ -53,7 +72,7 @@
     const baseBuild = game.build;
     const baseInit = game.init;
     game.tagline = "Bow, then time a grip, a sweep, and a pin.";
-    game.keys = "Press when the bead is in the green. W Z A S or arrows.";
+    game.keys = "Press when the bead is in the green. W S A D or arrows.";
     game.pad = { dirs: ["up", "down", "left", "right"], acts: [{ k: "act", icon: "\u2728", label: "Now", bg: "#3ddc84" }] };
     game.build = function (shell, arena) {
       baseBuild.call(game, shell, arena);
@@ -67,6 +86,11 @@
       const idx = M.rotate(bag, "jiuOpp");
       const look = M.sportLooks("gi")[idx];
       const arena = state.dyn && state.dyn.parent;
+      if (arena && M.parkScene) M.parkScene(arena);
+      if (arena && !arena.userData.roster) {
+        const rebuilt = M.fillRoster(shell.THREE, arena, M.sportLooks("gi"), -1.4);
+        rebuilt.forEach((mesh) => M.contact(shell.THREE, mesh, 0.38));
+      }
       M.showActor(state, arena && arena.userData.roster, idx, [0.9, 0, -1.3, 0.4]);
       if (state.kai) state.kai.visible = false;
       if (state.flowBar) state.flowBar.visible = false;
@@ -80,12 +104,25 @@
       if (PE.chars) PE.chars.wearPrincess({ sport: "gi", gi: "#3d7dff", belt: "#fff4c8" });
       M.contact(shell.THREE, PE.princess, 0.46);
       if (shell.say) shell.say(M.clip("Bow with " + look.name), 900);
-      M.paintLine("v-jiu-bar", "#2a6b8a", "Grip", "Bow", look.name, true);
+      M.paintLine("v-jiu-bar", "#2a6b8a", "Grip", "Bow", look.name, false);
       M.meter("Bow", 0.5);
+      M.onOppPick = function (nextIdx, sportId) {
+        if (sportId !== "jiujitsu") return;
+        const r2 = arena && arena.userData.roster;
+        const nextLook = M.sportLooks("gi")[nextIdx];
+        M.showActor(state, r2, nextIdx, [0.9, 0, -1.3, 0.4]);
+        if (nextLook && state.session) {
+          state.session.name = nextLook.name;
+          M.paintLine("v-jiu-bar", "#2a6b8a", "Grip", "Bow", nextLook.name, false);
+          if (shell.say) shell.say(M.clip("Bow with " + nextLook.name), 900);
+        }
+      };
+      if (M.mountLobbyPicker) M.mountLobbyPicker("jiujitsu", "jiuOpp");
     };
     game.update = function (state, dt, input, shell) {
       const M = window.PEMatch;
-      if (M.parkScene) M.parkScene();
+      const _jArena = state.dyn && state.dyn.parent;
+      if (M.parkScene) M.parkScene(_jArena);
       const session = state.session || (state.session = freshSession("Lila"));
       const s = shell.P;
       shell.face(Math.PI, dt * 6);
@@ -96,13 +133,40 @@
       const princess = shell.princess;
       state.poseT = Math.max(0, (state.poseT || 0) - dt);
       const lean = state.poseT > 0 ? Math.sin((state.poseT / 0.45) * Math.PI) : 0;
-      if (princess) princess.rotation.x = session.phase === "bow" ? 0.22 : (state.pose === "Pin" ? 0.16 * lean : 0.06 * lean);
+      const breath = Math.sin((state.t || 0) * 2.4) * 0.014;
+      if (princess) {
+        princess.rotation.x = session.phase === "bow" ? 0.22 : (state.pose === "Pin" ? 0.16 * lean : 0.06 * lean);
+        princess.scale.y = 1 + breath;
+      }
       if (actor) {
         actor.rotation.x = session.phase === "bow" ? 0.2 : (state.pose === "Sweep" ? -0.12 * lean : 0.04 * lean);
+        actor.scale.y = 1 - breath * 0.85;
         if (actor.userData.arm) actor.userData.arm.rotation.x = state.pose === "Grip" ? -1.1 * Math.max(lean, 0.2) : -0.4;
       }
       const arms = shell.rArm && shell.rArm();
       if (arms) arms.rotation.x = state.pose === "Grip" ? -1.2 : -0.35;
+      const jDust = _jArena && _jArena.userData.dust;
+      if (jDust) {
+        if (state.dustT > 0) {
+          state.dustT = Math.max(0, state.dustT - dt);
+          const dp = 1 - state.dustT / 0.34;
+          jDust.visible = true;
+          const m4 = state._dustM4 || (state._dustM4 = new shell.THREE.Matrix4());
+          const v3 = state._dustV3 || (state._dustV3 = new shell.THREE.Vector3());
+          for (let i = 0; i < 4; i++) {
+            const ox = (i - 1.5) * 0.26 * (1 + dp);
+            const oz = 0.2 + dp * 0.3;
+            const sc = Math.max(0.01, (1 - dp) * (0.85 + (i % 2) * 0.3));
+            m4.makeTranslation(ox, 0.25 + dp * 0.22, oz);
+            v3.set(sc, sc * 0.7, sc);
+            m4.scale(v3);
+            jDust.setMatrixAt(i, m4);
+          }
+          jDust.instanceMatrix.needsUpdate = true;
+        } else {
+          jDust.visible = false;
+        }
+      }
       const hud = document.getElementById("a35-hud");
       const on = hud && !hud.classList.contains("hidden");
       const move = MOVES[session.step % MOVES.length];
@@ -116,7 +180,8 @@
           session.log.push("Friendly bow");
         }
       } else {
-        state.meter += state.dir * dt / 0.95;
+        const _jBag = window.PrincessExplorer && window.PrincessExplorer.state ? window.PrincessExplorer.state() : null;
+        state.meter += state.dir * (dt * (M.paceMul ? M.paceMul(_jBag) : 1)) / 0.95;
         if (state.meter >= 1) { state.meter = 1; state.dir = -1; }
         if (state.meter <= 0) { state.meter = 0; state.dir = 1; }
         M.meter(move, state.meter);
@@ -126,6 +191,7 @@
             session.log.push(label);
             state.pose = move;
             state.poseT = 0.45;
+            state.dustT = 0.34;
             shell.stat(move === "Pin" ? "flow" : "perfect");
             shell.best("combo", session.log.length);
             shell.add(move === "Pin" ? 2 : 1, label, s.x, 1.6, s.z, "#3ddc84");
@@ -136,6 +202,8 @@
               session.phase = "bow";
               state.bow = 1.05;
               state.pose = "";
+              if (shell.petCheer) shell.petCheer(1.2);
+              if (shell.juice) shell.juice("great", s.x, 1.3, s.z, { noStop: true });
             }
           } else if (shell.say) shell.say(M.clip("Wait for the green"), 500);
         }

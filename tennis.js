@@ -233,6 +233,7 @@
     arena.add(floor, net, tape);
     dressSky(THREE, arena);
     dressCrowd(THREE, arena);
+    if (window.PEMatch && window.PEMatch.addDaylightRig) window.PEMatch.addDaylightRig(THREE, arena);
   }
   function dressSky(THREE, arena) {
     const c = document.createElement("canvas");
@@ -240,11 +241,11 @@
     c.height = 512;
     const g = c.getContext("2d");
     const sky = g.createLinearGradient(0, 0, 0, 512);
-    sky.addColorStop(0, "#6eace4");
-    sky.addColorStop(0.3, "#8ec4f0");
-    sky.addColorStop(0.46, "#d5ecf8");
-    sky.addColorStop(0.58, "#f7f1e6");
-    sky.addColorStop(1, "#f0d0b4");
+    sky.addColorStop(0, "#4a96dc");
+    sky.addColorStop(0.28, "#77bdf2");
+    sky.addColorStop(0.48, "#bfe2fa");
+    sky.addColorStop(0.62, "#f3ece0");
+    sky.addColorStop(1, "#e8d2b6");
     g.fillStyle = sky;
     g.fillRect(0, 0, 1024, 512);
     [[90, 168], [280, 150], [500, 176], [720, 146], [910, 170]].forEach((cloud, n) => {
@@ -320,6 +321,17 @@
       impactSparks.visible = false;
       impactSparks.renderOrder = 11;
       arena.add(impactSparks);
+
+      const bRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.18, 0.34, 14),
+        new THREE.MeshBasicMaterial({ color: "#fff0d6", transparent: true, opacity: 0.75, depthWrite: false, side: THREE.FrontSide })
+      );
+      bRing.rotation.x = -Math.PI / 2;
+      bRing.position.set(0, 0.06, 0);
+      bRing.name = "v-tennis-bounce-ring";
+      bRing.visible = false;
+      bRing.renderOrder = 9;
+      arena.add(bRing);
     }
   }
   function paintBar(m) {
@@ -347,7 +359,10 @@
       baseInit.call(game, state, shell);
       if (window.PEMatch && window.PEMatch.parkScene) window.PEMatch.parkScene(state.dyn && state.dyn.parent);
       const arena = state.dyn && state.dyn.parent;
+      if (arena && window.PEMatch && window.PEMatch.parkScene) window.PEMatch.parkScene(arena);
+      if (arena && !arena.userData.roster) buildRoster(shell.THREE, arena);
       const roster = arena && arena.userData.roster;
+      if (roster && window.PEMatch && window.PEMatch.contact) roster.forEach((m) => window.PEMatch.contact(shell.THREE, m, 0.38));
       state._stockBunny = state.bunny;
       if (state._stockBunny) state._stockBunny.visible = false;
       const PE = window.PrincessExplorer;
@@ -373,10 +388,18 @@
       }
       if (state.ball) {
         state.ball.name = "v-tennis-ball";
+        if (state.ball.userData && state.ball.userData._peBallOwn) {
+          if (state.ball.geometry && state.ball.geometry.dispose) state.ball.geometry.dispose();
+          if (state.ball.material) {
+            if (state.ball.material.map && state.ball.material.map.isCanvasTexture && state.ball.material.map.dispose) state.ball.material.map.dispose();
+            if (state.ball.material.dispose) state.ball.material.dispose();
+          }
+        }
         state.ball.geometry = new THREE.SphereGeometry(0.32, 28, 20);
         state.ball.material = new THREE.MeshLambertMaterial({ map: ballTex(THREE) });
+        state.ball.userData._peBallOwn = true;
       }
-      if (!state.trail || !state.trail.length) {
+      if (!state.trail || !state.trail.length || !state.trail[0] || !state.trail[0].parent) {
         state.trail = [];
         for (let i = 0; i < 6; i++) {
           const puff = new THREE.Mesh(new THREE.SphereGeometry(0.12 - i * 0.013, 14, 10), new THREE.MeshLambertMaterial({ color: "#e4ff7a", transparent: true, opacity: 0.55 - i * 0.07, depthWrite: false }));
@@ -385,7 +408,7 @@
           state.trail.push(puff);
         }
       }
-      if (!state.timingRing) {
+      if (!state.timingRing || !state.timingRing.parent) {
         const tr = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 28), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
         tr.rotation.x = -Math.PI / 2;
         tr.position.y = 0.08;
@@ -402,9 +425,32 @@
       state.trailGold = false;
       if (shell.say) shell.say(clip(look.name + ": " + look.line), 1200);
       paintBar(state.match);
+      window.PEMatch.onOppPick = function (nextIdx, sportId) {
+        if (sportId !== "tennis") return;
+        const r2 = arena && arena.userData.roster;
+        const nextActor = r2 && r2[nextIdx];
+        if (r2) r2.forEach((mesh, i) => { mesh.visible = i === nextIdx; });
+        if (nextActor) {
+          state.actor = nextActor;
+          state.actor.visible = true;
+          state.actor.position.set(0, 0, -8.2);
+          state.actor.rotation.set(0, 0, 0);
+          state.bunny = state.actor;
+        }
+        const nextLook = OPPONENTS[nextIdx];
+        if (nextLook && state.match) {
+          state.match.name = nextLook.name;
+          state.match.line = nextLook.line;
+          paintBar(state.match);
+          if (shell.say) shell.say(clip(nextLook.name + ": " + nextLook.line), 900);
+        }
+      };
+      if (window.PEMatch.mountLobbyPicker) window.PEMatch.mountLobbyPicker("tennis", "tennisOpp");
     };
     game.update = function (state, dt, input, shell) {
       const m = state.match || (state.match = freshMatch("Pip"));
+      const _tArena = state.dyn && state.dyn.parent;
+      if (_tArena && window.PEMatch && window.PEMatch.parkScene) window.PEMatch.parkScene(_tArena);
       if (state.hitStop > 0) {
         state.hitStop = Math.max(0, state.hitStop - dt);
         return;
@@ -424,13 +470,18 @@
       if (state.swing > 0) {
         state.swing -= dt;
         const d = 1 - state.swing / 0.3;
+        const sq = Math.sin(d * Math.PI);
+        if (shell.princess) shell.princess.scale.set(1 + sq * 0.05, 1 - sq * 0.04, 1 + sq * 0.05);
         if (arm) {
-          arm.rotation.x = -1.2 + Math.sin(d * Math.PI) * -0.8;
+          arm.rotation.x = -1.2 + sq * -0.8;
           arm.rotation.z = 0.9 - d * 1.6;
         }
-      } else if (arm) {
-        arm.rotation.x = -0.5;
-        arm.rotation.z = 0.35;
+      } else {
+        if (shell.princess && shell.princess.scale.x !== 1) shell.princess.scale.set(1, 1, 1);
+        if (arm) {
+          arm.rotation.x = -0.5;
+          arm.rotation.z = 0.35;
+        }
       }
       const actor = state.actor || state.bunny;
       if (actor) {
@@ -474,6 +525,18 @@
           if (iRing) iRing.visible = false;
           if (iSparks) iSparks.visible = false;
         }
+        const bRing = fxArena.getObjectByName("v-tennis-bounce-ring");
+        if (bRing) {
+          if (state.bounceT > 0) {
+            state.bounceT = Math.max(0, state.bounceT - dt);
+            const bp = 1 - state.bounceT / 0.28;
+            bRing.visible = state.bounceT > 0;
+            bRing.scale.setScalar(0.6 + bp * 1.4);
+            bRing.material.opacity = (1 - bp) * 0.72;
+          } else {
+            bRing.visible = false;
+          }
+        }
         // Gentle bear-crowd cheering bob on scored points (0 extra draws/tris)
         if (fxArena.userData.cheerMeshes && fxArena.userData.cheerBaseY) {
           const cm = fxArena.userData.cheerMeshes;
@@ -507,7 +570,8 @@
         return;
       }
       const flight = state.fl;
-      flight.t += dt;
+      const _tBag = window.PrincessExplorer && window.PrincessExplorer.state ? window.PrincessExplorer.state() : null;
+      flight.t += dt * (window.PEMatch && window.PEMatch.paceMul ? window.PEMatch.paceMul(_tBag) : 1);
       const c = Math.min(1.25, flight.t / flight.T);
       const x = flight.fx + (flight.tx - flight.fx) * Math.min(1, c);
       const z = flight.fz + (flight.tz - flight.fz) * Math.min(1, c);
@@ -572,6 +636,11 @@
           state.swingHeld = 0;
           state.swingTier = null;
           state.trailGold = power;
+          const hitArenaB = state.dyn && state.dyn.parent;
+          if (hitArenaB) {
+            const br = hitArenaB.getObjectByName("v-tennis-bounce-ring");
+            if (br) { br.position.set(flight.tx, 0.06, flight.tz); br.visible = true; br.scale.setScalar(0.6); state.bounceT = 0.28; }
+          }
           if (power) {
             state.hitStop = 0.055;
             state.impactT = 0.38;
@@ -619,6 +688,7 @@
         const made = reached && opponentReturns(m, !!back.wide, now);
         if (made) {
           state.bSwing = 0.3;
+          state.cheerT = Math.max(state.cheerT || 0, 0.45);
           const spread = shell.D(2.4, 3.4, 4.2);
           state.trailGold = false;
           game.launch(state, shell, { x: back.tx, z: -8.2 }, { x: shell.rnd(-spread, spread), z: state.pz }, state.T || 2, 1, false);

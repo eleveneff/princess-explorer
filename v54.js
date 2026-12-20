@@ -177,7 +177,6 @@
   // NoColorSpace is "" in this three.js, so a truthy check never assigns it and the normal stays sRGB.
   waterNormal.colorSpace = THREE.NoColorSpace;
   waterNormal.anisotropy = 4;
-  waterNormal.needsUpdate = true;
   function waterMat(color) {
     const mat = new THREE.MeshPhongMaterial({
       color,
@@ -620,7 +619,7 @@
       }
     });
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 1, 7), new THREE.MeshLambertMaterial({ color: "#8d5a32" }), spots.length);
-    const leafG = new THREE.SphereGeometry(1, 10, 8);
+    const leafG = new THREE.SphereGeometry(1, 7, 5);
     const greens = ["#3f8f45", "#67a84a", "#2f7a55"].map((c) => new THREE.MeshLambertMaterial({ color: c }));
     if (window.GameKit && GameKit.wind) greens.forEach((m) => GameKit.wind.attach(m));
     const leaves = greens.map((m) => new THREE.InstancedMesh(leafG, m, spots.length));
@@ -662,8 +661,10 @@
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (!blocked(x, z)) blooms.push([x, z]);
     }
-    const petal = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshLambertMaterial({ color: "#f27aaa" }), blooms.length * 5);
-    const soil = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 0.8, 0.16, 8), new THREE.MeshLambertMaterial({ color: "#7a4e32" }), blooms.length);
+    const petal = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.27, 0), new THREE.MeshLambertMaterial({ color: "#f27aaa" }), blooms.length * 5);
+    petal.castShadow = false;
+    const soil = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 0.8, 0.16, 6), new THREE.MeshLambertMaterial({ color: "#7a4e32" }), blooms.length);
+    soil.castShadow = false;
     blooms.forEach((p, i) => {
       dummy.position.set(p[0], 0.1, p[1]);
       dummy.scale.set(1, 1, 1);
@@ -2104,6 +2105,7 @@
   let sprites = null;
   function tameLabels() {
     if (!PE.camera) return;
+    if (PE.v63 && PE.v63.swan && PE.v63.swan.active && PE.v63.swan.active()) return;
     if (!sprites) {
       sprites = [];
       PE.scene.traverse((o) => { if (o.isSprite) sprites.push(o); });

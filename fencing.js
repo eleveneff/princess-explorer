@@ -60,7 +60,12 @@
     const line = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.14), new THREE.MeshLambertMaterial({ color: "#7ec8ff", emissive: "#7ec8ff", emissiveIntensity: 0.65 }));
     line.position.set(0, 0.26, 0);
     line.name = "v-fence-line";
-    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: "#fff6c8" }));
+    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 10.6), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.2, depthWrite: false }));
+    sheen.rotation.x = -Math.PI / 2;
+    sheen.position.set(0, 0.21, 0);
+    sheen.name = "v-fence-sheen";
+    arena.add(sheen);
+    const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshBasicMaterial({ color: "#fff9d6", transparent: true, opacity: 0.95 }));
     spark.position.set(0, 1.2, 0);
     spark.visible = false;
     spark.name = "v-fence-spark";
@@ -76,16 +81,24 @@
     sg.fillRect(0, 0, 32, 128);
     const shaftTex = new THREE.CanvasTexture(shaft);
     if (THREE.SRGBColorSpace) shaftTex.colorSpace = THREE.SRGBColorSpace;
-    const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: "#fff4d2" });
-    [-2.4, 2.4].forEach((x) => {
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 4.4), shaftMat);
-      pane.position.set(x, 2.5, -1.2);
+    const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.FrontSide, color: "#fff4d2" });
+    [-4.8, 4.8].forEach((x) => {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 4.2), shaftMat);
+      pane.position.set(x, 2.6, -2.6);
+      pane.rotation.z = x < 0 ? -0.22 : 0.22;
       pane.name = "v-fence-shaft";
       arena.add(pane);
     });
+    const dustGeo = new THREE.SphereGeometry(0.11, 6, 5);
+    const dustMat = new THREE.MeshBasicMaterial({ color: "#f6efe0", transparent: true, opacity: 0.55, depthWrite: false });
+    const dustPuffs = new THREE.InstancedMesh(dustGeo, dustMat, 4);
+    dustPuffs.name = "v-fence-dust";
+    dustPuffs.visible = false;
+    arena.add(dustPuffs);
     arena.add(strip, line, spark);
     arena.userData.line = line;
     arena.userData.spark = spark;
+    arena.userData.dust = dustPuffs;
     const roster = M.fillRoster(THREE, arena, M.sportLooks("fencing"), -3.1);
     roster.forEach((mesh) => M.contact(THREE, mesh, 0.38));
   }
@@ -101,7 +114,7 @@
     const baseBuild = game.build;
     const baseInit = game.init;
     game.tagline = "First to 5 touches. Lunge and parry.";
-    game.keys = "Advance W / \u2191 \u00b7 Retreat Z / \u2193 \u00b7 Parry A / \u2190 \u00b7 Lunge S / \u2192";
+    game.keys = "Advance W / \u2191 \u00b7 Retreat S / \u2193 \u00b7 Parry A / \u2190 \u00b7 Lunge D / \u2192";
     game.pad = { dirs: ["up", "down", "left", "right"], acts: [{ k: "b", icon: "\u{1F6E1}\uFE0F", label: "Parry", bg: "#4fa3ff" }, { k: "act", icon: "\u2694\uFE0F", label: "Lunge" }] };
     game.build = function (shell, arena) {
       baseBuild.call(game, shell, arena);
@@ -115,6 +128,11 @@
       const idx = M.rotate(bag, "fenceOpp");
       const look = M.sportLooks("fencing")[idx];
       const arena = state.dyn && state.dyn.parent;
+      if (arena && M.parkScene) M.parkScene(arena);
+      if (arena && !arena.userData.roster) {
+        const rebuilt = M.fillRoster(shell.THREE, arena, M.sportLooks("fencing"), -3.1);
+        rebuilt.forEach((mesh) => M.contact(shell.THREE, mesh, 0.38));
+      }
       const roster = arena && arena.userData.roster;
       M.showActor(state, roster, idx, [0, 0, -3.1, 0]);
       if (state.robo) state.robo.visible = false;
@@ -132,11 +150,25 @@
       M.setMask(PE.princess, true);
       M.setMask(state.actor, true);
       if (shell.say) shell.say(M.clip(look.name + " salutes"), 900);
-      paint(state.match, true);
+      paint(state.match, false);
+      M.onOppPick = function (nextIdx, sportId) {
+        if (sportId !== "fencing") return;
+        const r2 = arena && arena.userData.roster;
+        const nextLook = M.sportLooks("fencing")[nextIdx];
+        M.showActor(state, r2, nextIdx, [0, 0, -3.1, 0]);
+        M.setMask(state.actor, true);
+        if (nextLook && state.match) {
+          state.match.name = nextLook.name;
+          paint(state.match, false);
+          if (shell.say) shell.say(M.clip(nextLook.name + " salutes"), 900);
+        }
+      };
+      if (M.mountLobbyPicker) M.mountLobbyPicker("fencing", "fenceOpp");
     };
     game.update = function (state, dt, input, shell) {
       const M = window.PEMatch;
-      if (M.parkScene) M.parkScene();
+      const _fArena = state.dyn && state.dyn.parent;
+      if (M.parkScene) M.parkScene(_fArena);
       const m = state.match || (state.match = freshBout("Lila"));
       const s = shell.P;
       const hud = document.getElementById("a35-hud");
@@ -147,9 +179,40 @@
       const lunge = input.hit.act || input.hit.right || input.hit.up;
       const actor = state.actor;
       const line = state.dyn && state.dyn.parent && state.dyn.parent.userData.line;
-      const spark = state.dyn && state.dyn.parent && state.dyn.parent.userData.spark;
-      if (spark) spark.visible = state.flash > 0;
+      const spark = _fArena && _fArena.userData.spark;
+      if (spark) {
+        spark.visible = state.flash > 0;
+        if (state.flash > 0) {
+          const fp = 1 - state.flash / 0.22;
+          spark.scale.setScalar(0.75 + fp * 1.45);
+          spark.rotation.y += dt * 12;
+          spark.rotation.x += dt * 8;
+        }
+      }
       state.flash = Math.max(0, (state.flash || 0) - dt);
+      const dust = _fArena && _fArena.userData.dust;
+      if (dust) {
+        if (lunge) state.dustT = 0.35;
+        if (state.dustT > 0) {
+          state.dustT = Math.max(0, state.dustT - dt);
+          const p = 1 - state.dustT / 0.35;
+          dust.visible = true;
+          const m4 = state._dustM4 || (state._dustM4 = new shell.THREE.Matrix4());
+          const v3 = state._dustV3 || (state._dustV3 = new shell.THREE.Vector3());
+          for (let i = 0; i < 4; i++) {
+            const ox = (i - 1.5) * 0.22 * (1 + p);
+            const oz = s.z + 0.25 + p * 0.65;
+            const sc = Math.max(0.01, (1 - p) * (0.9 + (i % 2) * 0.3));
+            m4.makeTranslation(ox, 0.26 + p * 0.28, oz);
+            v3.set(sc, sc * 0.7, sc);
+            m4.scale(v3);
+            dust.setMatrixAt(i, m4);
+          }
+          dust.instanceMatrix.needsUpdate = true;
+        } else {
+          dust.visible = false;
+        }
+      }
       const bulbs = state.dyn && state.dyn.parent && state.dyn.parent.userData.scoreLamps;
       if (bulbs) {
         state.lampT = Math.max(0, (state.lampT || 0) - dt);
@@ -194,7 +257,8 @@
       }
       M.setMask(shell.princess, false);
       M.setMask(actor, false);
-      state.rt -= dt;
+      const _fBag = window.PrincessExplorer && window.PrincessExplorer.state ? window.PrincessExplorer.state() : null;
+      state.rt -= dt * (M.paceMul ? M.paceMul(_fBag) : 1);
       const close = s.z < 1.75;
       if (line) {
         const color = state.phase === "open" ? "#3ddc84" : state.phase === "attack" && state.rt < 0.42 ? "#3ddc84" : state.phase === "attack" ? "#ffb020" : "#7ec8ff";

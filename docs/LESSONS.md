@@ -222,3 +222,10 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Measure through the path the child actually uses (the dock button), not a debug entry point.
 - Show a visual improvement with a before/after pair from a camera where the change is visible.
 - Camera constants stay locked, even on old paths.
+
+## Princess Explorer v3 review lessons (2026-12-20)
+- Never put a permanent hide flag (`userData.v63Hidden = true`) on a home label sprite that `tameLabels()` checks every frame; scope any ride-time hiding strictly to the active ride flag (`PE.v63.swan.active()`), and verify all 4 home label sprites (including `"Castle Gate"`) stay visible on first load and after swan exit.
+- On standalone ride `exit()`, save and restore every modified renderer/mesh/material state (`clearColor`, `clearAlpha`, `fog`, `background`, `shadowMap`, `renderOrder`, `frustumCulled`, `visible`, `side`, `depthWrite`), hide wake/foam/ring/sparkle effects before calling `disposeGroup`, and never remove child FX before disposing the parent group.
+- Do not defer creating DOM nodes that automated checks wait for at load (`#howto` in `tests/saves-ipad.mjs`); match base `maybeShowHow()` timing so the card exists and shows once on a new iPad save while remaining hidden on subsequent reloads.
+- Always measure ride peak draws/tris AFTER at least one rendered frame of the standalone ride world (before the first tick, `renderer.info.render` still reflects the previous home frame's `360 / 847,915`), and verify post-swan home draws across multiple exit `u` positions (`0.1, 0.4, 0.68, 0.8`).
+- Never remap established movement keys (`W/Z/A/S` -> `W/S/A/D`) inside a fix/polish bundle without explicit approval and matching `tests/fixes.mjs` updates; check every key-hint string and handler across `index.html`, `v63.js`, and sports modules.

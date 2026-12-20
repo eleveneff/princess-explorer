@@ -527,6 +527,7 @@
     }
     function restorePrincess() {
       const princess = window.PrincessExplorer && window.PrincessExplorer.princess;
+      if (princess && princess.scale) princess.scale.set(1, 1, 1);
       const pack = princess && princess.userData && princess.userData._outfitOn;
       if (!pack) return;
       pack.saved.forEach((o) => { o.visible = true; });

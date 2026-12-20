@@ -43,6 +43,9 @@
   let prevShadow = null;
   let prevFog = null;
   let prevBg = null;
+  let prevClearColor = null;
+  let prevClearAlpha = 1;
+  let savedRideMeshState = [];
   let savedPrincessScale = null;
   let river = null;
   let rideSwan = null;
@@ -374,18 +377,36 @@
 
   function makeBankTex() {
     const c = document.createElement("canvas");
-    c.width = c.height = 64;
+    c.width = c.height = 256;
     const g = c.getContext("2d");
-    g.fillStyle = "#7ed957";
-    g.fillRect(0, 0, 64, 64);
-    for (let i = 0; i < 60; i++) {
-      const n = 92 + (i % 5) * 16;
-      g.fillStyle = "rgb(" + (42 + (i % 3) * 18) + "," + n + "," + (42 + (i % 4) * 8) + ")";
-      g.fillRect((i * 13) % 64, (i * 7) % 64, 2, 3 + (i % 3));
+    const grad = g.createLinearGradient(0, 0, 256, 256);
+    grad.addColorStop(0, "#76cf58");
+    grad.addColorStop(0.5, "#6ac44f");
+    grad.addColorStop(1, "#5fb948");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 42; i++) {
+      const x = (i * 53) % 256;
+      const y = (i * 71) % 256;
+      const r = 18 + (i % 4) * 10;
+      g.fillStyle = i % 2 ? "rgba(154,226,104,0.22)" : "rgba(68,148,54,0.18)";
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (let i = 0; i < 120; i++) {
+      const x = (i * 37) % 256;
+      const y = (i * 97) % 256;
+      g.strokeStyle = i % 3 ? "rgba(92,172,62,0.42)" : "rgba(176,232,126,0.38)";
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + ((i % 5) - 2) * 1.4, y - 5 - (i % 4));
+      g.stroke();
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3, 8);
+    tex.repeat.set(2, 6);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
@@ -792,10 +813,44 @@
         dummy.scale.set(f.sc * 1.15, f.sc * 0.7, f.sc * 1.15);
         dummy.updateMatrix();
         flowers.setMatrixAt(i, dummy.matrix);
+        flowers.setColorAt(i, pal[f.ci]);
       });
       flowers.instanceMatrix.needsUpdate = true;
+      if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
       flowers.name = "v63-bank-flowers";
       root.add(flowers);
+    }
+
+    // Shoreline lily-pad clusters tucked along painted meadow banks (1 instanced draw)
+    const padSpots = [];
+    for (let i = 2; i < samples.length - 2; i += 3) {
+      const s = samples[i];
+      const side = (i % 2 === 0) ? 1 : -1;
+      const off = HALF - (0.75 + (i % 3) * 0.25);
+      const px = s.x + s.nx * side * off;
+      const pz = s.z + s.nz * side * off;
+      if (Math.hypot(px - BASIN.x, pz - BASIN.z) < BASIN.r + 0.8) continue;
+      if (Math.hypot(px - FROST_GATE.x, pz - FROST_GATE.z) < 5.0) continue;
+      padSpots.push({ x: px, z: pz, r: 0.42 + (i % 4) * 0.1, rot: i * 1.1 });
+    }
+    if (padSpots.length) {
+      const padGeo = new THREE.CircleGeometry(1, 10, 0.22, Math.PI * 2 - 0.44);
+      padGeo.rotateX(-Math.PI / 2);
+      const shorePads = new THREE.InstancedMesh(
+        padGeo,
+        new THREE.MeshLambertMaterial({ color: "#6ec45e", side: THREE.FrontSide }),
+        padSpots.length
+      );
+      padSpots.forEach((p, i) => {
+        dummy.position.set(p.x, 0.255, p.z);
+        dummy.rotation.set(0, p.rot, 0);
+        dummy.scale.set(p.r, 1, p.r);
+        dummy.updateMatrix();
+        shorePads.setMatrixAt(i, dummy.matrix);
+      });
+      shorePads.instanceMatrix.needsUpdate = true;
+      shorePads.name = "v63-shore-pads";
+      root.add(shorePads);
     }
 
     // Warm cozy riverbank lanterns (2 instanced draws)
@@ -866,31 +921,80 @@
     hills.instanceMatrix.needsUpdate = true;
     hills.name = "v63-hills";
     root.add(hills);
+    // Distant atmospheric silhouette hill band (1 instanced draw, FrontSide)
+    const farCount = 12;
+    const farHills = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 10, 7),
+      new THREE.MeshBasicMaterial({ color: "#9ec4d8", transparent: true, opacity: 0.42, depthWrite: false, side: THREE.FrontSide }),
+      farCount
+    );
+    for (let i = 0; i < farCount; i++) {
+      const a = (i / farCount) * Math.PI * 2 + 0.2;
+      const r = 112 + (i % 2) * 18;
+      dummy.position.set(Math.cos(a) * r, -2, Math.sin(a) * r);
+      dummy.rotation.set(0, a, 0);
+      dummy.scale.set(28 + (i % 3) * 8, 12 + (i % 4) * 3.2, 22);
+      dummy.updateMatrix();
+      farHills.setMatrixAt(i, dummy.matrix);
+    }
+    farHills.instanceMatrix.needsUpdate = true;
+    farHills.name = "v63-far-hills";
+    root.add(farHills);
+    // Warm-cool daylight contrast + subtle rim pop (0 draw calls / 0 extra shader programs)
+    const rimLight = new THREE.DirectionalLight("#bfd9ff", 0.48);
+    rimLight.position.set(-24, 18, -28);
+    rimLight.name = "v63-rim-light";
+    const keyWarm = new THREE.DirectionalLight("#ffe2b5", 0.78);
+    keyWarm.position.set(22, 26, 18);
+    keyWarm.name = "v63-warm-key";
+    root.add(rimLight, keyWarm);
 
-    // Soft drifting low-poly clouds (1 instanced draw)
-    const cloudCount = 16;
+    // Soft drifting multi-puff clouds (3 puffs per cluster, 1 instanced draw)
+    const cloudClusters = 14;
+    const puffPer = 3;
+    const cloudCount = cloudClusters * puffPer;
     const clouds = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 8, 6),
-      new THREE.MeshBasicMaterial({ color: "#f6fbff", transparent: true, opacity: 0.86, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.92, depthWrite: false, side: THREE.FrontSide }),
       cloudCount
     );
     const cloudMeta = [];
-    for (let i = 0; i < cloudCount; i++) {
-      const a = (i / cloudCount) * Math.PI * 2;
-      const r = 55 + (i % 3) * 28;
-      const cx = Math.cos(a) * r;
-      const cz = Math.sin(a) * r;
-      const cy = 22 + (i % 4) * 3.5;
-      const sx = 6.5 + (i % 3) * 2.6;
-      const sy = 1.9 + (i % 2) * 0.6;
-      const sz = 4.2 + (i % 3) * 1.4;
-      cloudMeta.push({ x: cx, y: cy, z: cz, sx, sy, sz, speed: 0.35 + (i % 3) * 0.14 });
-      dummy.position.set(cx, cy, cz);
-      dummy.rotation.set(0, a * 0.5, 0);
-      dummy.scale.set(sx, sy, sz);
-      dummy.updateMatrix();
-      clouds.setMatrixAt(i, dummy.matrix);
+    const puffTop = new THREE.Color("#fffcf6");
+    const puffSide = new THREE.Color("#e8f2fc");
+    for (let c = 0; c < cloudClusters; c++) {
+      const a = (c / cloudClusters) * Math.PI * 2;
+      const r = 56 + (c % 3) * 26;
+      const bx = Math.cos(a) * r;
+      const bz = Math.sin(a) * r;
+      const by = 22 + (c % 4) * 3.4;
+      const baseSx = 5.4 + (c % 3) * 2.0;
+      const baseSy = 1.8 + (c % 2) * 0.55;
+      const baseSz = 3.6 + (c % 3) * 1.2;
+      const speed = 0.32 + (c % 3) * 0.14;
+      const puffs = [
+        [0, 0.35, 0, 1.0, 1.12, 1.0, puffTop],
+        [-baseSx * 0.62, -0.18, 0.35, 0.72, 0.82, 0.84, puffSide],
+        [baseSx * 0.58, -0.12, -0.25, 0.68, 0.78, 0.82, puffSide]
+      ];
+      for (let p = 0; p < puffPer; p++) {
+        const idx = c * puffPer + p;
+        const [ox, oy, oz, kx, ky, kz, col] = puffs[p];
+        const cx = bx + ox;
+        const cy = by + oy;
+        const cz = bz + oz;
+        const sx = baseSx * kx;
+        const sy = baseSy * ky;
+        const sz = baseSz * kz;
+        cloudMeta.push({ x: cx, y: cy, z: cz, sx, sy, sz, speed });
+        dummy.position.set(cx, cy, cz);
+        dummy.rotation.set(0, a * 0.5, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        clouds.setMatrixAt(idx, dummy.matrix);
+        clouds.setColorAt(idx, col);
+      }
     }
+    if (clouds.instanceColor) clouds.instanceColor.needsUpdate = true;
     clouds.instanceMatrix.needsUpdate = true;
     clouds.name = "v63-clouds";
     clouds.userData.cloudMeta = cloudMeta;
@@ -1095,7 +1199,7 @@
     // River banks
     const bank = new THREE.Mesh(
       ribbonGeo(samples, HALF + 1.15, 0.05, 5),
-      new THREE.MeshLambertMaterial({ color: "#ffffff", map: makeBankTex(), side: THREE.DoubleSide })
+      new THREE.MeshLambertMaterial({ color: "#ffffff", map: makeBankTex(), side: THREE.FrontSide })
     );
     bank.name = "v63-bank";
     root.add(bank);
@@ -1103,7 +1207,7 @@
     // River bed
     const bed = new THREE.Mesh(
       ribbonGeo(samples, HALF * 0.72, 0.12, 5),
-      new THREE.MeshLambertMaterial({ color: "#1f6f88", side: THREE.DoubleSide })
+      new THREE.MeshLambertMaterial({ color: "#1f6f88", side: THREE.FrontSide })
     );
     bed.name = "v63-bed";
     root.add(bed);
@@ -1113,9 +1217,10 @@
     const waterMat = new THREE.MeshLambertMaterial({
       color: "#ffffff",
       map: waterTex,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
       transparent: true,
-      opacity: 0.94
+      opacity: 0.92,
+      depthWrite: false
     });
     const water = new THREE.Mesh(ribbonGeo(samples, HALF, 0.22, 5), waterMat);
     water.name = "v63-water";
@@ -1236,6 +1341,21 @@
     // Ride swan boat
     rideSwan = PE.v54 && PE.v54.makeSwan ? PE.v54.makeSwan() : new THREE.Group();
     rideSwan.name = "v63-ride-swan";
+    savedRideMeshState = [];
+    rideSwan.traverse((o) => {
+      if (o.isMesh) {
+        savedRideMeshState.push({
+          obj: o,
+          renderOrder: o.renderOrder,
+          frustumCulled: o.frustumCulled,
+          visible: o.visible,
+          side: o.material ? o.material.side : undefined,
+          depthWrite: o.material ? o.material.depthWrite : undefined
+        });
+        o.renderOrder = 8;
+        o.frustumCulled = false;
+      }
+    });
     root.add(rideSwan);
 
     // Bow wake
@@ -1247,9 +1367,10 @@
     quad(0, 0.2, 0.52, -1.28, 0.95, -1.55, 0.2, -0.15);
     const wakeGeo = new THREE.BufferGeometry();
     wakeGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    wakeGeo.computeVertexNormals();
     const bowWake = new THREE.Mesh(
       wakeGeo,
-      new THREE.MeshBasicMaterial({ color: "#f7fbff", transparent: true, opacity: 0.78, depthWrite: false, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: "#f7fbff", transparent: true, opacity: 0.78, depthWrite: false, side: THREE.FrontSide })
     );
     bowWake.name = "v63-bow-wake";
     bowWake.rotation.x = -Math.PI / 2;
@@ -1295,11 +1416,11 @@
     const wakeRings = [];
     for (let i = 0; i < 3; i++) {
       const rm = new THREE.MeshBasicMaterial({
-        color: "#e6f8ff",
+        color: "#f4fcff",
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.5,
         depthWrite: false,
-        side: THREE.DoubleSide
+        side: THREE.FrontSide
       });
       const rMesh = new THREE.Mesh(wakeRingGeo, rm);
       rMesh.name = "v63-wake-ring-" + i;
@@ -1409,7 +1530,7 @@
       rideSwan.visible = true;
       const bob = Math.sin(t * 1.7) * 0.04;
       const sway = Math.sin(t * 1.15) * 0.05;
-      rideSwan.position.set(pose.x, 0.12 + h + bob, pose.z);
+      rideSwan.position.set(pose.x, 0.22 + h + bob, pose.z);
       rideSwan.rotation.set(lean.pitch * 0.65, pose.yaw + sway, -lean.roll * 0.85);
     }
   }
@@ -1669,6 +1790,7 @@
     goods = [];
     hazards = [];
     popPool = [];
+    if (popTex && popTex.dispose) popTex.dispose();
     popTex = null;
     lilyCache = null;
     signGeo = null;
@@ -1909,7 +2031,7 @@
     const tx = Math.sin(pose.yaw);
     const tz = Math.cos(pose.yaw);
     bow.visible = true;
-    bow.position.set(pose.x + tx * 1.35, 0.2, pose.z + tz * 1.35);
+    bow.position.set(pose.x + tx * 1.35, 0.26, pose.z + tz * 1.35);
     bow.rotation.y = pose.yaw;
     const stern = { x: pose.x - tx * 2.35, z: pose.z - tz * 2.35 };
     const last = trailPts[0];
@@ -1952,7 +2074,10 @@
     if (!isActive || !rideWorld) return;
     const t = performance.now() / 1000;
     const mat = rideWorld.userData.waterMat;
-    if (mat && mat.map) mat.map.offset.y = (t / 1.6) % 1;
+    if (mat && mat.map) {
+      mat.map.offset.y = (t / 1.6) % 1;
+      mat.map.offset.x = Math.sin(t * 0.55) * 0.045;
+    }
 
     const pose = boatPose();
     applyPose(pose);
@@ -2009,17 +2134,18 @@
       if (bar) bar.visible = !saveBag()[id];
     });
 
-    // Gentle sparkle shimmer (no allocations)
+    // Gentle golden sunlit sparkle shimmer (no allocations)
     const sparkles = rideWorld.getObjectByName("v63-water-sparkles");
     if (sparkles && sparkles.material) {
-      sparkles.material.opacity = 0.55 + Math.sin(t * 2.6) * 0.22;
-      sparkles.material.size = 0.65 + Math.sin(t * 3.3) * 0.14;
+      sparkles.material.color.set("#fff4cc");
+      sparkles.material.opacity = 0.62 + Math.sin(t * 2.6) * 0.24;
+      sparkles.material.size = 0.72 + Math.sin(t * 3.3) * 0.16;
     }
 
     if (PE.scene.fog) {
-      PE.scene.fog.color.set("#c5e6fc");
-      PE.scene.fog.near = 72;
-      PE.scene.fog.far = 175;
+      PE.scene.fog.color.set("#d8ecfa");
+      PE.scene.fog.near = 65;
+      PE.scene.fog.far = 170;
     }
     if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#5aa6ea");
     if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
@@ -2043,6 +2169,11 @@
       PE.renderer.shadowMap.enabled = false;
     }
     prevBg = PE.scene.background && PE.scene.background.clone ? PE.scene.background.clone() : PE.scene.background;
+    if (PE.renderer && PE.renderer.getClearColor) {
+      prevClearColor = new THREE.Color();
+      PE.renderer.getClearColor(prevClearColor);
+      prevClearAlpha = PE.renderer.getClearAlpha ? PE.renderer.getClearAlpha() : 1;
+    }
     if (PE.scene.fog) {
       prevFog = { color: PE.scene.fog.color.getHex(), near: PE.scene.fog.near, far: PE.scene.fog.far };
     }
@@ -2075,7 +2206,26 @@
     river = null;
     note("");
 
+    if (savedRideMeshState.length) {
+      for (let i = 0; i < savedRideMeshState.length; i++) {
+        const s = savedRideMeshState[i];
+        const o = s.obj;
+        if (!o) continue;
+        o.renderOrder = s.renderOrder;
+        o.frustumCulled = s.frustumCulled;
+        o.visible = s.visible;
+        if (o.material) {
+          if (s.side !== undefined) o.material.side = s.side;
+          if (s.depthWrite !== undefined) o.material.depthWrite = s.depthWrite;
+        }
+      }
+      savedRideMeshState = [];
+    }
     if (rideWorld) {
+      ["v63-bow-wake", "v63-foam-trail", "v63-wake-ring-0", "v63-wake-ring-1", "v63-wake-ring-2", "v63-water-sparkles", "v63-guide"].forEach((nm) => {
+        const fx = rideWorld.getObjectByName(nm);
+        if (fx) fx.visible = false;
+      });
       if (window.GameKit && GameKit.disposeGroup) GameKit.disposeGroup(rideWorld);
       else disposeObjectGpu(rideWorld);
       if (rideWorld.parent) rideWorld.parent.remove(rideWorld);
@@ -2086,6 +2236,7 @@
     goods = [];
     hazards = [];
     popPool = [];
+    if (popTex && popTex.dispose) popTex.dispose();
     popTex = null;
     lilyCache = null;
     signGeo = null;
@@ -2141,6 +2292,10 @@
       PE.scene.fog.far = prevFog.far;
     }
     if (prevBg != null) PE.scene.background = prevBg;
+    if (PE.renderer && PE.renderer.setClearColor && prevClearColor) {
+      PE.renderer.setClearColor(prevClearColor, prevClearAlpha);
+      prevClearColor = null;
+    }
 
     if (PE.renderer && PE.camera) {
       const hiddenFlags = [];
@@ -2269,6 +2424,7 @@
     active,
     homeParked: () => !!(isActive || homeParkedForKingdom),
     setU,
+    debugSetProgress: setU,
     dock
   };
 })();
