@@ -240,3 +240,39 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Always verify the captured home frame is a full frame (~848k tris, fences/bushes/`v46-skirt` visible) before recording draw counts — never report counts from the intermittent sparse start frame (~99k tris); always report tris alongside every draw count.
 - Cache and mark shared procedural `CanvasTexture`s (`stringTex()`, `ballTex()`, `paintCourt()`, `paintNet()`, `dressSky()`) with `userData.shared = true` so `disposeTree()` / `disposeObjectGpu()` never dispose reused textures, and dispose any orphaned `state.dyn` group when `game.init()` runs twice per visit (lobby `open()` then `start()`).
 - When a golden test fails, repeat the capture on base before blaming or clearing the patch (the 32.77% `outdoor-start` drift was the pre-existing intermittent sparse frame reproduced on both v4 and base `5ef3103`).
+
+## Sunridge Colonial Kingdom Round 1 review lessons (2026-12-20)
+- Report the worst-case draws and triangles across EVERY spot and viewport (`spawn`, `hall`, `church`, `bell`, `harbor`, `martha`, `exit` at `1194×834` and `1024×768`), never the single lowest spot.
+- Test reloading the page while saved inside a new kingdom. Calling `enter(true)` synchronously at script load runs before the home world finishes building, leaving an empty scene and leaking home gates. Defer reload restore until `load` + stable `PE.scene.children.length`.
+- Hide ALL home world UI and scene groups (including `v35-arenas` and `#prompt`) while inside a standalone kingdom, and capture `E` key presses in the capture phase so home Garden/Wardrobe handlers never leak through.
+- Walk the entire reward chain to the end using real `E` presses (with live distance lookup and short close-debounce) so the final stop always records and the souvenir unlocks, displays visually, and survives reload.
+- Merge static buildings, landmarks, props, and street life by material with vertex colors and instance repeated rings/trees/townsfolk so a richly dressed colonial town runs far under the 250-draw / 150k-triangle iPad target.
+- Always inspect your own close-up and landmark screenshots from the player's actual reading-ring position (never inside the player's head, and never substituting a town frame for a character shot).
+- List every file edit explicitly, including one-line logic edits in `index.html`.
+- Run `GOLDEN_STRICT=1 npm run check` on a clean copy when possible, or clearly disclose the exact sandbox blocker (`puppeteer-core` / loopback).
+
+## Sunridge Colonial Kingdom Round 2 lessons (2026-12-20)
+- Standalone worlds must bypass `v54.js`'s `presentChase()`/`showShell()`/`tameLabels()` inside their `PE.renderer.render` hook (calling `PE.renderer._v54raw` directly, matching `v56`/`v57`), otherwise `presentChase()` silently overwrites review/close-up cameras (`look('martha')`, `look('church')`, `look('town')`) right before rendering.
+- Guard merged static meshes (`town-opaque`, `town-glass`, `town-metal`, `town-glow`) with `keepTownOpaque()` inside the active-world render hook so no home-world fade pass leaves colonial buildings stuck at `transparent: true, opacity: 0, depthWrite: false`.
+- Inside deferred reload restore (`enter(true)`), explicitly add `.hidden` to `#intro` and `#howto` so the home start overlay never covers a restored kingdom or intercepts clicks on `#castle-exit-btn`.
+
+## Sunridge Colonial Kingdom Round 2 review lessons (2026-12-21)
+- Test every exit path separately: the gate with `E`, the `"Exit Sunridge"` button with a mouse click (`1194×834`), and a tap on iPad (`1024×768`), plus after a reload inside Sunridge. Check `inCastle` and princess position after leaving — not only `world === "home"`.
+- Never return the player to the fountain spot `(0, 13)` from a standalone kingdom: calling `api.snapCamera()` there triggers `v55.js`'s `enterCastle()` wrapper when within 22 m of `PE.v3.castle.IC`, trapping the player in a blank castle interior at `(400, 12.2)`. Use a safe exterior spot such as `(GATE.x - 3.5, GATE.z)` = `(30.5, 18)` with `skipSnap: true`.
+- A claimed fix needs a screenshot that visibly proves it. A review-camera fix is not done while `look()` leaves the camera at the follow position; hook `PE.renderer.render` dynamically (`ensureRenderHook()`) so `sunridge.js` always sits outside `v54.js`'s lazy `presentChase()` hook and calls `_v54raw._origRaw` directly.
+- When the live base moves (`5ef3103` → `928d68d`), rebase and re-test on the new live `main`, and resolve `docs/LESSONS.md` by keeping both sides verbatim.
+- Report `"home after exit"` draw/triangle counts from a real exterior home frame (~300+ draws), never from a castle or empty frame (`47 / 27,554`).
+
+## Mandatory 12-step self-check process before every review request (2026-12-21)
+1. Start from the named live/staging base, send a git-format patch attached to the Linear issue (and backed up in Drive `"Gemini Game Handoff"`), and paste `git apply --check` on a clean export of the base.
+2. Build a claim list before measuring (claim, verification method, measured result).
+3. Check scope with `git diff --stat` and `git diff --name-only`; run `node --check` on every changed JS file.
+4. Guard the bar itself: scan diff for moved thresholds, loosened tests/goldens, silenced checkers, or hidden scenery; never edit `tests/` or `specs/` without explicit approval.
+5. Run `GOLDEN_STRICT=1 npm run check` on a clean patched copy and paste exit code, `RESULT` line, and counts (or state exact sandbox blocker honestly).
+6. Measure full-frame draws and triangles together on the review viewports (`1194×834` and `1024×768` iPad landscape for Princess Explorer); flag any 5%-allowance-only pass.
+7. Verify visible content is preserved (no removed scenery, clipping, floating props, or cross-zone prompts) across player views and unscripted angles.
+8. Play the feature like a child: enter, use prompts/controls, test every exit path, reload mid-feature, verify rewards/souvenir pay once, old saves intact, and 0 errors.
+9. Verify measuring method (consistent script, camera, settled scene) and reconcile any disagreement with prior rounds before reporting.
+10. Verify every prior-round failure one by one with evidence, and check golden views for drift.
+11. Review as the player and fold in small budget-safe polish improvements without touching locked cameras, saves, or coins.
+12. Deliver a complete handoff: claim-vs-measured table, clean-copy check summary, remaining issues by mesh/position with screenshots, iPad + desktop screenshots uploaded to `"Gemini Game Handoff"`, lessons recorded in `docs/LESSONS.md`, and patch attached directly to the Linear issue.
