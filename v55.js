@@ -1079,11 +1079,22 @@
     crown.position.y = 4.15;
     crown.rotation.z = Math.PI;
     g.add(left, right, crown);
-    [-1.15, -0.85, 0.85, 1.15].forEach((a, i) => {
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.16 + (i % 2) * 0.05, 0.9 + (i % 2) * 0.25, 5), glow);
-      spire.position.set(Math.sin(a) * 2.15, 4.35, 0);
-      g.add(spire);
-    });
+    {
+      const spireGeo = new THREE.ConeGeometry(0.18, 1.0, 5);
+      const spires = new THREE.InstancedMesh(spireGeo, glow, 4);
+      const d = new THREE.Object3D();
+      [-1.15, -0.85, 0.85, 1.15].forEach((a, i) => {
+        const scR = (0.16 + (i % 2) * 0.05) / 0.18;
+        const scH = (0.9 + (i % 2) * 0.25) / 1.0;
+        d.position.set(Math.sin(a) * 2.15, 4.35, 0);
+        d.rotation.set(0, 0, 0);
+        d.scale.set(scR, scH, scR);
+        d.updateMatrix();
+        spires.setMatrixAt(i, d.matrix);
+      });
+      spires.instanceMatrix.needsUpdate = true;
+      g.add(spires);
+    }
     const portal = new THREE.Mesh(new THREE.CircleGeometry(1.7, 24), new THREE.MeshBasicMaterial({ color: "#d7fff2", transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
     portal.position.y = 2.3;
     portal.name = "v55-swirl";
@@ -1099,13 +1110,24 @@
     const spark = new THREE.BufferGeometry();
     spark.setAttribute("position", new THREE.BufferAttribute(bits, 3));
     g.add(new THREE.Points(spark, new THREE.PointsMaterial({ color: "#ffffff", size: 0.08, transparent: true, opacity: 0.9, depthWrite: false })));
-    [-3.6, 3.6].forEach((x) => {
-      const post = add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.8, 6), "#6b4632", x, 0.9, 0.15);
-      post.position.set(x, 0.9, 0.15);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: "#fff1b0" }));
-      lamp.position.set(x, 1.9, 2.4);
-      g.add(lamp);
-    });
+    {
+      const d = new THREE.Object3D();
+      const postInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.1, 1.8, 6), new THREE.MeshLambertMaterial({ color: "#6b4632" }), 2);
+      const lampInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: "#fff1b0" }), 2);
+      [-3.6, 3.6].forEach((x, i) => {
+        d.position.set(x, 0.9, 0.15);
+        d.rotation.set(0, 0, 0);
+        d.scale.set(1, 1, 1);
+        d.updateMatrix();
+        postInst.setMatrixAt(i, d.matrix);
+        d.position.set(x, 1.9, 2.4);
+        d.updateMatrix();
+        lampInst.setMatrixAt(i, d.matrix);
+      });
+      postInst.instanceMatrix.needsUpdate = true;
+      lampInst.instanceMatrix.needsUpdate = true;
+      g.add(postInst, lampInst);
+    }
     const ring = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.14, 8, 28), new THREE.MeshBasicMaterial({ color: "#b7fff0" }));
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.22;

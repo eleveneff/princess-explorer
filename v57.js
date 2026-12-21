@@ -546,12 +546,19 @@
   }
   function blossomArch() {
     const g = new THREE.Group();
-    for (let i = 0; i < 10; i++) {
-      const bloom = new THREE.Mesh(flowerGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }));
-      const a = (i / 8) * Math.PI * 2;
-      bloom.position.set(Math.cos(a) * 2.4, 0, Math.sin(a) * 2.4);
-      bloom.scale.setScalar(0.7);
-      g.add(bloom);
+    {
+      const blooms = new THREE.InstancedMesh(flowerGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }), 10);
+      const d = new THREE.Object3D();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        d.position.set(Math.cos(a) * 2.4, 0, Math.sin(a) * 2.4);
+        d.rotation.set(0, 0, 0);
+        d.scale.setScalar(0.7);
+        d.updateMatrix();
+        blooms.setMatrixAt(i, d.matrix);
+      }
+      blooms.instanceMatrix.needsUpdate = true;
+      g.add(blooms);
     }
     const trunk = lambert("#8a5a32");
     const bloom = lambert("#f4a0b8");
@@ -575,11 +582,21 @@
     const bits = new THREE.BufferGeometry();
     bits.setAttribute("position", new THREE.BufferAttribute(petals, 3));
     g.add(new THREE.Points(bits, new THREE.PointsMaterial({ color: "#ffd0e0", size: 0.08, transparent: true, opacity: 0.9, depthWrite: false })));
-    [[-2.4, 1.6, "#ff8eb4"], [2.2, 1.5, "#ffe08a"], [-1.2, -1.4, "#9fd0ff"], [1.4, -1.2, "#d7b0f2"]].forEach((f) => {
-      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), lambert(f[2]));
-      flower.position.set(f[0], 0.16, f[1]);
-      g.add(flower);
-    });
+    {
+      const fInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshLambertMaterial({ color: "#ffffff" }), 4);
+      const d = new THREE.Object3D();
+      [[-2.4, 1.6, "#ff8eb4"], [2.2, 1.5, "#ffe08a"], [-1.2, -1.4, "#9fd0ff"], [1.4, -1.2, "#d7b0f2"]].forEach((f, i) => {
+        d.position.set(f[0], 0.16, f[1]);
+        d.rotation.set(0, 0, 0);
+        d.scale.set(1, 1, 1);
+        d.updateMatrix();
+        fInst.setMatrixAt(i, d.matrix);
+        fInst.setColorAt(i, new THREE.Color(f[2]));
+      });
+      fInst.instanceMatrix.needsUpdate = true;
+      if (fInst.instanceColor) fInst.instanceColor.needsUpdate = true;
+      g.add(fInst);
+    }
     const board = sign("Blossom Arch", "Blossomvale");
     board.position.set(-2.6, 0, 1.1);
     board.rotation.y = 0;

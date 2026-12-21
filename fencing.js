@@ -114,7 +114,7 @@
     const baseBuild = game.build;
     const baseInit = game.init;
     game.tagline = "First to 5 touches. Lunge and parry.";
-    game.keys = "Advance W / \u2191 \u00b7 Retreat S / \u2193 \u00b7 Parry A / \u2190 \u00b7 Lunge D / \u2192";
+    game.keys = "Advance W / \u2191 \u00b7 Retreat Z / \u2193 \u00b7 Parry A / \u2190 \u00b7 Lunge S / \u2192";
     game.pad = { dirs: ["up", "down", "left", "right"], acts: [{ k: "b", icon: "\u{1F6E1}\uFE0F", label: "Parry", bg: "#4fa3ff" }, { k: "act", icon: "\u2694\uFE0F", label: "Lunge" }] };
     game.build = function (shell, arena) {
       baseBuild.call(game, shell, arena);

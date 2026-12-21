@@ -234,7 +234,7 @@
     root.traverse((o) => {
       if (o === keepRoot || (keepRoot && o.parent === keepRoot)) return;
       if (o.name === "v35-biscuit") return;
-      if (o.geometry && !seenGeo.has(o.geometry) && o.geometry.dispose) {
+      if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared) && !seenGeo.has(o.geometry) && o.geometry.dispose) {
         seenGeo.add(o.geometry);
         o.geometry.dispose();
       }
@@ -244,7 +244,7 @@
         seenMat.add(m);
         ["map", "alphaMap", "roughnessMap", "metalnessMap", "normalMap", "emissiveMap"].forEach((k) => {
           const t = m[k];
-          if (t && t.isCanvasTexture && !seenTex.has(t) && t.dispose) {
+          if (t && t.isCanvasTexture && !(t.userData && t.userData.shared) && !seenTex.has(t) && t.dispose) {
             seenTex.add(t);
             t.dispose();
           }
@@ -776,6 +776,7 @@
     hushWorld: hushWorld,
     addDaylightRig: addDaylightRig,
     disposeActiveArena: disposeActiveArena,
+    disposeObjectGpu: disposeObjectGpu,
     mountLobbyPicker: mountLobbyPicker,
     paceMul: paceMul,
     onOppPick: null,

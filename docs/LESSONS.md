@@ -229,3 +229,14 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - Do not defer creating DOM nodes that automated checks wait for at load (`#howto` in `tests/saves-ipad.mjs`); match base `maybeShowHow()` timing so the card exists and shows once on a new iPad save while remaining hidden on subsequent reloads.
 - Always measure ride peak draws/tris AFTER at least one rendered frame of the standalone ride world (before the first tick, `renderer.info.render` still reflects the previous home frame's `360 / 847,915`), and verify post-swan home draws across multiple exit `u` positions (`0.1, 0.4, 0.68, 0.8`).
 - Never remap established movement keys (`W/Z/A/S` -> `W/S/A/D`) inside a fix/polish bundle without explicit approval and matching `tests/fixes.mjs` updates; check every key-hint string and handler across `index.html`, `v63.js`, and sports modules.
+
+## Princess Explorer v4 flag-fix lessons (2026-12-20)
+- Report draw counts from the same method, viewport, and pixel ratio the reviewer uses (`1194x834 @0.75`); never rely on an un-synced or partial-scene frame that disagrees with clean-copy/full-flow runs.
+- When reverting a key remap, audit every key-hint string across all modules, including sport lobby hints (`fencing.js` and `jiujitsu.js` still carried `W/S/A/D` after `index.html` and `v63.js` were reverted to `W/Z/A/S`).
+- A GPU leak fix is only done when geometry counts stay flat across repeated visits/rematches, not merely slower to rise (`chars.js` `restorePrincess()` removed `pack.kit` and `outfitBit` meshes without disposing them, leaking ~33 geometries per sport visit).
+
+## Princess Explorer v5 flag-fix lessons (2026-12-20)
+- A GPU leak fix is done only when both geometry AND texture counts stay flat across 3+ consecutive visits for every sport claimed (verify with a before/after inventory naming the leaked allocations).
+- Always verify the captured home frame is a full frame (~848k tris, fences/bushes/`v46-skirt` visible) before recording draw counts — never report counts from the intermittent sparse start frame (~99k tris); always report tris alongside every draw count.
+- Cache and mark shared procedural `CanvasTexture`s (`stringTex()`, `ballTex()`, `paintCourt()`, `paintNet()`, `dressSky()`) with `userData.shared = true` so `disposeTree()` / `disposeObjectGpu()` never dispose reused textures, and dispose any orphaned `state.dyn` group when `game.init()` runs twice per visit (lobby `open()` then `start()`).
+- When a golden test fails, repeat the capture on base before blaming or clearing the patch (the 32.77% `outdoor-start` drift was the pre-existing intermittent sparse frame reproduced on both v4 and base `5ef3103`).

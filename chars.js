@@ -57,6 +57,8 @@
       }
       stringMap = new THREE.CanvasTexture(c);
       if (THREE.SRGBColorSpace) stringMap.colorSpace = THREE.SRGBColorSpace;
+      stringMap.userData = stringMap.userData || {};
+      stringMap.userData.shared = true;
       return stringMap;
     }
     function makeRacket(THREE, frameColor, gripColor) {
@@ -525,19 +527,50 @@
       const hairTame = dressHair(THREE, princess);
       ud._outfitOn = { saved, hat: ud.hat, hatScale, kit, braid: ud.braid, braidWas, hairTame };
     }
+    function disposeTree(root, seenGeo, seenMat, seenTex) {
+      if (!root) return;
+      root.traverse((o) => {
+        if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared) && !seenGeo.has(o.geometry) && o.geometry.dispose) {
+          seenGeo.add(o.geometry);
+          o.geometry.dispose();
+        }
+        const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+        mats.forEach((m) => {
+          if (!m || seenMat.has(m)) return;
+          seenMat.add(m);
+          ["map", "alphaMap", "roughnessMap", "metalnessMap", "normalMap", "emissiveMap"].forEach((k) => {
+            const t = m[k];
+            if (t && t.isCanvasTexture && !(t.userData && t.userData.shared) && !seenTex.has(t) && t.dispose) {
+              seenTex.add(t);
+              t.dispose();
+            }
+          });
+          if (m.dispose) m.dispose();
+        });
+      });
+    }
     function restorePrincess() {
       const princess = window.PrincessExplorer && window.PrincessExplorer.princess;
       if (princess && princess.scale) princess.scale.set(1, 1, 1);
       const pack = princess && princess.userData && princess.userData._outfitOn;
       if (!pack) return;
+      const seenGeo = new Set();
+      const seenMat = new Set();
+      const seenTex = new Set();
       pack.saved.forEach((o) => { o.visible = true; });
       if (pack.hat && pack.hatScale) pack.hat.scale.copy(pack.hatScale);
-      if (pack.kit && pack.kit.parent) pack.kit.parent.remove(pack.kit);
+      if (pack.kit) {
+        if (pack.kit.parent) pack.kit.parent.remove(pack.kit);
+        disposeTree(pack.kit, seenGeo, seenMat, seenTex);
+      }
       if (pack.braid) pack.braid.visible = pack.braidWas !== false;
       (pack.hairTame || []).forEach((row) => { row[0].scale.set(row[1], row[2], row[3]); });
       const drop = [];
       princess.traverse((o) => { if (o.userData && o.userData.outfitBit) drop.push(o); });
-      drop.forEach((o) => { if (o.parent) o.parent.remove(o); });
+      drop.forEach((o) => {
+        if (o.parent) o.parent.remove(o);
+        disposeTree(o, seenGeo, seenMat, seenTex);
+      });
       princess.userData._outfitOn = null;
     }
 

@@ -72,7 +72,7 @@
     const baseBuild = game.build;
     const baseInit = game.init;
     game.tagline = "Bow, then time a grip, a sweep, and a pin.";
-    game.keys = "Press when the bead is in the green. W S A D or arrows.";
+    game.keys = "Press when the bead is in the green. W Z A S or arrows.";
     game.pad = { dirs: ["up", "down", "left", "right"], acts: [{ k: "act", icon: "\u2728", label: "Now", bg: "#3ddc84" }] };
     game.build = function (shell, arena) {
       baseBuild.call(game, shell, arena);

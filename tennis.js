@@ -138,6 +138,8 @@
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
+    tex.userData = tex.userData || {};
+    tex.userData.shared = true;
     return tex;
   }
   function paintNet(THREE) {
@@ -165,9 +167,13 @@
     g.fillRect(122, 14, 10, 114);
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.userData = tex.userData || {};
+    tex.userData.shared = true;
     return tex;
   }
+  let _ballTex = null;
   function ballTex(THREE) {
+    if (_ballTex) return _ballTex;
     const c = document.createElement("canvas");
     c.width = 256;
     c.height = 256;
@@ -187,7 +193,10 @@
     g.stroke();
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
+    tex.userData = tex.userData || {};
+    tex.userData.shared = true;
+    _ballTex = tex;
+    return _ballTex;
   }
   function buildRoster(THREE, arena) {
     const chars = window.PrincessExplorer && window.PrincessExplorer.chars;
@@ -258,6 +267,8 @@
     });
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.userData = tex.userData || {};
+    tex.userData.shared = true;
     const dome = new THREE.Mesh(new THREE.SphereGeometry(42, 48, 32), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false, fog: false }));
     dome.name = "v-tennis-sky";
     dome.frustumCulled = false;
@@ -348,6 +359,7 @@
     game.rules = { scorePoint, freshMatch, statusLine, opponentReturns, clip, OPPONENTS };
     const baseBuild = game.build;
     const baseInit = game.init;
+    let _prevDyn = null;
     game.tagline = "A short match with real scoring.";
     game.build = function (shell, arena) {
       baseBuild.call(game, shell, arena);
@@ -356,7 +368,13 @@
       buildRoster(THREE, arena);
     };
     game.init = function (state, shell) {
+      // Dispose any orphaned previous session dyn group (e.g. lobby init replaced by start())
+      if (_prevDyn && _prevDyn !== state.dyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
+        window.PEMatch.disposeObjectGpu(_prevDyn);
+        _prevDyn = null;
+      }
       baseInit.call(game, state, shell);
+      _prevDyn = state.dyn || null;
       if (window.PEMatch && window.PEMatch.parkScene) window.PEMatch.parkScene(state.dyn && state.dyn.parent);
       const arena = state.dyn && state.dyn.parent;
       if (arena && window.PEMatch && window.PEMatch.parkScene) window.PEMatch.parkScene(arena);
@@ -391,7 +409,7 @@
         if (state.ball.userData && state.ball.userData._peBallOwn) {
           if (state.ball.geometry && state.ball.geometry.dispose) state.ball.geometry.dispose();
           if (state.ball.material) {
-            if (state.ball.material.map && state.ball.material.map.isCanvasTexture && state.ball.material.map.dispose) state.ball.material.map.dispose();
+            if (state.ball.material.map && state.ball.material.map.isCanvasTexture && !(state.ball.material.map.userData && state.ball.material.map.userData.shared) && state.ball.material.map.dispose) state.ball.material.map.dispose();
             if (state.ball.material.dispose) state.ball.material.dispose();
           }
         }
@@ -720,6 +738,10 @@
       paintBar(m);
     };
     game.onFinish = function (state) {
+      if (_prevDyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
+        window.PEMatch.disposeObjectGpu(_prevDyn);
+        _prevDyn = null;
+      }
       if (window.PrincessExplorer.chars) window.PrincessExplorer.chars.restorePrincess();
       if (window.PEMatch && window.PEMatch.hushWorld) window.PEMatch.hushWorld(null, false);
       const m = state && state.match;
