@@ -1571,11 +1571,12 @@
       }
       restoreHome();
       mode = "home";
+      if (PE.v54 && PE.v54.restoreShellHidden) PE.v54.restoreShellHidden();
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("frostmere", false);
       const v = ensure();
       v.world = "home";
       v.boat = 0;
-      const spot = fountain ? { x: 6.1, z: 5.9 } : { x: GATE.x + 4, z: GATE.z + 3 };
+      const spot = fountain ? { x: 8.08, z: 8.14 } : { x: GATE.x + 4, z: GATE.z + 3 };
       const y = groundAt(spot.x, spot.z);
       v.pos = { x: spot.x, y: y, z: spot.z };
       if (!byBoat) {

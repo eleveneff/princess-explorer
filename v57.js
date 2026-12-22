@@ -1238,7 +1238,7 @@
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("blossomvale", false);
       const v = ensure();
       v.world = "home";
-      const spot = fountain ? { x: 6.1, z: 5.9 } : { x: GATE.x - 6, z: GATE.z + 4 };
+      const spot = fountain ? { x: 8.08, z: 8.14 } : { x: GATE.x - 6, z: GATE.z + 4 };
       const y = groundAt(spot.x, spot.z);
       v.pos = { x: spot.x, y: y, z: spot.z };
       if (PE.princess) PE.princess.position.set(spot.x, y, spot.z);

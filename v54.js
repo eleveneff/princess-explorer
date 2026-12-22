@@ -2094,9 +2094,11 @@
     if (pn === "v34-gatehouse") return true;
     const gtype = o.geometry && o.geometry.type;
     const hex = o.material && o.material.color && o.material.color.getHexString ? o.material.color.getHexString() : "";
-    // Moat lily pads (#86d96a Cylinder), lotus petals (#ff8fc8/#ffd1f0 Sphere), lotus center (#ffd84a Sphere)
+    // Upgraded chamfered courtyard fountains + basin water, spouts, and droplets
+    if (name === "v34-courtyard-fountain" || name === "v34-fountain-water" || name === "v34-fountain-spout" || name === "v34-fountain-drop") return true;
+    // Moat lily pads (#86d96a Cylinder), lotus petals (#ff69b4/#ff8fc8/#ffd1f0 Sphere), lotus center (#ffd84a Sphere)
     if (gtype === "CylinderGeometry" && hex === "86d96a") return true;
-    if (gtype === "SphereGeometry" && (hex === "ff8fc8" || hex === "ffd1f0" || hex === "ffd84a")) return true;
+    if (gtype === "SphereGeometry" && (hex === "ff69b4" || hex === "ff8fc8" || hex === "ffd1f0" || hex === "ffd84a")) return true;
     // Moat yellow duck body/wings (#fff3b0), beak (#ff9a3c Cone), eyes (#2b1d1d Sphere)
     if (hex === "fff3b0" && (gtype === "ConeGeometry" || gtype === "CylinderGeometry" || gtype === "SphereGeometry")) return true;
     if (hex === "ff9a3c" && gtype === "ConeGeometry") return true;

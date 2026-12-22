@@ -1147,7 +1147,7 @@
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("cove", false);
       const v = ensure();
       v.world = "home";
-      const spot = fountain ? { x: 6.1, z: 5.9 } : { x: dockPoint().x + 2, z: dockPoint().z - 3 };
+      const spot = fountain ? { x: 8.08, z: 8.14 } : { x: dockPoint().x + 2, z: dockPoint().z - 3 };
       const y = PE.groundH ? +PE.groundH(spot.x, spot.z) || 0 : 0;
       placeHero(spot.x, y, spot.z, 0);
       v.pos = { x: spot.x, y, z: spot.z };

@@ -398,7 +398,7 @@
           if (isActor(h.object, actor) || ridePiece(h.object)) return;
           if (h.object.isInstancedMesh && h.object.count > 6) return;
           const name = h.object.name || "";
-          if (/sky|biscuit/i.test(name)) return;
+          if (/sky|biscuit|v34-courtyard-fountain|v34-fountain-(?:water|spout|drop)/i.test(name)) return;
           let parent = h.object.parent;
           while (parent) {
             if (/sky|biscuit/i.test(parent.name || "")) return;
