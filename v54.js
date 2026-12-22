@@ -2110,7 +2110,22 @@
       const o = shellHidden[i];
       if (!o || isTanMound(o)) continue;
       if (cullHidden.indexOf(o) >= 0) continue;
-      if (isReturnKeepMesh(o)) o.visible = true;
+      if (isReturnKeepMesh(o)) {
+        o.visible = true;
+        // Walk ancestors up to v34-moat so kept lily pads, lotus flowers, and ducks inside hidden child Groups render on return
+        const chain = [];
+        let anc = o.parent;
+        while (anc && anc !== PE.scene) {
+          chain.push(anc);
+          if (anc.name === "v34-moat") {
+            for (let j = 0; j < chain.length; j++) {
+              if (!chain[j].visible && cullHidden.indexOf(chain[j]) < 0) chain[j].visible = true;
+            }
+            break;
+          }
+          anc = anc.parent;
+        }
+      }
     }
     for (let i = 0; i < cullHidden.length; i++) {
       const o = cullHidden[i];
@@ -2448,6 +2463,7 @@
     grab: () => scoop(river ? boatPose() : null),
     bag: saveBag,
     look,
+    restoreShellHidden,
     release: () => { shot = null; },
     bridgeUnder: () => {
       const b = root.getObjectByName("v54-bridge-garden");

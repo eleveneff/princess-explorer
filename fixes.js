@@ -540,7 +540,7 @@
         if (/moat|v46-stream/.test(an) && o.userData) o.userData.v54homeOnly = 1;
         if (o.isMesh && !o.isInstancedMesh) meshes.push(o);
         else if (o.isPoints && o.name !== "v54-foam-trail") points.push(o);
-        else if (o.userData && o.userData.ph != null) sparks.push(o);
+        else if (o.userData && o.userData.ph != null && !/v34-moat/.test(an)) sparks.push(o);
       });
       homeCull.targets = { meshes, points, sparks };
     }

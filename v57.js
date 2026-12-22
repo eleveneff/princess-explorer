@@ -1234,6 +1234,7 @@
       }
       restoreHome();
       mode = "home";
+      if (PE.v54 && PE.v54.restoreShellHidden) PE.v54.restoreShellHidden();
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("blossomvale", false);
       const v = ensure();
       v.world = "home";
