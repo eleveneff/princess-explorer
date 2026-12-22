@@ -1414,6 +1414,16 @@
     return true;
   }
   let holdSpawn = 0;
+  window.addEventListener("keydown", (e) => {
+    if (homeHold && /^(KeyW|KeyA|KeyS|KeyD|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/.test(e.code || "")) {
+      homeHold = null;
+    }
+  }, true);
+  window.addEventListener("pointerdown", (e) => {
+    if (homeHold && e.target && e.target.closest && e.target.closest("#joy")) {
+      homeHold = null;
+    }
+  }, true);
   let homeHold = null;
   function endBoats() {
     if (PE.v54 && PE.v54.riding && PE.v54.riding() && PE.v54.stop) PE.v54.stop();
@@ -1519,6 +1529,7 @@
       PE.scene.background = new THREE.Color("#6f97b8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
       mode = "frostmere";
+      if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("frostmere", true);
       interior = false;
       talk = 0;
       const v = ensure();
@@ -1560,6 +1571,7 @@
       }
       restoreHome();
       mode = "home";
+      if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("frostmere", false);
       const v = ensure();
       v.world = "home";
       v.boat = 0;
@@ -2607,9 +2619,10 @@
       if (c && c.IC && p && p.position) {
         const dx = p.position.x - c.IC.x;
         const dz = p.position.z - c.IC.z;
-        const riding = PE.v54 && PE.v54.riding && PE.v54.riding();
-        const cove = PE.v56 && PE.v56.world && PE.v56.world() === "cove";
-        if (!cove && !riding && Math.abs(dx) < 22 && Math.abs(dz) < 22 && c.enterCastle && !c.inCastle) c.enterCastle();
+        const canAuto = window.PECameraBus && window.PECameraBus.canAutoEnterCastle
+          ? window.PECameraBus.canAutoEnterCastle()
+          : !((PE.v54 && PE.v54.riding && PE.v54.riding()) || (PE.v56 && PE.v56.world && PE.v56.world() === "cove") || (PE.sunridge && PE.sunridge.world && PE.sunridge.world() === "sunridge"));
+        if (canAuto && Math.abs(dx) < 22 && Math.abs(dz) < 22 && c.enterCastle && !c.inCastle) c.enterCastle();
       }
       const out = origSnap();
       if (c && c.IC && p && p.position && c.inCastle) {
@@ -2685,6 +2698,18 @@
       if (PE.renderer && PE.renderer._v54raw) PE.renderer._v54raw(PE.scene, PE.camera);
     },
     release: () => { camLock = null; if (PE.v54.release) PE.v54.release(); },
+    dispose: () => {
+      if (world) {
+        const sky = world.userData && world.userData.sky;
+        disposeTree(world);
+        if (sky) disposeTree(sky);
+        world = null;
+      }
+      const note = document.getElementById("v55-note");
+      if (note) note.style.display = "none";
+      if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("frostmere", false);
+      camLock = null;
+    },
     parked: () => !!parked,
     frostLoaded: () => !!world,
     homeLoaded: () => !parked

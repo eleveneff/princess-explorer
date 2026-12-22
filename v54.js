@@ -553,9 +553,9 @@
     });
     buildRideSwan();
     paintSky();
-    cullFar();
     root.traverse((o) => { if (o.raycast) o.raycast = function () {}; });
     PE.scene.add(root);
+    cullFar();
     roundActors();
     nudgeSave();
   }
@@ -1277,6 +1277,7 @@
       rideShadow = PE.renderer.shadowMap.enabled;
       PE.renderer.shadowMap.enabled = false;
     }
+    if (PE.scene.updateMatrixWorld) PE.scene.updateMatrixWorld(true);
     const tmp = new THREE.Vector3();
     PE.scene.traverse((o) => {
       if (!o.isMesh || !o.visible || o.isInstancedMesh) return;
@@ -1312,6 +1313,7 @@
     if (PE.v55 && PE.v55.world && PE.v55.world() === "frostmere") { rideRestore(); return; }
     if (PE.v56 && PE.v56.world && PE.v56.world() === "cove") { rideRestore(); return; }
     if (PE.v57 && PE.v57.world && PE.v57.world() === "blossomvale") { rideRestore(); return; }
+    if (PE.sunridge && PE.sunridge.world && PE.sunridge.world() === "sunridge") { rideRestore(); return; }
     const on = PE.care.boat.on && PE.care.boat.on();
     const castle = PE.v3 && PE.v3.castle;
     if (on && castle && castle.inCastle && castle.exitCastle) castle.exitCastle();
@@ -1837,20 +1839,40 @@
     wall.name = "v54-walls";
     root.add(wall);
   }
+  const cullHidden = [];
+  function isProtectedHomeGroup(name) {
+    return (
+      name === "v54-world" || name === "v53-inside" ||
+      name === "v55-world" || name === "v56-world" ||
+      name === "v57-world" || name === "sunridge-world"
+    );
+  }
+  function isShellProtectedGroup(name) {
+    return (
+      isProtectedHomeGroup(name) ||
+      name === "v46-skirt"
+    );
+  }
   function cullFar() {
     if (!PE.scene || PE.scene.userData.v54cull) return;
+    if (window.PECameraBus && window.PECameraBus.isAnyZoneActive && window.PECameraBus.isAnyZoneActive()) return;
+    const world = PE.scene.getObjectByName("v54-world");
+    if (!world || !world.children || !world.children.length) return;
     const tmp = new THREE.Vector3();
     PE.scene.traverse((o) => {
       if (!o.isMesh || !o.visible) return;
       let p = o, keep = false;
       while (p) {
-        if (p.name === "v54-world" || p.name === "v53-inside" || p === PE.princess) { keep = true; break; }
+        if (isProtectedHomeGroup(p.name) || p === PE.princess) { keep = true; break; }
         p = p.parent;
       }
       if (keep) return;
       o.getWorldPosition(tmp);
       const far = Math.hypot(tmp.x, tmp.z);
-      if (far > 22) o.visible = false;
+      if (far > 22) {
+        o.visible = false;
+        cullHidden.push(o);
+      }
     });
     PE.scene.userData.v54cull = 1;
   }
@@ -2048,6 +2070,55 @@
     });
   }
   let shell = null;
+  const shellHidden = [];
+  function isTanMound(o) {
+    if (!o || !o.isMesh || !o.geometry || o.geometry.type !== "SphereGeometry") return false;
+    const c = o.material && o.material.color;
+    const h = c && c.getHexString && c.getHexString();
+    return h === "d7cbb8" || h === "e7e2d8" || h === "d9d4cc";
+  }
+  function hideTanMounds() {
+    const stream = PE.scene && PE.scene.getObjectByName("v46-stream");
+    if (!stream) return;
+    stream.traverse((o) => {
+      if (o.visible && isTanMound(o)) o.visible = false;
+    });
+  }
+  function isReturnKeepMesh(o) {
+    if (!o || !o.isMesh || isTanMound(o)) return false;
+    const name = o.name || "";
+    const pn = o.parent ? (o.parent.name || "") : "";
+    // Stream pool rocks, pool surface, and stream drops
+    if (name === "v52-pool-rocks" || name === "v52-pool" || pn === "stream-drops") return true;
+    // Gatehouse heart/banner/flagpoles & tall tower windows
+    if (pn === "v34-gatehouse") return true;
+    const gtype = o.geometry && o.geometry.type;
+    const hex = o.material && o.material.color && o.material.color.getHexString ? o.material.color.getHexString() : "";
+    // Moat lily pads (#86d96a Cylinder), lotus petals (#ff8fc8/#ffd1f0 Sphere), lotus center (#ffd84a Sphere)
+    if (gtype === "CylinderGeometry" && hex === "86d96a") return true;
+    if (gtype === "SphereGeometry" && (hex === "ff8fc8" || hex === "ffd1f0" || hex === "ffd84a")) return true;
+    // Moat yellow duck body/wings (#fff3b0), beak (#ff9a3c Cone), eyes (#2b1d1d Sphere)
+    if (hex === "fff3b0" && (gtype === "ConeGeometry" || gtype === "CylinderGeometry" || gtype === "SphereGeometry")) return true;
+    if (hex === "ff9a3c" && gtype === "ConeGeometry") return true;
+    if (hex === "2b1d1d" && gtype === "SphereGeometry") return true;
+    // Tall tower windows & pink bow in castle/moat groups (avoid rim stones / sparkles / drawbridge rings)
+    if (gtype === "BoxGeometry" && o.position && o.position.y > 4.0 && (hex === "ffffff" || hex === "22162a" || hex === "3e4650")) return true;
+    return false;
+  }
+  function restoreShellHidden() {
+    for (let i = 0; i < shellHidden.length; i++) {
+      const o = shellHidden[i];
+      if (!o || isTanMound(o)) continue;
+      if (cullHidden.indexOf(o) >= 0) continue;
+      if (isReturnKeepMesh(o)) o.visible = true;
+    }
+    for (let i = 0; i < cullHidden.length; i++) {
+      const o = cullHidden[i];
+      if (o && o.visible) o.visible = false;
+    }
+    hideTanMounds();
+    shellShown = false;
+  }
   function meshBig(o) {
     const g = o.geometry;
     if (!g) return false;
@@ -2078,24 +2149,35 @@
         o.getWorldPosition(tmp);
         if (Math.hypot(tmp.x, tmp.z) > 16) return;
         shell.push(o);
+        if (o.userData) o.userData.v54shell = 1;
         let top = o;
         while (top.parent && top.parent !== PE.scene) top = top.parent;
         if (top !== PE.scene) groups.add(top);
       });
       groups.forEach((g) => {
-        if (g.name === "v54-world" || g.name === "v55-world" || g.name === "v56-world") return;
+        if (isShellProtectedGroup(g.name)) return;
         g.visible = true;
         g.traverse((c) => {
-          if (!c.isMesh || shell.indexOf(c) >= 0) return;
-          let p = c, ride = false;
+          if (!c.isMesh || shell.indexOf(c) >= 0 || !c.visible) return;
+          let p = c, keep = false;
           while (p) {
-            if (p.name === "v54-world" || p.name === "v55-world" || p.name === "v56-world") ride = true;
+            if (isShellProtectedGroup(p.name)) keep = true;
             p = p.parent;
           }
-          if (!ride) c.visible = false;
+          if (!keep) {
+            c.visible = false;
+            shellHidden.push(c);
+          }
         });
       });
     }
+    if (cullHidden.length) {
+      for (let i = 0; i < cullHidden.length; i++) {
+        const c = cullHidden[i];
+        if (c && c.visible) c.visible = false;
+      }
+    }
+    hideTanMounds();
     shell.forEach((o) => {
       o.visible = true;
       let p = o.parent;
@@ -2136,11 +2218,11 @@
     });
   }
   function showOutdoors() {
+    restoreShellHidden();
     const world = PE.scene && PE.scene.getObjectByName("v54-world");
-    if (world) {
-      world.visible = true;
-      world.traverse((o) => { o.visible = true; });
-    }
+    if (world) world.visible = true;
+    if (PE.scene && !PE.scene.userData.v54cull) cullFar();
+    if (PE.fixes && PE.fixes.prepHome) PE.fixes.prepHome();
   }
   function placeShot(name) {
     const cam = PE.camera;
@@ -2239,16 +2321,24 @@
     const render = renderer.render.bind(renderer);
     renderer._v54raw = render;
     let painting = false;
+    let wasZone = false;
     renderer.render = function (scene, camera) {
       if (painting) return render(scene, camera);
-      if (PE.v56 && PE.v56.world && PE.v56.world() === "cove") return render(scene, camera);
-      if (PE.v57 && PE.v57.world && PE.v57.world() === "blossomvale") return render(scene, camera);
+      const inCove = PE.v56 && PE.v56.world && PE.v56.world() === "cove";
+      const inBlossom = PE.v57 && PE.v57.world && PE.v57.world() === "blossomvale";
+      const inSunridge = PE.sunridge && PE.sunridge.world && PE.sunridge.world() === "sunridge";
+      const inFrost = PE.v55 && PE.v55.world && PE.v55.world() === "frostmere";
+      if (inCove || inBlossom || inSunridge) { wasZone = true; return render(scene, camera); }
+      if (inFrost) wasZone = true;
+      else if (wasZone) { wasZone = false; restoreShellHidden(); }
       presentChase();
       tameLabels();
       const indoors = PE.v3 && PE.v3.castle && PE.v3.castle.inCastle;
       if (!indoors) {
         showShell();
         const frost = PE.v55 && PE.v55.world && PE.v55.world() === "frostmere";
+        const homeSkirt = !frost && !(PE.v54 && PE.v54.riding && PE.v54.riding()) ? PE.scene.getObjectByName("v46-skirt") : null;
+        if (homeSkirt && !homeSkirt.visible) homeSkirt.visible = true;
         if (PE.scene.fog && PE.camera) {
           const high = PE.camera.position.y > 18;
           if (frost) {

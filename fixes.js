@@ -24,6 +24,7 @@
       if (PE.v55 && PE.v55.world && PE.v55.world() === "frostmere") return "frostmere";
       if (PE.v56 && PE.v56.world && PE.v56.world() === "cove") return "cove";
       if (PE.v57 && PE.v57.world && PE.v57.world() === "blossomvale") return "blossomvale";
+      if (PE.sunridge && PE.sunridge.world && PE.sunridge.world() === "sunridge") return "sunridge";
       return "";
     }
     function playSpots() {
@@ -532,8 +533,11 @@
       const sparks = [];
       PE.scene.traverse((o) => {
         if (o === PE.princess) return;
-        const n = ((o.name || "") + " " + (o.parent && o.parent.name || "")).toLowerCase();
-        if (/sky|water|lawn|mountain|biscuit|moat|bridge|shore|foam|wake|gate|castle|v35-/.test(n)) return;
+        let an = "";
+        for (let p = o; p && p !== PE.scene; p = p.parent) an += " " + (p.name || "");
+        an = an.toLowerCase();
+        if (/sky|water|lawn|mountain|biscuit|bridge|shore|foam|wake|gate|castle|v35-|v46-skirt|v57-sign/.test(an)) return;
+        if (/moat|v46-stream/.test(an) && o.userData) o.userData.v54homeOnly = 1;
         if (o.isMesh && !o.isInstancedMesh) meshes.push(o);
         else if (o.isPoints && o.name !== "v54-foam-trail") points.push(o);
         else if (o.userData && o.userData.ph != null) sparks.push(o);
@@ -560,8 +564,9 @@
       homeHidden.length = 0;
       const bag = homeCull.targets;
       if (!bag) return;
+      const nearHome = px * px + pz * pz < 20 * 20;
       bag.meshes.forEach((o) => {
-        if (!o.visible) return;
+        if (!o.visible || (nearHome && o.userData && (o.userData.v54shell || o.userData.v54homeOnly))) return;
         o.getWorldPosition(homeTmp);
         const dx = homeTmp.x - px;
         const dz = homeTmp.z - pz;

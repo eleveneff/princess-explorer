@@ -557,6 +557,10 @@
     addBox(sb, 3.85, 0.24, 9.6, 0, 1.62, 0, trim);
     // Bowsprit
     addCyl(sb, 0.08, 0.14, 3.2, 8, 0, 2.1, 6.2, darkWood, -1.15, 0, 0);
+    // Deck tea chests (0 extra draw calls — same ship batch)
+    addBox(sb, 0.72, 0.56, 0.62, -0.85, 1.84, 0.45, crate);
+    addBox(sb, 0.64, 0.52, 0.58, 0.78, 1.82, 0.15, 0xa87d4b, 0, 0.22, 0);
+    addBox(sb, 0.58, 0.48, 0.54, -0.35, 1.80, 1.25, crate, 0, -0.18, 0);
     // Two tall masts + yards + furled cream sails
     [[-1.6, 7.6], [2.1, 6.5]].forEach(function (mp) {
       var mz = mp[0], mh = mp[1];
@@ -568,6 +572,27 @@
         addCyl(sb, 0.24, 0.24, yw * 0.88, 8, 0, 1.48 + yh, mz + 0.24, sail, 0, 0, Math.PI / 2);
       });
     });
+    // Hanging cream square sails aligned squarely with lower yards + subtle vertical seam & fold shade + red pennant (0 extra draws)
+    var sailShade = 0xe8dcc4;
+    var sailSeam = 0xcbbba0;
+    [
+      { mz: -1.6, mh: 7.6, w: 3.6, h: 1.35 },
+      { mz: 2.1, mh: 6.5, w: 3.0, h: 1.15 }
+    ].forEach(function (sl) {
+      var sy = 1.48 + sl.mh * 0.56 - sl.h * 0.5 - 0.06;
+      var sz = sl.mz + 0.18;
+      // Main flat cream sail aligned squarely on yard axis
+      addBox(sb, sl.w, sl.h, 0.07, 0, sy, sz, sail);
+      // Lower hem fold shade band (front & back)
+      addBox(sb, sl.w * 0.98, 0.14, 0.09, 0, sy - sl.h * 0.42, sz, sailShade);
+      // Three subtle vertical stitched cloth seams (both faces via thin protruding strips)
+      [-sl.w * 0.25, 0, sl.w * 0.25].forEach(function (sx) {
+        addBox(sb, 0.045, sl.h * 0.94, 0.092, sx, sy, sz, sailSeam);
+      });
+    });
+    // Tapered-look mainmast red pennant (two stacked segments for clean silhouette at 1024x768)
+    addBox(sb, 0.06, 0.30, 0.56, 0, 1.5 + 7.6 - 0.12, -1.6 - 0.30, redFlag);
+    addBox(sb, 0.05, 0.16, 0.44, 0, 1.5 + 7.6 - 0.12, -1.6 - 0.78, redFlag);
     // Small red British merchant ensign at stern
     addCyl(sb, 0.05, 0.05, 2.2, 6, 0, 3.1, -4.3, darkWood);
     addBox(sb, 0.08, 0.72, 1.25, 0, 3.85, -4.92, redFlag);
@@ -759,7 +784,16 @@
       ctx.font = "800 24px system-ui, sans-serif";
       ctx.fillText(labels[i][0] + " " + labels[i][1], ox + 128, oy + 76);
     }
-    // 4 fingerpost arm labels (2 cols x 2 rows, y: 512..768) — 0 extra draw calls!
+    var atlas = new THREE.CanvasTexture(c);
+    atlas.colorSpace = THREE.SRGBColorSpace;
+    atlas.anisotropy = 4;
+    var signMat = new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide });
+
+    // Dedicated high-resolution 1024x512 atlas for the 4 fingerpost arms (1024x128 per row ≈ 8:1, matching arm geometry!)
+    var fpCanvas = document.createElement("canvas");
+    fpCanvas.width = 1024;
+    fpCanvas.height = 512;
+    var fctx = fpCanvas.getContext("2d");
     var fpLabels = [
       "← Church",
       "Harbor →",
@@ -767,23 +801,26 @@
       "↓ Home Gate"
     ];
     for (var f = 0; f < 4; f++) {
-      var fc = f % 2, fr = Math.floor(f / 2);
-      var fox = fc * 256, foy = 512 + fr * 128;
-      ctx.fillStyle = "#2f5f3c";
-      ctx.fillRect(fox + 4, foy + 4, 248, 120);
-      ctx.strokeStyle = "#fff5e2";
-      ctx.lineWidth = 8;
-      ctx.strokeRect(fox + 4, foy + 4, 248, 120);
-      ctx.fillStyle = "#fff7e6";
-      ctx.textAlign = "center";
-      ctx.font = "800 32px system-ui, sans-serif";
-      ctx.fillText(fpLabels[f], fox + 128, foy + 76);
+      var foy = f * 128;
+      fctx.fillStyle = "#1f4f2d";
+      fctx.fillRect(4, foy + 4, 1016, 120);
+      fctx.strokeStyle = "#fff5e2";
+      fctx.lineWidth = 8;
+      fctx.strokeRect(4, foy + 4, 1016, 120);
+      fctx.fillStyle = "#fffaf0";
+      fctx.textAlign = "center";
+      fctx.textBaseline = "middle";
+      fctx.font = "900 72px system-ui, -apple-system, sans-serif";
+      fctx.fillText(fpLabels[f], f === 2 ? 548 : 512, foy + 66);
     }
-    var atlas = new THREE.CanvasTexture(c);
-    atlas.colorSpace = THREE.SRGBColorSpace;
-    var signMat = new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide });
+    var fpAtlas = new THREE.CanvasTexture(fpCanvas);
+    fpAtlas.colorSpace = THREE.SRGBColorSpace;
+    fpAtlas.minFilter = THREE.LinearFilter;
+    fpAtlas.magFilter = THREE.LinearFilter;
+    fpAtlas.anisotropy = 8;
+    var fpMat = new THREE.MeshBasicMaterial({ map: fpAtlas, side: THREE.DoubleSide });
 
-    // Merge all sign face quads into 1 UV-mapped mesh
+    // Merge reading-stop sign face quads into 1 UV-mapped mesh
     var fPos = [], fNorm = [], fUv = [];
     stops.forEach(function (st, idx) {
       var sx = st.x + (st.x < 0 ? 1.55 : -1.55);
@@ -800,41 +837,61 @@
       fUv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
     });
 
-    function addQuadZ(cx, cy, cz, hw, hh, idx, nx) {
-      var u0 = (idx % 2) * 0.5, u1 = u0 + 0.5;
-      var v1 = 1 - (4 + Math.floor(idx / 2)) * (128 / 768), v0 = v1 - (128 / 768);
-      fPos.push(
-        cx - hw, cy - hh, cz,  cx + hw, cy - hh, cz,  cx + hw, cy + hh, cz,
-        cx - hw, cy - hh, cz,  cx + hw, cy + hh, cz,  cx - hw, cy + hh, cz
-      );
-      for (var n = 0; n < 6; n++) fNorm.push(0, 0, nx);
-      fUv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    // Dedicated fingerpost geometry with non-mirrored front/back UVs
+    var fpPos = [], fpNorm = [], fpUv = [];
+    function addFpQuadZ(cx, cy, cz, hw, hh, idx, nz) {
+      var v1 = 1 - idx * 0.25, v0 = v1 - 0.25;
+      if (nz >= 0) {
+        fpPos.push(
+          cx - hw, cy - hh, cz,  cx + hw, cy - hh, cz,  cx + hw, cy + hh, cz,
+          cx - hw, cy - hh, cz,  cx + hw, cy + hh, cz,  cx - hw, cy + hh, cz
+        );
+      } else {
+        fpPos.push(
+          cx + hw, cy - hh, cz,  cx - hw, cy - hh, cz,  cx - hw, cy + hh, cz,
+          cx + hw, cy - hh, cz,  cx - hw, cy + hh, cz,  cx + hw, cy + hh, cz
+        );
+      }
+      for (var n = 0; n < 6; n++) fpNorm.push(0, 0, nz);
+      fpUv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
     }
-    function addQuadX(cx, cy, cz, hd, hh, idx, nx) {
-      var u0 = (idx % 2) * 0.5, u1 = u0 + 0.5;
-      var v1 = 1 - (4 + Math.floor(idx / 2)) * (128 / 768), v0 = v1 - (128 / 768);
-      fPos.push(
-        cx, cy - hh, cz - hd,  cx, cy - hh, cz + hd,  cx, cy + hh, cz + hd,
-        cx, cy - hh, cz - hd,  cx, cy + hh, cz + hd,  cx, cy + hh, cz - hd
-      );
-      for (var n = 0; n < 6; n++) fNorm.push(nx, 0, 0);
-      fUv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    function addFpArmAngled(px, py, pz, len, hh, thick, ry, idx) {
+      // Board center extends along local +X by len/2, rotated by ry around Y at post (px, py, pz)
+      var c = Math.cos(ry), sn = Math.sin(ry);
+      var cx = px + c * (len * 0.5), cz = pz - sn * (len * 0.5);
+      addBox(postBatch, len, hh * 2, thick, cx, py, cz, 0x1f4f2d, 0, ry, 0);
+      var hw = len * 0.5 - 0.015;
+      var hz = thick * 0.5 + 0.008;
+      var v1 = 1 - idx * 0.25, v0 = v1 - 0.25;
+      function pushFace(side) {
+        var lx0 = side > 0 ? -hw : hw;
+        var lx1 = side > 0 ? hw : -hw;
+        var lz = side * hz;
+        var x0 = cx + c * lx0 + sn * lz, z0 = cz - sn * lx0 + c * lz;
+        var x1 = cx + c * lx1 + sn * lz, z1 = cz - sn * lx1 + c * lz;
+        var nx = side * sn, nz = side * c;
+        fpPos.push(
+          x0, py - hh, z0,  x1, py - hh, z1,  x1, py + hh, z1,
+          x0, py - hh, z0,  x1, py + hh, z1,  x0, py + hh, z0
+        );
+        for (var n = 0; n < 6; n++) fpNorm.push(nx, 0, nz);
+        fpUv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
+      }
+      pushFace(1);
+      pushFace(-1);
     }
 
     // Central fingerpost on the green (2.8, 7.6) pointing Church / Hall / Harbor / Home Gate
-    addBox(postBatch, 0.22, 2.7, 0.22, 2.8, 1.35, 7.6, 0x5c3c24);
-    addBox(postBatch, 1.6, 0.30, 0.08, 2.0, 2.4, 7.6, 0x2f5f3c); // west: Church
-    addQuadZ(2.0, 2.4, 7.648, 0.79, 0.145, 0, 1);
-    addQuadZ(2.0, 2.4, 7.552, 0.79, 0.145, 0, -1);
-    addBox(postBatch, 1.6, 0.30, 0.08, 3.6, 2.05, 7.6, 0x2f5f3c); // east: Harbor
-    addQuadZ(3.6, 2.05, 7.648, 0.79, 0.145, 1, 1);
-    addQuadZ(3.6, 2.05, 7.552, 0.79, 0.145, 1, -1);
-    addBox(postBatch, 0.08, 0.30, 1.5, 2.8, 1.7, 6.85, 0x2f5f3c); // north: Hall
-    addQuadX(2.848, 1.7, 6.85, 0.74, 0.145, 2, 1);
-    addQuadX(2.752, 1.7, 6.85, 0.74, 0.145, 2, -1);
-    addBox(postBatch, 0.08, 0.30, 1.4, 2.8, 1.35, 8.3, 0x2f5f3c); // south: Home Gate
-    addQuadX(2.848, 1.35, 8.3, 0.69, 0.145, 3, 1);
-    addQuadX(2.752, 1.35, 8.3, 0.69, 0.145, 3, -1);
+    addBox(postBatch, 0.22, 2.9, 0.22, 2.8, 1.45, 7.6, 0x5c3c24);
+    addBox(postBatch, 1.95, 0.36, 0.09, 1.82, 2.6, 7.6, 0x1f4f2d); // west: Church
+    addFpQuadZ(1.82, 2.6, 7.652, 0.96, 0.175, 0, 1);
+    addFpQuadZ(1.82, 2.6, 7.548, 0.96, 0.175, 0, -1);
+    addBox(postBatch, 1.95, 0.36, 0.09, 3.78, 2.18, 7.6, 0x1f4f2d); // east: Harbor
+    addFpQuadZ(3.78, 2.18, 7.652, 0.96, 0.175, 1, 1);
+    addFpQuadZ(3.78, 2.18, 7.548, 0.96, 0.175, 1, -1);
+    // Angle Hall (north-west ~22 deg off -X) and Home Gate (south-east ~20 deg off +X) so all 4 labels face broadly toward the spawn path
+    addFpArmAngled(2.8, 1.76, 7.6, 1.95, 0.175, 0.09, 2.75, 2); // north-west angled (readable from spawn): Hall
+    addFpArmAngled(2.8, 1.44, 7.6, 1.85, 0.175, 0.09, -0.35, 3); // south-east angled (readable from spawn & west view): Home Gate
 
     var postsMesh = batchToMesh(postBatch, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), "sunridge-posts");
     if (postsMesh) g.add(postsMesh);
@@ -847,6 +904,15 @@
     var signsMesh = new THREE.Mesh(signGeo, signMat);
     signsMesh.name = "sunridge-sign-faces";
     g.add(signsMesh);
+
+    var fpGeo = new THREE.BufferGeometry();
+    fpGeo.setAttribute("position", new THREE.Float32BufferAttribute(fpPos, 3));
+    fpGeo.setAttribute("normal", new THREE.Float32BufferAttribute(fpNorm, 3));
+    fpGeo.setAttribute("uv", new THREE.Float32BufferAttribute(fpUv, 2));
+    fpGeo.computeBoundingSphere();
+    var fpMesh = new THREE.Mesh(fpGeo, fpMat);
+    fpMesh.name = "sunridge-fingerpost-faces";
+    g.add(fpMesh);
 
     return g;
   }

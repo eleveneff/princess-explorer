@@ -1199,6 +1199,7 @@
       PE.scene.background = new THREE.Color("#8fd4f8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#8fd4f8");
       mode = "blossomvale";
+      if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("blossomvale", true);
       interior = false;
       talk = 0;
       const v = ensure();
@@ -1233,6 +1234,7 @@
       }
       restoreHome();
       mode = "home";
+      if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("blossomvale", false);
       const v = ensure();
       v.world = "home";
       const spot = fountain ? { x: 6.1, z: 5.9 } : { x: GATE.x - 6, z: GATE.z + 4 };
@@ -2161,6 +2163,17 @@
       if (PE.renderer && PE.renderer._v54raw) PE.renderer._v54raw(PE.scene, PE.camera);
     },
     release: () => { camLock = null; },
+    dispose: () => {
+      if (world) {
+        if (world.parent) world.parent.remove(world);
+        disposeTree(world);
+        world = null;
+      }
+      const note = document.getElementById("v57-note");
+      if (note) note.style.display = "none";
+      if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("blossomvale", false);
+      camLock = null;
+    },
     cabin: (on) => setInterior(!!on),
     inside: () => interior,
     play: () => playing,

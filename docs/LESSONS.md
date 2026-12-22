@@ -276,3 +276,66 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 10. Verify every prior-round failure one by one with evidence, and check golden views for drift.
 11. Review as the player and fold in small budget-safe polish improvements without touching locked cameras, saves, or coins.
 12. Deliver a complete handoff: claim-vs-measured table, clean-copy check summary, remaining issues by mesh/position with screenshots, iPad + desktop screenshots uploaded to `"Gemini Game Handoff"`, lessons recorded in `docs/LESSONS.md`, and patch attached directly to the Linear issue.
+
+## Princess Explorer — Sunridge Round 3 Published (f369265) & PR-A Foundation (JOH-7)
+- A label added to a shared atlas can be technically present and still unreadable. Check label crops at both 1194×834 and iPad 1024×768 before claiming it; match canvas aspect ratio to quad aspect ratio and set `anisotropy`.
+- A camera pull-back that fixes framing at 1194×834 can still crop on the 4:3 iPad landscape frame (`aspect < 1.4`). Always verify both aspect ratios.
+- Calling a kingdom's `enter()` is not proof of entry. Verify the kingdom's own world state (`world()`, scene groups, princess position).
+- One-shot `cullFar()` and `showShell()` loops in `v54.js` must never permanently hide core home scenery (`v54-world`, `v46-stream`, `v46-skirt`, `v34-moat`, `v35-arenas`, or standalone kingdom worlds). Track hidden meshes reversibly and restore them in `showOutdoors()`.
+- Route camera ownership and castle-proximity auto-entry through `PECameraBus` (`pe-zone-kit.js`) so leaving any kingdom never triggers `v55.js`'s castle pull-in.
+- Standardize zone UI/prompt isolation (`PEZoneKit.setZoneUiIsolated`) and explicit `dispose()` across Frostmere, Coral Cove (`v56.js` previously leaked `world`/`sky` on exit), Blossomvale, and Sunridge.
+- **6 Faster-Round Rules (adopted Dec 21, 2026):**
+  1. Attach the evidence, not just claims (real `.patch` on Linear, full `GOLDEN_STRICT=1 npm run check` output, claim table).
+  2. Measure the way the review measures (exact script, camera, bbox, fog, timing).
+  3. Re-check every previous failure one by one with screenshot name.
+  4. Check neighboring systems around any change (walking, prompts, camera, reload, connected decks, sanitizers).
+  5. Fold in open polish and player-quality items from the last review unless John deferred them.
+  6. Keep rounds small and on current live `main`, one work stream per game.
+
+### PR-A round 2 (base `f369265`, JOH-7 review Dec 21 2026)
+- **Never undo `cullFar()` inside `showOutdoors()`.** Restoring all far-culled meshes (`v34-moat` 32 -> 218/306) adds ~140 draw calls at home (362 -> 499, over 400 cap) and drifts `outdoor-start` golden (4.15% -> 7.29%). Keep `v34-moat`/`v35-arenas` far-culled past 22 m.
+- **Protect `v46-skirt` and `v46-stream` inside `showShell()`, not `cullFar()`.** When `showShell()` runs after `v46-stream`/`v46-skirt` exist, it hides non-shell meshes inside them (causing the sparse home frame where `v46-skirt` is hidden and `v46-stream` drops to 7/321 vs 29/321).
+- **Do not bypass `v52.js` `wrapped(x, y, z)` inside zones.** Early-returning to `native.call` in `cam.lookAt` skipped the inner wrapper that positions Sunridge's follow/spawn camera (shifting `[4.73, 5.38, 16.23]` to `[0, 7.22, 21.81]` behind the gate sign) and affected Frostmere exit transitions.
+- **Angle north/south fingerpost arms toward the spawn path.** East/west arms (`Church`, `Harbor`) read cleanly face-on, while straight north/south arms (`Hall`, `Home Gate`) read edge-on from the path. Rotating them (`±0.92 rad`) makes all four labels readable at zero extra draw calls.
+- **Only claim `dispose()` where the method is exposed.** Added `PE.sunridge.dispose()` so all four kingdoms (`v55`, `v56`, `v57`, `sunridge`) expose `dispose()`.
+- **Verify kingdom entry with `world()` and a shot.** Headless keyboard `E` did not enter kingdoms on base or PR-A; repo tests use `use()`.
+
+- **PR-A r3 live Playwright verification (`f369265`, Dec 21 2026):**
+  - Rotating Sunridge fingerpost arms `"Hall"`/`"Home Gate"` to `2.18 / -0.92 rad` left them nearly edge-on to the spawn camera `[4.73, 5.38, 16.23]`. Setting `ry = 2.75` (`Hall`) and `ry = -0.35` (`Home Gate`) makes all 4 arms (`Church`, `Hall`, `Harbor`, `Home Gate`) crisp and readable right from spawn at both `1194x834` and `1024x768` with 0 extra draws.
+  - (Superseded by Round 10) `showOutdoors()` resets `shellShown = false`; do **not** re-hide `shellHidden` inside `showShell()`, because that strips moat/castle props after kingdom returns. See Round 10 below.
+  - `v46-stream` intermittently renders `7/321` (`299` draws) vs `29/321` (`368` draws) across `1194x834 pr 0.75` reloads even with `updateMatrixWorld(true)` in `cullFar()`, pointing to boot-order culling outside `v46-skirt`.
+
+- **PR-A r4 live verification (`f369265`, Dec 21 2026):**
+  - (Superseded by Round 10) Keeping `shellHidden` intact and re-hiding `cullHidden` inside `showShell()` holds `v34-moat` lean on aerial/East Gate, while kingdom returns call `restoreShellHidden()` filtered by `isReturnKeepMesh()`. See Round 10 below.
+  - `v55.js` `homeHold` (`n: 20`) pinned the princess at `[6.1, 0, 5.9]` for 20 frames after leaving Frostmere, causing `W`/`ArrowUp` to move `0 m` on slower/SwiftShader frame rates. Setting `n: 1` restores single-frame spawn placement while freeing movement immediately (`W` moved **`16.50 m`**; Coral Cove entered cleanly afterward).
+  - `PE.sunridge.dispose()` referenced undeclared `world` instead of `worldGroup`. Fixed to dispose `worldGroup` and remove `skyGroup`, resetting `mode = "home"` and `busy = false`; verified live re-entry succeeds.
+  - Traced `v46-stream` hiding during boot at `pr 0.75`: `v52.js:dressWater` hides replaced circles/spheres and `fixes.js:homeCull` culls outside 12 m from princess.
+
+- **PR-A r5 live verification (`f369265`, Dec 21 2026):**
+  - `v54.js` `showOutdoors()` previously traversed all `v54-world` descendants setting `visible = true`, undoing `fixes.js` `homeCull()` hiding on aerial shots. Removing that traversal and calling `PE.fixes.prepHome()` dropped home-start `look("aerial")` from **`444 -> 368`** (base `367`) and post-aerial from **`442 -> 396`** (`<= 400`).
+  - Added `"sunridge"` to `fixes.js` `kingdom()` so `homeCull()` skips while inside Sunridge, and called `PE.fixes.prepHome()` on Sunridge exit (`after_sunridge_leave` dropped `507 -> 476`, `v34-moat 15/306`).
+  - Restored `v55.js` `homeHold` to `n: 20` (matching base `f369265`) and added a capture-phase `keydown` listener clearing `homeHold` immediately on WASD/Arrow keys, fixing movement (`W_dist = 16.50 m`), though Frostmere return camera was NOT fixed in r5 (host measured 5.55 m / 10.19 m from base `[5.86, 7.74, 14.72]`; r6 measured `[5.72, 7.57, 13.21]`, 1.526 m — allowance-only pass).
+  - Added 2 hanging cream square canvas sails and a red mainmast pennant to the Tea Party ship in the existing ship batch (0 extra draws; Sunridge spawn stays `227` draws).
+
+### 2026-12-21 — Princess Explorer PR-A Round 6 (`f369265` → `gemini/pr-a-foundation`)
+- **Root cause of East Gate `476` & post-Sunridge aerial `503/557`:** `v54.js` called `cullFar()` at line 556 *before* `PE.scene.add(root)` at line 558, so the `v54-world` existence guard inside `cullFar()` always returned early and left `PE.scene.userData.v54cull = 0`. Moving `cullFar()` after `PE.scene.add(root)`, calling it in `showOutdoors()` if still unset, and re-hiding `cullHidden` inside `restoreShellHidden()` restored `v54cull = 1` on 10/10 reloads, dropped East Gate from `464/476` → `242` (`1194×834`) / `291` (`1024×768`), dropped post-Sunridge aerial from `474/472` (`503/557`) → `275/274`, dropped home-start aerial from `396` → `363`, dropped `v45-posts` `4` → `0`, and restored `Group` visible count `411` → `197`.
+- **Sparse `v46-stream` reload & `pr`:** With `v54cull = 1`, `v46-skirt` is `1/1` on `10/10` reloads and `9/10` reloads report `363–365` draws (`958k` tris, `97/321` stream). On Cursor's host, `2/10` reloads (7 and 10, both `pr 0.75`) were still sparse (`324` draws, `214,619` tris, `v46-stream` `6/321`, drift `22.7%`); `pr` is not the cause (reloads 4, 5, 9 at `pr 0.75` were full).
+- **Dead code & touch UX (`v55.js`):** Removed unused `window.__v55ClearHold` branch and added `#joy` `pointerdown` clearing of `homeHold` so iPad touch-joystick players can move immediately after exiting Frostmere.
+- **Tea Party ship polish (`pe-colonial-props.js`):** Aligned both hanging cream square sails squarely with their lower yards (`z = mz + 0.18`), added stitched vertical cloth seams and lower hem fold shading, and stepped the red mainmast pennant silhouette—all merged into the existing ship batch (`0` extra draw calls; Sunridge spawn stays `199` draws locally / `~227` host).
+
+### 2026-12-21 — Princess Explorer PR-A Round 7 (`f369265` → `gemini/pr-a-foundation`)
+- **Sparse home frame root cause (boot race between `v54.js` `showShell()` and `fixes.js` `homeCull()`):** On sparse boots, `fixes.js` `homeCull()` hid top-level unnamed castle tower/roof/wall meshes (`[±4.5, -4.5]`, `[0, -1.5]`, `[±4.5, 2.5]`), `v34-biscuit` paws, `v47-gfx`, and `v57-sign` whenever `homeCull()` ran after `showShell()`. Tagging `o.userData.v54shell = 1` when building `shell`, skipping `v54shell` in `homeCull()`, and checking full ancestor names (`v46-stream|v46-skirt|v47-gfx|v57-sign`) in `cacheHome()` eliminated the race across `10/10` reloads (`386–388` draws, `961k` tris, `v46-skirt 1/1`, identical framing).
+- **Tan blobs at fountain after Coral Cove, Blossomvale & Frostmere (reconciled in Round 10):** Protecting `v46-stream` in `isShellProtectedGroup()` or restoring tan `SphereGeometry` mounds (`#d7cbb8`, `#e7e2d8`, `#d9d4cc`) shows tan blobs at the fountain. Keep `v46-stream` **out** of `isShellProtectedGroup()`, call `hideTanMounds()` on restore and in `showShell()`, and restore only verified return props via `restoreShellHidden()` + `isReturnKeepMesh()`.
+- **Verification lesson:** A draw-count win is not a content match. Always compare visual screenshots of the aerial view and returns from **every** kingdom (`Coral Cove`, `Blossomvale`, `Frostmere`, `Sunridge`) side-by-side against base, not just Sunridge exit numbers.
+
+### 2026-12-22 — Princess Explorer PR-A Round 8 (`f369265` → `gemini/pr-a-foundation`)
+- **Blanket `v47-gfx` ancestor exemption (`fixes.js`):** Exempting all of `v47-gfx` in `cacheHome()` and skipping `v54shell` at all distances pushed East Gate `1024x768` to `358` (> `295`) and Frostmere return to `396/395` with a pine tree clipping the Aurora Gate orb. Remove `v47-gfx` from `cacheHome()` and gate the `v54shell` skip on `Math.hypot(px, pz) < 20`.
+- **Reconciled `v46-stream` / `shellHidden` rule (`fixes.js`, `v54.js`):** Keep `v46-stream` **out** of `isShellProtectedGroup()` (putting it there leaves 54/321 stream extras visible on boot and East Gate). Instead, tag `moat` and `v46-stream` in `fixes.js` `homeCull()` with `v54homeOnly` and exempt them only when `nearHome` (`hypot(px, pz) < 20`). In `v54.js`, `isTanMound()` matches `SphereGeometry` with `#d7cbb8`, `#e7e2d8` (mutated by `v47.js`), or `#d9d4cc`.
+- **Dead code cleanup:** Removed unused `restoreCull()` from `v54.js`.
+
+### 2026-12-22 — Princess Explorer PR-A Round 10 (`f369265` → `gemini/pr-a-foundation`)
+- **Single kingdom-return restore path (`v54.js`):** Removed the fragile `restoreReturnProps()` helper (which guessed missing moat hex codes and skipped the castle gatehouse) and removed the per-frame `shellHidden` re-hide loop from `showShell()`. Every kingdom-to-home transition (`v55`, `v56`, `v57`, `sunridge`) in `hookRender()` now calls `restoreShellHidden()`, which restores only verified structural props via `isReturnKeepMesh(o)` while keeping `cullHidden` and tan mounds (`isTanMound()`) hidden:
+  - Stream: `v52-pool-rocks` (`1/4`), `v52-pool` (`1/4`), `stream-drops` (`18/18`).
+  - Gatehouse & tall tower: `v34-gatehouse` children (pink heart, banner, flagpoles, oval window) and tall tower windows (`BoxGeometry`, `y > 4`).
+  - Moat props (verified from live scene dump): lily pads (`CylinderGeometry` `#86d96a`), lotus petals (`SphereGeometry` `#ff8fc8`/`#ffd1f0`), lotus centers (`SphereGeometry` `#ffd84a`), yellow duck (`#fff3b0`, beak `#ff9a3c` `ConeGeometry`, eyes `#2b1d1d` `SphereGeometry`).
+  - Excluded extras (stay hidden so return draws stay lean): white rim stones, `26` octahedron sparkles, `28` cyan drop spheres, and `22` drawbridge rings.

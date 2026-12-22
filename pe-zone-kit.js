@@ -9,6 +9,105 @@
     return window.PrincessExplorer || null;
   }
 
+  /* Central camera & zone state bus shared by v52/v54/v55/v56/v57/sunridge. */
+  var _camHandlers = [];
+  var _activeZoneId = "home";
+  var _skipCastleAutoEnter = 0;
+
+  function nativeLookAt(cam, x, y, z) {
+    var api = PE();
+    var T = (api && api.gfx43 && api.gfx43.THREE) || window.THREE;
+    if (T && T.Object3D && T.Object3D.prototype && T.Object3D.prototype.lookAt) {
+      T.Object3D.prototype.lookAt.call(cam, x, y, z);
+    } else if (cam && typeof cam.lookAt === "function") {
+      cam.lookAt(x, y, z);
+    }
+  }
+
+  function detectActiveZone() {
+    var api = PE();
+    if (!api) return _activeZoneId || "home";
+    if (api.sunridge && api.sunridge.world && api.sunridge.world() === "sunridge") return "sunridge";
+    if (api.v55 && api.v55.world && api.v55.world() === "frostmere") return "frostmere";
+    if (api.v56 && api.v56.world && api.v56.world() === "cove") return "cove";
+    if (api.v57 && api.v57.world && api.v57.world() === "blossomvale") return "blossomvale";
+    return _activeZoneId || "home";
+  }
+
+  var HOME_PROMPT_IDS = ["prompt", "care-prompt", "swan-exit", "v54-lilies"];
+  var ZONE_UI_IDS = {
+    frostmere: ["v55-note"],
+    cove: ["v56-note"],
+    blossomvale: ["v57-note"],
+    sunridge: ["sunridge-tracker"]
+  };
+
+  function setZoneUiIsolated(zoneId, on) {
+    var z = zoneId || "home";
+    var saved = setZoneUiIsolated._saved || (setZoneUiIsolated._saved = {});
+    if (on) {
+      HOME_PROMPT_IDS.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (saved[id] === undefined) saved[id] = el.style.display;
+        el.style.display = "none";
+      });
+      Object.keys(ZONE_UI_IDS).forEach(function (other) {
+        if (other === z) return;
+        ZONE_UI_IDS[other].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.style.display = "none";
+        });
+      });
+      _activeZoneId = z;
+    } else {
+      Object.keys(saved).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = saved[id];
+      });
+      setZoneUiIsolated._saved = {};
+      if (_activeZoneId === z) _activeZoneId = "home";
+    }
+  }
+
+  var cameraBus = {
+    version: "pr-a-1",
+    nativeLookAt: nativeLookAt,
+    register: function (id, priority, handler) {
+      cameraBus.unregister(id);
+      _camHandlers.push({ id: id, priority: priority || 0, handler: handler });
+      _camHandlers.sort(function (a, b) { return b.priority - a.priority; });
+    },
+    unregister: function (id) {
+      _camHandlers = _camHandlers.filter(function (h) { return h.id !== id; });
+    },
+    dispatch: function (ctx) {
+      for (var i = 0; i < _camHandlers.length; i++) {
+        var h = _camHandlers[i];
+        if (h && typeof h.handler === "function" && h.handler(ctx)) return h.id;
+      }
+      return null;
+    },
+    activeZone: detectActiveZone,
+    isAnyZoneActive: function () { return detectActiveZone() !== "home"; },
+    setActiveZone: function (id) { _activeZoneId = id || "home"; },
+    canAutoEnterCastle: function () {
+      var api = PE();
+      if (_skipCastleAutoEnter > 0) return false;
+      if (detectActiveZone() !== "home") return false;
+      if (api && api.v54 && api.v54.riding && api.v54.riding()) return false;
+      return true;
+    },
+    suppressCastleAutoEnter: function (ms) {
+      _skipCastleAutoEnter++;
+      setTimeout(function () {
+        if (_skipCastleAutoEnter > 0) _skipCastleAutoEnter--;
+      }, ms || 250);
+    },
+    setZoneUiIsolated: setZoneUiIsolated
+  };
+  window.PECameraBus = cameraBus;
+
   function defaultKeepNode(o) {
     var api = PE();
     if (!o || !api) return false;
@@ -77,8 +176,10 @@
     var parked = null;
     var savedObstacles = null;
     var castleWrapped = false;
+    var origEnterCastle = null;
     var prevShadow = null;
     var gateMesh = null;
+    var trackedListeners = [];
 
     function isOwn(o) {
       if (!o || !o.name) return false;
@@ -90,8 +191,9 @@
       var c = api && api.v3 && api.v3.castle;
       if (!c || typeof c.enterCastle !== "function" || castleWrapped) return;
       var orig = c.enterCastle.bind(c);
+      origEnterCastle = orig;
       c.enterCastle = function () {
-        if (isActive()) return;
+        if (isActive() || cameraBus.isAnyZoneActive()) return;
         return orig();
       };
       castleWrapped = true;
@@ -179,12 +281,27 @@
       return false;
     }
 
+    function trackListener(target, type, fn, options) {
+      if (!target || typeof target.addEventListener !== "function") return;
+      target.addEventListener(type, fn, options);
+      trackedListeners.push({ target: target, type: type, fn: fn, options: options });
+    }
+
+    function clearListeners() {
+      for (var i = 0; i < trackedListeners.length; i++) {
+        var l = trackedListeners[i];
+        try { l.target.removeEventListener(l.type, l.fn, l.options); } catch (_) {}
+      }
+      trackedListeners.length = 0;
+    }
+
     function enter(opts2) {
       var api = PE();
       if (!api || !api.scene) return false;
       clearKeys();
       blockCastle();
       parkHome();
+      setZoneUiIsolated(zoneId, true);
       if (opts2 && opts2.worldGroup && opts2.worldGroup.parent !== api.scene) {
         api.scene.add(opts2.worldGroup);
       }
@@ -196,7 +313,8 @@
       var exitBtn = document.getElementById("castle-exit-btn");
       if (exitBtn) {
         exitBtn.classList.add("show");
-        exitBtn.dataset.sunridgeOn = "1";
+        exitBtn.dataset.zoneOn = zoneId;
+        if (zoneId === "sunridge") exitBtn.dataset.sunridgeOn = "1";
         var ft = exitBtn.querySelector(".ft");
         if (ft && opts2 && opts2.exitLabel) ft.textContent = opts2.exitLabel;
       }
@@ -207,12 +325,17 @@
       var api = PE();
       if (!api || !api.scene) return false;
       clearKeys();
+      cameraBus.suppressCastleAutoEnter(300);
       if (opts2 && opts2.worldGroup && opts2.worldGroup.parent === api.scene) {
         api.scene.remove(opts2.worldGroup);
+      }
+      if (opts2 && opts2.disposeWorld && opts2.worldGroup) {
+        disposeTree(opts2.worldGroup);
       }
       releaseObstacles();
       restoreHome();
       releaseCastle();
+      setZoneUiIsolated(zoneId, false);
       if (api.camera && api.camera.userData) {
         delete api.camera.userData.v51hold;
       }
@@ -224,6 +347,7 @@
       var exitBtn = document.getElementById("castle-exit-btn");
       if (exitBtn) {
         exitBtn.classList.remove("show");
+        exitBtn.dataset.zoneOn = "";
         exitBtn.dataset.sunridgeOn = "";
         var ft = exitBtn.querySelector(".ft");
         if (ft) ft.textContent = "Exit to Fountain";
@@ -232,9 +356,36 @@
       return true;
     }
 
+    function dispose(opts2) {
+      clearKeys();
+      clearListeners();
+      cameraBus.unregister(zoneId);
+      removeGate();
+      if (opts2 && opts2.worldGroup) {
+        if (opts2.worldGroup.parent) opts2.worldGroup.parent.remove(opts2.worldGroup);
+        disposeTree(opts2.worldGroup);
+      }
+      releaseObstacles();
+      restoreHome();
+      releaseCastle();
+      setZoneUiIsolated(zoneId, false);
+      var api = PE();
+      var c = api && api.v3 && api.v3.castle;
+      if (castleWrapped && origEnterCastle && c) {
+        c.enterCastle = origEnterCastle;
+        castleWrapped = false;
+        origEnterCastle = null;
+      }
+      return true;
+    }
+
     return {
+      id: zoneId,
       enter: enter,
       leave: leave,
+      dispose: dispose,
+      trackListener: trackListener,
+      clearListeners: clearListeners,
       parkHome: parkHome,
       restoreHome: restoreHome,
       adoptObstacles: adoptObstacles,
@@ -252,6 +403,9 @@
     create: createZoneController,
     disposeTree: disposeTree,
     fade: fade,
-    clearKeys: clearKeys
+    clearKeys: clearKeys,
+    setZoneUiIsolated: setZoneUiIsolated,
+    isAnyZoneActive: function () { return cameraBus.isAnyZoneActive(); },
+    cameraBus: cameraBus
   };
 })();

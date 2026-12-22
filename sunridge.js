@@ -964,6 +964,7 @@
         PE.camera.position.set(safePos.x, hy + 8.0, safePos.z + 11.5);
         camLookAt(safePos.x, hy + 1.6, safePos.z);
       }
+      if (PE.fixes && PE.fixes.prepHome) PE.fixes.prepHome();
       setPrompt("");
       nearTarget = null;
       Wallet.persist();
@@ -975,10 +976,12 @@
   }
 
   function camLookAt(x, y, z) {
-    if (THREE && THREE.Object3D && THREE.Object3D.prototype && THREE.Object3D.prototype.lookAt) {
+    if (window.PECameraBus && typeof window.PECameraBus.nativeLookAt === "function") {
+      window.PECameraBus.nativeLookAt(PE.camera, x, y, z);
+    } else if (THREE && THREE.Object3D && THREE.Object3D.prototype && THREE.Object3D.prototype.lookAt) {
       THREE.Object3D.prototype.lookAt.call(PE.camera, x, y, z);
-    } else {
-      camLookAt(x, y, z);
+    } else if (PE.camera && typeof PE.camera.lookAt === "function") {
+      PE.camera.lookAt(x, y, z);
     }
   }
 
@@ -1028,9 +1031,15 @@
       targetPos.set(p.x - 4.2, p.y + 5.2, p.z + 6.2);
       lookAtPos.set(22.6, 2.1, p.z - 0.3);
     } else if (p.x < -13.5 && p.z < -6.5) {
-      // Near Old North Church, tilt up so spire tip, belfry lanterns & arched windows fit cleanly!
-      targetPos.set(p.x + 3.0, p.y + 4.8, p.z + 11.5);
-      lookAtPos.set(-19.8, 6.4, -15.0);
+      // Near Old North Church, pull back extra on 4:3 iPad landscape (aspect < 1.4) so gold spire finial is never cropped!
+      var aspect = (PE.camera && PE.camera.aspect) ? PE.camera.aspect : (window.innerWidth / Math.max(1, window.innerHeight || 1));
+      if (aspect < 1.4) {
+        targetPos.set(p.x + 3.4, p.y + 5.0, p.z + 14.5);
+        lookAtPos.set(-19.8, 7.6, -15.0);
+      } else {
+        targetPos.set(p.x + 3.0, p.y + 4.8, p.z + 11.5);
+        lookAtPos.set(-19.8, 6.4, -15.0);
+      }
     } else if (Math.abs(p.x) < 4.5 && p.z < -10.5) {
       // Near Independence Hall, pull slightly back so clock tower & cupola fit under HUD!
       targetPos.set(p.x, p.y + 4.8, p.z + 11.8);
@@ -1340,6 +1349,22 @@
     release: function () {
       if (camLock === "martha" && PE.princess) PE.princess.visible = princessWasVisible;
       camLock = null;
+    },
+    dispose: function () {
+      if (worldGroup) {
+        if (worldGroup.parent) worldGroup.parent.remove(worldGroup);
+        if (window.PEZoneKit && window.PEZoneKit.disposeTree) window.PEZoneKit.disposeTree(worldGroup);
+        worldGroup = null;
+      }
+      if (skyGroup && skyGroup.parent) skyGroup.parent.remove(skyGroup);
+      if (souvenirEl) souvenirEl.classList.remove("show");
+      var tr = document.getElementById("sunridge-tracker");
+      if (tr) tr.style.display = "none";
+      if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("sunridge", false);
+      if (camLock === "martha" && PE.princess) PE.princess.visible = princessWasVisible;
+      camLock = null;
+      mode = "home";
+      busy = false;
     },
     souvenir: function () { return !!(bag() && bag().souvenir); },
     wordCount: LessonEngine.wordCount,

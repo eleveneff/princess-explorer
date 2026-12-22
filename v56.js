@@ -1108,6 +1108,7 @@
       }
       adoptObstacles();
       mode = "cove";
+      if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("cove", true);
       interior = false;
       boating = !!byBoat;
       talk = 0;
@@ -1135,10 +1136,15 @@
       const sky = world && world.userData.sky;
       if (world && world.parent) world.parent.remove(world);
       if (sky && sky.parent) sky.parent.remove(sky);
+      if (window.PEZoneKit && window.PEZoneKit.disposeTree) {
+        if (world) window.PEZoneKit.disposeTree(world);
+        if (sky) window.PEZoneKit.disposeTree(sky);
+      }
       world = null;
       releaseObstacles();
       restoreHome();
       mode = "home";
+      if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("cove", false);
       const v = ensure();
       v.world = "home";
       const spot = fountain ? { x: 6.1, z: 5.9 } : { x: dockPoint().x + 2, z: dockPoint().z - 3 };
@@ -1713,6 +1719,22 @@
       if (raw) raw(PE.scene, PE.camera);
     },
     release: () => { camLock = null; },
+    dispose: () => {
+      if (world) {
+        const sky = world.userData && world.userData.sky;
+        if (world.parent) world.parent.remove(world);
+        if (sky && sky.parent) sky.parent.remove(sky);
+        if (window.PEZoneKit && window.PEZoneKit.disposeTree) {
+          window.PEZoneKit.disposeTree(world);
+          if (sky) window.PEZoneKit.disposeTree(sky);
+        }
+        world = null;
+      }
+      const note = document.getElementById("v56-note");
+      if (note) note.style.display = "none";
+      if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("cove", false);
+      camLock = null;
+    },
     cull: () => CULL,
     spots: () => [{ id: "harbor", x: 0, z: 0 }, { id: "pools", x: POOLS.x, z: POOLS.z }, { id: "shells", x: SHELLS.x, z: SHELLS.z }, { id: "house", x: HOUSE.x, z: HOUSE.z }, { id: "look", x: LOOK.x, z: LOOK.z }],
     areas: () => ["Swan harbor", "Tide pools", "Shell garden", "Map house", "Lookout"]
