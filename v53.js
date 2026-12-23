@@ -1438,6 +1438,7 @@
     const PE = pe();
     if (!PE || !PE.scene) return;
     if (!on) {
+      unburyNight();
       cloaked.forEach((o) => { o.visible = true; });
       cloaked = [];
       return;
@@ -1699,7 +1700,7 @@
       else if (!atGate) tick.armed = true;
       anchor = null;
       if (panorama) panorama.visible = false;
-      if (cloaked.length) cloakWorld(false);
+      if (cloaked.length || nightBuried) cloakWorld(false);
       if (clearSaved && PE.renderer && clearHold) {
         PE.renderer.setClearColor(clearHold);
         PE.scene.background = savedBg;
@@ -1723,10 +1724,21 @@
     const where = cell(loc.x, loc.z, anchor ? anchor.y : loc.y);
     if (where && where.id === "hall" && loc.z > 13.45 && Math.abs(loc.x) < 1.8 && loc.y < 0.4) {
       c.exitCastle();
-      PE.teleport(0.2, 10.2);
-      PE.princess.position.y = 0;
       anchor = null;
       applyRoom(null);
+      if (cloaked.length || nightBuried) cloakWorld(false);
+      if (typeof PE.returnToFountain === "function") {
+        PE.returnToFountain();
+      } else {
+        PE.teleport(0.2, 10.2);
+        PE.princess.position.y = 0;
+        if (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.cleanupReturnState) {
+          window.PEZoneKit.guards.cleanupReturnState("castle", { scene: PE.scene, skipCameraReset: true });
+        }
+        if (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.resetCourtyardCamera) {
+          window.PEZoneKit.guards.resetCourtyardCamera(PE, { snapNow: true });
+        }
+      }
       return;
     }
     if (where && where.y != null) {
@@ -1754,6 +1766,17 @@
   }
 
   let nightBits = null;
+  let nightBuried = false;
+  function unburyNight() {
+    if (!nightBuried || !nightBits) return;
+    nightBits.forEach((o) => {
+      if (o.userData && o.userData.v53night != null) {
+        o.visible = o.userData.v53night;
+        delete o.userData.v53night;
+      }
+    });
+    nightBuried = false;
+  }
   function buryNight(PE) {
     if (!nightBits) {
       nightBits = [];
@@ -1772,9 +1795,10 @@
       });
     }
     nightBits.forEach((o) => {
-      if (o.userData.v53night == null) o.userData.v53night = o.visible;
+      if (o.userData.v53night == null) o.userData.v53night = cloaked.indexOf(o) >= 0 ? true : o.visible;
       o.visible = false;
     });
+    nightBuried = true;
   }
   function hookCamera(PE, THREE, c) {
     const prev = c.placeInteriorCamera.bind(c);
@@ -1787,7 +1811,7 @@
       if (!c.inCastle) {
         if (panorama) panorama.visible = false;
         panoFrom = null;
-        if (nightBits) nightBits.forEach((o) => { if (o.userData.v53night != null) o.visible = o.userData.v53night; });
+        unburyNight();
         return;
       }
       buryNight(PE);
@@ -1948,6 +1972,7 @@
       realms: () => ["east-realm", "north-realm", "west-realm"],
       error: ""
     };
+    api.uncloak = function () { if (cloaked.length || nightBuried) cloakWorld(false); };
     window.PE_V53 = api;
     PE.v53 = api;
   }

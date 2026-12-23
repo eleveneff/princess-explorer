@@ -422,7 +422,12 @@
     "v34-drawbridge-mesh",
     "v34-courtyard-fountain",
     "v34-fountain-water",
-    "v34-fountain-spout"
+    "v34-fountain-spout",
+    "v34-moat",
+    "moat-water",
+    "v46-skirt",
+    "v46-stream",
+    "v45-lawn"
   ]);
   // Exact designed defaults from index.html so translucent water/spout are never forced opaque
   var FOUNTAIN_MATERIAL_DEFAULTS = Object.freeze({
@@ -596,6 +601,96 @@
     _customGuards = _customGuards.filter(function (g) { return g.id !== id; });
   }
 
+  function resetCourtyardCamera(api, opts) {
+    api = api || PE();
+    var cam = api && api.camera;
+    var out = {
+      reset: false,
+      fovRestored: false,
+      viewOffsetCleared: false,
+      projUpdated: false,
+      snapScheduled: false,
+      snapped: false
+    };
+    if (!cam) return out;
+    var ud = cam.userData || (cam.userData = {});
+
+    var baseFov = (typeof ud.v51fov === "number" && isFinite(ud.v51fov) && ud.v51fov > 0)
+      ? ud.v51fov
+      : (typeof ud.v54fov === "number" && isFinite(ud.v54fov) && ud.v54fov > 0
+        ? ud.v54fov
+        : (typeof ud.v55fov === "number" && isFinite(ud.v55fov) && ud.v55fov > 0 ? ud.v55fov : 55));
+
+    function applyCameraDefaults() {
+      ud.v54chase = 0;
+      ud.v54lag = null;
+      ud.v54yaw = null;
+      ud.v63camLift = 0;
+      delete ud.v51hold;
+      delete ud.v51fov;
+      ud.v52own = false;
+
+      if (cam.fov !== baseFov) {
+        cam.fov = baseFov;
+        out.fovRestored = true;
+      }
+
+      if (cam.view && cam.view.enabled && typeof cam.clearViewOffset === "function") {
+        cam.clearViewOffset();
+        out.viewOffsetCleared = true;
+      }
+
+      cam.near = 0.1;
+      cam.far = 400;
+      if (typeof window !== "undefined" && isFinite(window.innerWidth) && isFinite(window.innerHeight) && window.innerWidth > 0 && window.innerHeight > 0) {
+        cam.aspect = window.innerWidth / window.innerHeight;
+      }
+      if (typeof cam.updateProjectionMatrix === "function") {
+        cam.updateProjectionMatrix();
+        out.projUpdated = true;
+      }
+      if (typeof api.setCam === "function") {
+        api.setCam(0, 8, 11.5);
+      }
+    }
+
+    function snapToCourtyard() {
+      if (detectActiveZone() !== "home") return false;
+      var c = api.v3 && api.v3.castle;
+      if (c && c.inCastle) return false;
+      if (api.v54 && typeof api.v54.riding === "function" && api.v54.riding()) return false;
+      var p = api.princess && api.princess.position;
+      if (!p || !isFinite(p.x) || !isFinite(p.y) || !isFinite(p.z)) return false;
+
+      applyCameraDefaults();
+      if (typeof api.snapCamera === "function") {
+        api.snapCamera();
+      } else if (cam.position && typeof cam.position.set === "function") {
+        cam.position.set(p.x, p.y + 8, p.z + 11.5);
+      }
+      nativeLookAt(cam, p.x, p.y + 1.6, p.z);
+      out.snapped = true;
+      return true;
+    }
+
+    applyCameraDefaults();
+    cameraBus.suppressCastleAutoEnter(350);
+    out.reset = true;
+
+    if (opts && opts.snapNow) {
+      snapToCourtyard();
+    } else if (opts && opts.deferSnap) {
+      out.snapScheduled = true;
+      var runDeferred = function () { snapToCourtyard(); };
+      if (typeof queueMicrotask === "function") {
+        queueMicrotask(runDeferred);
+      } else {
+        Promise.resolve().then(runDeferred);
+      }
+    }
+    return out;
+  }
+
   function cleanupReturnState(zoneId, opts) {
     var api = PE();
     var scene = (opts && opts.scene) || (api && api.scene);
@@ -611,6 +706,9 @@
       leftoverV52: 0,
       missingData: []
     };
+    if (api && api.v53 && typeof api.v53.uncloak === "function") {
+      api.v53.uncloak();
+    }
     if (scene && typeof scene.traverse === "function") {
       report.v51Cleared = clearV51Fade(scene);
       report.v52Cleared = clearV52Fade(scene);
@@ -623,11 +721,11 @@
           o.visible = false;
           report.placeholdersHidden++;
         }
+        if (HERO_VISIBLE_ON_RETURN.indexOf(o.name) >= 0 && !o.visible && (!o.userData || o.userData.v54shell !== 0)) {
+          o.visible = true;
+        }
         if (HERO_MESH_NAMES.indexOf(o.name) >= 0) {
           if (enforceHeroMaterial(o)) report.heroRestored++;
-          if (HERO_VISIBLE_ON_RETURN.indexOf(o.name) >= 0 && !o.visible && o.userData && o.userData.v54shell !== 0) {
-            o.visible = true;
-          }
           if (FOUNTAIN_MATERIAL_DEFAULTS[o.name]) {
             if (restoreMaterialDefaults(o)) report.materialsRestored++;
             var fm = Array.isArray(o.material) ? o.material[0] : o.material;
@@ -643,6 +741,9 @@
       });
     }
     report.missingData = verifyAllKingdomData();
+    if (!opts || !opts.skipCameraReset) {
+      report.cameraReset = resetCourtyardCamera(api, { deferSnap: !(opts && opts.skipDeferSnap) });
+    }
     for (var i = 0; i < _customGuards.length; i++) {
       _customGuards[i].fn({ zoneId: report.zoneId, scene: scene, report: report });
     }
@@ -667,6 +768,7 @@
     clearV52Fade: clearV52Fade,
     checkKingdomData: checkKingdomData,
     verifyAllKingdomData: verifyAllKingdomData,
+    resetCourtyardCamera: resetCourtyardCamera,
     cleanupReturnState: cleanupReturnState,
     register: registerGuard,
     unregister: unregisterGuard
