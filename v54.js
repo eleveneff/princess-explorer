@@ -731,51 +731,7 @@
     sand.rotation.x = -Math.PI / 2;
     sand.position.y = 0.1;
     g.add(sand);
-    const dog = new THREE.Group();
-    dog.name = "v54-biscuit";
-    dog.position.set(1.7, 0, 1.5);
-    const fur = new THREE.MeshLambertMaterial({ color: "#e2a84a" });
-    const cream = new THREE.MeshLambertMaterial({ color: "#f6e2b8" });
-    const dark = new THREE.MeshLambertMaterial({ color: "#3a2a22" });
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), fur);
-    body.scale.set(1.15, 0.72, 1.55);
-    body.position.y = 0.48;
-    dog.add(body);
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), cream);
-    belly.scale.set(0.9, 0.55, 1.2);
-    belly.position.set(0, 0.36, 0.05);
-    dog.add(belly);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), fur);
-    head.position.set(0, 0.78, 0.62);
-    dog.add(head);
-    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), cream);
-    snout.scale.set(0.9, 0.7, 1.3);
-    snout.position.set(0, 0.7, 0.9);
-    dog.add(snout);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), dark);
-    nose.position.set(0, 0.72, 1.05);
-    dog.add(nose);
-    [[-0.12, 0.86, 0.82], [0.12, 0.86, 0.82]].forEach((p) => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), dark);
-      eye.position.set(p[0], p[1], p[2]);
-      dog.add(eye);
-    });
-    [[-0.18, 1.05, 0.55], [0.18, 1.05, 0.55]].forEach((p) => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), fur);
-      ear.scale.set(0.7, 1.3, 0.45);
-      ear.position.set(p[0], p[1], p[2]);
-      dog.add(ear);
-    });
-    [[-0.22, 0.16, 0.35], [0.22, 0.16, 0.35], [-0.22, 0.16, -0.4], [0.22, 0.16, -0.4]].forEach((p) => {
-      const leg = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), fur);
-      leg.scale.y = 1.3;
-      leg.position.set(p[0], p[1], p[2]);
-      dog.add(leg);
-    });
-    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), fur);
-    tail.position.set(0, 0.7, -0.7);
-    dog.add(tail);
-    g.add(dog);
+    // Duplicate static v54-biscuit removed so only the animated companion v34-biscuit appears near the water pool.
     [[-0.4, 0.2, 0.2], [0.6, 0.18, -0.3], [0.1, 0.16, 0.8]].forEach((p, i) => {
       const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshLambertMaterial({ color: ["#f25d8e", "#6eb6f2", "#f6d34a"][i] }));
       ball.position.set(p[0], p[1], p[2]);
