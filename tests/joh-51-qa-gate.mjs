@@ -78,8 +78,6 @@ const EXPECTED = {
   fountainBodies: 2
 };
 const SETTLE_TIMEOUT_MS = 10_000;
-// Known live bug on 08b350f, tracked separately; downgraded to warning only where noted below.
-const KNOWN_REPEAT_FADE_BUG = "JOH-70"; // repeat Cove entry skips the #v56-fade opaque frame
 
 const GOLDEN_STABILIZATION_DOCS = `
 [JOH-51] Deterministic outdoor-start Golden Gating Guide (GOLDEN_STRICT=1)
@@ -282,7 +280,7 @@ async function readTransitionState(page, fadeId, mod) {
  * (380-460 ms), so a settled overlay + expected world is the observable
  * "busy cleared" condition. A short grace period is added before returning.
  */
-async function waitForZoneTransition(page, { fadeId, mod, expectWorld, label, timeoutMs = SETTLE_TIMEOUT_MS, allowKnownMissingOpaque = false }) {
+async function waitForZoneTransition(page, { fadeId, mod, expectWorld, label, timeoutMs = SETTLE_TIMEOUT_MS }) {
   const start = Date.now();
   let sawOverlay = false;
   let sawOpaque = false;
@@ -295,9 +293,9 @@ async function waitForZoneTransition(page, { fadeId, mod, expectWorld, label, ti
       if (!last.hidden && Number.isFinite(last.opacity) && last.opacity >= 0.5) sawOpaque = true;
     }
     const settled = last.exists && (last.hidden || (Number.isFinite(last.opacity) && last.opacity <= 0.02));
-    // allowKnownMissingOpaque (cove-walkback repeat entry only, JOH-70): accept a settled
-    // overlay + expected world even if no opaque frame was observed; reported to the caller.
-    if (sawOverlay && (sawOpaque || allowKnownMissingOpaque) && settled) settledPolls++;
+    // JOH-70 fixed: every entry and leave (including the cove-walkback repeat entry) must
+    // observe an opaque fade frame before the transition can settle.
+    if (sawOverlay && sawOpaque && settled) settledPolls++;
     else settledPolls = 0;
     if (settledPolls >= 2 && last.world === expectWorld) {
       await new Promise((r) => setTimeout(r, 120));
@@ -655,17 +653,15 @@ async function runZoneRoundTrip(page, { id, mod, fadeId, walkMeters = 0 }) {
     return PE[m].enter();
   }, mod);
   assert.equal(entered, true, id + ": PE." + mod + ".enter() returned " + JSON.stringify(entered) + " (kingdom not entered)");
-  const repeatCoveEntry = id === "cove-walkback";
-  const enterT = await waitForZoneTransition(page, { fadeId, mod, expectWorld: expectInside, label: id + ":enter", allowKnownMissingOpaque: repeatCoveEntry });
-  if (repeatCoveEntry && !enterT.sawOpaque) {
-    console.warn(`[KNOWN-LIVE-BUG ${KNOWN_REPEAT_FADE_BUG}] ${id}:enter: #${fadeId} never painted opaque before world() switched to ${expectInside} (repeat Cove entry on live c776c62)`);
-  }
+  const enterT = await waitForZoneTransition(page, { fadeId, mod, expectWorld: expectInside, label: id + ":enter" });
+  assert.equal(enterT.sawOpaque, true, id + ":enter: #" + fadeId + " never painted opaque before world() switched to " + expectInside);
   const inside = await readTransitionState(page, fadeId, mod);
   assert.equal(inside.world, expectInside, id + ": after enter, PE." + mod + ".world()=" + inside.world + ", expected " + expectInside);
   assert.notEqual(inside.world, "home", id + ": still at home after enter()");
 
   await page.evaluate((m) => window.PrincessExplorer[m].leave(true), mod);
   const leaveT = await waitForZoneTransition(page, { fadeId, mod, expectWorld: "home", label: id + ":leave" });
+  assert.equal(leaveT.sawOpaque, true, id + ":leave: #" + fadeId + " never painted opaque before world() switched to home");
   const back = await readTransitionState(page, fadeId, mod);
   assert.equal(back.world, "home", id + ": after leave, PE." + mod + ".world()=" + back.world + ", expected home");
   for (const other of ["v55", "v56", "v57"]) {

@@ -988,7 +988,44 @@
       document.body.appendChild(el);
     }
     el.style.opacity = on ? "1" : "0";
-    setTimeout(done, on ? 480 : 460);
+    if (!on) {
+      setTimeout(done, 460);
+      return;
+    }
+    // Commit style and wait for an opaque frame to paint before running
+    // the synchronous kingdom swap (prevents repeat entries from skipping #v57-fade).
+    void el.offsetWidth;
+    let fired = false;
+    let waitTimer = 0;
+    let capTimer = 0;
+    let rafId = 0;
+    const finish = () => {
+      if (fired) return;
+      fired = true;
+      clearTimeout(waitTimer);
+      clearTimeout(capTimer);
+      if (rafId && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId);
+      done();
+    };
+    const afterPaint = () => {
+      if (fired) return;
+      if (typeof requestAnimationFrame === "function") {
+        rafId = requestAnimationFrame(() => {
+          rafId = requestAnimationFrame(finish);
+        });
+      } else {
+        finish();
+      }
+    };
+    const waitOpaque = () => {
+      if (fired) return;
+      const op = typeof getComputedStyle === "function" ? parseFloat(getComputedStyle(el).opacity) : 1;
+      if (!Number.isFinite(op) || op >= 0.98) afterPaint();
+      else if (typeof requestAnimationFrame === "function") rafId = requestAnimationFrame(waitOpaque);
+      else finish();
+    };
+    waitTimer = setTimeout(waitOpaque, 480);
+    capTimer = setTimeout(finish, 1800);
   }
   function enter(restore) {
     if (mode === "blossomvale" || busy) return false;
