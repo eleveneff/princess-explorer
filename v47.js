@@ -107,7 +107,36 @@
     item("word", "level", "He has 6 treats. He gives away 2, then finds 3. How many now?", ["7", "5", "11", "1"], 0, "Do the first step, then the second.", "6 minus 2 is 4, and 4 plus 3 is 7.", "coins", 7),
     item("word", "level", "4 ponies each get 2 apples. How many apples is that?", ["8", "6", "42", "2"], 0, "Four groups of 2.", "4 times 2 is 8.", "coins", 8),
     item("word", "stretch", "A box has 12 bows. Amara uses 5, then puts 2 back. How many are in the box?", ["9", "7", "19", "15"], 0, "Subtract, then add.", "12 minus 5 is 7, and 7 plus 2 is 9.", "coins", 9),
-    item("word", "stretch", "Tickets cost 3 coins. She buys 4 and pays with 15. What is her change?", ["3 coins", "12 coins", "7 coins", "15 coins"], 0, "Find the cost, then the change.", "4 times 3 is 12. 15 minus 12 is 3.", "coins", 3)
+    item("word", "stretch", "Tickets cost 3 coins. She buys 4 and pays with 15. What is her change?", ["3 coins", "12 coins", "7 coins", "15 coins"], 0, "Find the cost, then the change.", "4 times 3 is 12. 15 minus 12 is 3.", "coins", 3),
+
+    item("area", "level", "A garden bed is 7 meters long and 3 meters wide. What is its area?", ["21 square meters", "10 square meters", "20 square meters", "4 square meters"], 0, "Multiply length by width.", "7 times 3 is 21.", "grid", 21),
+    item("area", "stretch", "A courtyard rug is 8 meters long and 3 meters wide. What is its perimeter?", ["22 meters", "24 meters", "11 meters", "16 meters"], 0, "Add all four sides: 8 + 3 + 8 + 3.", "Two sides of 8 and two of 3 make 22 meters.", "grid", 22),
+    item("area", "stretch", "A banner has area 24 and width 4. What is its length?", ["6", "20", "28", "8"], 0, "Divide the area by the width.", "24 divided by 4 is 6.", "grid", 6),
+    item("reading", "level", "Ben packed a lantern, a map, and warm gloves before stepping onto the snowy trail. What is the main idea?", ["Ben prepared carefully for a snowy walk.", "Ben forgot everything at home.", "The trail is in summer.", "Maps cannot be packed."], 0, "Look at what all three items are for.", "Lantern, map, and gloves help on a snowy walk.", "none", 0),
+    item("reading", "stretch", "Every morning the owl blinked from the same oak branch, but after the storm she built a nest in the pine. Why did she move?", ["The storm likely changed her old spot.", "Owls only sleep in puddles.", "She forgot how to fly.", "Pine trees are made of stone."], 0, "Notice what happened right before she moved.", "Moving after the storm hints the old spot was disturbed.", "none", 0),
+    item("patterns", "level", "3, 6, 9, 12, ___", ["15", "13", "18", "14"], 0, "Add 3 each time.", "12 plus 3 is 15.", "blocks", 15),
+    item("patterns", "stretch", "400 + 50 + 8 =", ["458", "485", "548", "4058"], 0, "Put hundreds, tens, and ones in order.", "4 hundreds, 5 tens, and 8 ones make 458.", "blocks", 458),
+    item("patterns", "stretch", "10, 20, 40, ___ (each number doubles)", ["80", "60", "50", "42"], 0, "Double 40.", "40 + 40 = 80.", "blocks", 80),
+    item("measure", "level", "A scarf is 18 cm long and a ribbon is 11 cm long. How much longer is the scarf?", ["7 cm", "29 cm", "18 cm", "11 cm"], 0, "Subtract the shorter length.", "18 minus 11 is 7 cm.", "line", 7),
+    item("measure", "stretch", "A path is 2 meters long. How many centimeters is that?", ["200 cm", "20 cm", "100 cm", "12 cm"], 0, "1 meter equals 100 centimeters.", "2 times 100 is 200 cm.", "line", 200),
+    item("money", "level", "Three apples cost 5 coins each. How much do they cost together?", ["15 coins", "8 coins", "35 coins", "10 coins"], 0, "Three groups of 5.", "5 + 5 + 5 = 15 coins.", "coins", 15),
+    item("money", "stretch", "A lantern costs 14 coins and a map costs 9 coins. You pay 30. What is your change?", ["7 coins", "23 coins", "16 coins", "10 coins"], 0, "Add the two prices, then subtract from 30.", "14 + 9 = 23. 30 minus 23 is 7 coins.", "coins", 7),
+    item("shapes", "level", "A shape has 6 equal sides. What is it called?", ["Hexagon", "Pentagon", "Square", "Triangle"], 0, "Hexa means six.", "A six-sided shape is a hexagon.", "shape", 6),
+    item("shapes", "stretch", "A square has 4 equal sides. How many lines of symmetry does it have?", ["4", "2", "1", "0"], 0, "Count vertical, horizontal, and both diagonal folds.", "A square has 4 lines of symmetry.", "shape", 4),
+    item("fractions", "level", "What is 1/2 of 12?", ["6", "4", "3", "10"], 0, "Split 12 into 2 equal groups.", "12 divided by 2 is 6.", "bars", 6),
+    item("fractions", "stretch", "Which fraction is greater: 3/4, 1/4, or 1/2?", ["3/4", "1/4", "1/2", "They are equal"], 0, "Compare how many fourths are shaded.", "3/4 is three parts out of four, larger than 1/2 or 1/4.", "bars", 3),
+    item("skip", "level", "Count by 3s: 6, 9, 12, ___", ["15", "14", "18", "13"], 0, "Add 3 each time.", "12 plus 3 is 15.", "line", 15),
+    item("skip", "stretch", "Start at 10 and skip count by 4 three times. Where do you land?", ["22", "18", "14", "26"], 0, "Three hops of 4: 14, 18, 22.", "10 + 4 + 4 + 4 = 22.", "line", 22),
+    item("time", "level", "A story starts at 4:10 and lasts 25 minutes. When does it end?", ["4:35", "4:25", "4:45", "5:10"], 0, "Add 25 minutes to 10 minutes.", "10 + 25 = 35, so 4:35.", "line", 35),
+    item("time", "stretch", "From 9:45 to 10:15 is how many minutes?", ["30", "45", "15", "60"], 0, "15 minutes to 10:00, then 15 more.", "15 + 15 = 30 minutes.", "line", 30),
+    item("data", "level", "A chart shows 6 stars and 2 moons. How many fewer moons than stars?", ["4", "8", "6", "2"], 0, "Subtract the smaller bar from the larger.", "6 minus 2 is 4.", "bars", 4),
+    item("data", "stretch", "Each flower icon means 5 blooms. What do 3 flower icons mean?", ["15 blooms", "8 blooms", "5 blooms", "3 blooms"], 0, "Three groups of 5.", "3 times 5 is 15 blooms.", "bars", 15),
+    item("groups", "level", "4 trays with 3 muffins on each. How many muffins?", ["12", "7", "43", "9"], 0, "Four groups of 3.", "4 times 3 is 12.", "grid", 12),
+    item("groups", "stretch", "5 baskets with 4 pears in each. How many pears?", ["20", "9", "54", "16"], 0, "Five groups of 4.", "5 times 4 is 20.", "grid", 20),
+    item("groups", "level", "3 shelves with 5 books on each. How many books?", ["15", "8", "35", "12"], 0, "Three groups of 5.", "3 times 5 is 15.", "grid", 15),
+    item("groups", "stretch", "6 vases with 4 tulips in each. How many tulips?", ["24", "10", "64", "20"], 0, "Six groups of 4.", "6 times 4 is 24.", "grid", 24),
+    item("vocab", "level", "Cozy means…", ["warm and comfortable", "tall and icy", "loud and fast", "broken"], 0, "A cozy nook feels snug and warm.", "Cozy means warm and comfortable.", "none", 0),
+    item("vocab", "stretch", "Observe means…", ["watch closely", "hide quickly", "drop loudly", "skip forward"], 0, "At the observatory you observe the stars.", "Observe means watch closely.", "none", 0)
   ];
 
   let clockMs = 0;
@@ -180,6 +209,9 @@
     const v = s.v47;
     v.ver = 1;
     if (!v.skills || typeof v.skills !== "object") v.skills = {};
+    if (!v.qstats || typeof v.qstats !== "object") v.qstats = {};
+    if (!v.lastPrompt || typeof v.lastPrompt !== "object") v.lastPrompt = {};
+    if (typeof v.pickSeq !== "number" || !isFinite(v.pickSeq)) v.pickSeq = 0;
     if (!Array.isArray(v.due)) v.due = [];
     if (!v.daily) v.daily = { day: "", done: 0, streak: 0, last: "", paidDay: "", paid: 0 };
     if (!v.ready) v.ready = {};
@@ -208,16 +240,90 @@
   function later(ms, fn) { pending.push({ at: clockMs + ms, fn }); }
   function skillRow(skill) {
     const v = bag();
-    if (!v.skills[skill]) v.skills[skill] = { c: 0, w: 0, n: 0 };
-    return v.skills[skill];
+    if (!v.skills[skill] || typeof v.skills[skill] !== "object") {
+      v.skills[skill] = { c: 0, w: 0, n: 0, streak: 0, missStreak: 0, mastery: 0 };
+    }
+    const row = v.skills[skill];
+    if (typeof row.c !== "number") row.c = 0;
+    if (typeof row.w !== "number") row.w = 0;
+    if (typeof row.n !== "number") row.n = row.c + row.w;
+    if (typeof row.streak !== "number") row.streak = 0;
+    if (typeof row.missStreak !== "number") row.missStreak = 0;
+    if (typeof row.mastery !== "number") {
+      const acc = row.n > 0 ? row.c / row.n : 0;
+      row.mastery = row.c >= 5 && acc >= 0.8 ? 2 : row.c >= 2 && acc >= 0.66 ? 1 : 0;
+    }
+    return row;
   }
-  function record(skill, ok) {
+  function qStatRow(prompt) {
+    const v = bag();
+    if (!v.qstats[prompt] || typeof v.qstats[prompt] !== "object") {
+      v.qstats[prompt] = { seen: 0, right: 0, wrong: 0, streak: 0, lastSeen: 0 };
+    }
+    return v.qstats[prompt];
+  }
+  function record(skill, ok, prompt) {
+    const v = bag();
     const row = skillRow(skill);
     row.n += 1;
-    if (ok) row.c += 1;
-    else row.w += 1;
-    if (!ok) queueReview(skill);
+    if (ok) {
+      row.c += 1;
+      row.streak += 1;
+      row.missStreak = 0;
+      const acc = row.n > 0 ? row.c / row.n : 0;
+      if ((row.streak >= 4 || (row.c >= 5 && acc >= 0.8)) && row.mastery < 2) row.mastery = 2;
+      else if (row.streak >= 2 && row.mastery < 1) row.mastery = 1;
+    } else {
+      row.w += 1;
+      row.streak = 0;
+      row.missStreak += 1;
+      if (row.missStreak >= 2 && row.mastery > 0) row.mastery -= 1;
+      queueReview(skill);
+    }
+    if (prompt) {
+      const qs = qStatRow(prompt);
+      qs.seen += 1;
+      qs.lastSeen = v.pickSeq;
+      if (ok) {
+        qs.right += 1;
+        qs.streak += 1;
+      } else {
+        qs.wrong += 1;
+        qs.streak = 0;
+      }
+    }
     return row;
+  }
+  const ADAPTIVE_LEVELS = ["confidence", "level", "stretch"];
+  function adaptiveLevel(skill, requestedLevel) {
+    const row = skillRow(skill);
+    const v = bag();
+    const reqIdx = Math.max(0, ADAPTIVE_LEVELS.indexOf(requestedLevel || "confidence"));
+    const slot = v.pickSeq % 6;
+    if (row.missStreak >= 2) {
+      if (row.missStreak >= 3) return "confidence";
+      return ADAPTIVE_LEVELS[Math.max(0, reqIdx - 1)];
+    }
+    if (reqIdx === 0) {
+      if (row.mastery >= 2) {
+        if (slot === 0) return "confidence"; // gentle spaced review
+        return slot % 2 === 0 ? "level" : "stretch";
+      }
+      if (row.mastery === 1) {
+        return slot === 0 ? "confidence" : "level";
+      }
+      return "confidence";
+    }
+    if (reqIdx === 1) {
+      if (row.mastery >= 2) {
+        return slot === 0 ? "confidence" : slot % 2 === 1 ? "stretch" : "level";
+      }
+      if (row.mastery === 0 && row.n >= 2 && (row.c / row.n) < 0.5) return "confidence";
+      return "level";
+    }
+    // reqIdx === 2 ("stretch")
+    if (row.mastery === 0 && row.missStreak >= 1) return "level";
+    return "stretch";
   }
   function queueReview(skill) {
     const day = dayNum(today());
@@ -260,11 +366,43 @@
     return pick(skill, "confidence", used);
   }
   function pick(skill, level, used) {
-    const all = BANK.filter((q) => q.skill === skill && q.level === level);
-    const fresh = all.filter((q) => !used.has(q.prompt));
-    const q = fresh[0] || all[0];
-    if (!q) return item(skill, level, "Count on by 1: 3, 4, ___", ["5", "2", "7", "30"], 0, "Add 1.", "4 plus 1 is 5.", "line", 5);
-    used.add(q.prompt);
+    const v = bag();
+    const u = used || new Set();
+    const targetLevel = adaptiveLevel(skill, level);
+    v.pickSeq += 1;
+    let pool = BANK.filter((q) => q.skill === skill && q.level === targetLevel);
+    if (!pool.length) pool = BANK.filter((q) => q.skill === skill && q.level === (level || "confidence"));
+    if (!pool.length) pool = BANK.filter((q) => q.skill === skill);
+    if (!pool.length) return item(skill, level || "confidence", "Count on by 1: 3, 4, ___", ["5", "2", "7", "30"], 0, "Add 1.", "4 plus 1 is 5.", "line", 5);
+
+    const lastP = v.lastPrompt[skill] || "";
+    let candidates = pool.filter((q) => !u.has(q.prompt));
+    if (!candidates.length) candidates = pool.slice();
+    const noRepeat = candidates.filter((q) => q.prompt !== lastP);
+    if (noRepeat.length) candidates = noRepeat;
+    else {
+      const anyOther = BANK.filter((q) => q.skill === skill && !u.has(q.prompt) && q.prompt !== lastP);
+      if (anyOther.length) candidates = anyOther;
+    }
+
+    candidates.sort((a, b) => {
+      const sa = v.qstats[a.prompt] || { seen: 0, right: 0, wrong: 0, streak: 0, lastSeen: 0 };
+      const sb = v.qstats[b.prompt] || { seen: 0, right: 0, wrong: 0, streak: 0, lastSeen: 0 };
+      const unseenA = sa.seen === 0 ? 0 : 1;
+      const unseenB = sb.seen === 0 ? 0 : 1;
+      if (unseenA !== unseenB) return unseenA - unseenB;
+      const dueWrongA = sa.wrong > sa.right ? 0 : 1;
+      const dueWrongB = sb.wrong > sb.right ? 0 : 1;
+      if (dueWrongA !== dueWrongB) return dueWrongA - dueWrongB;
+      if (sa.lastSeen !== sb.lastSeen) return sa.lastSeen - sb.lastSeen;
+      return sa.streak - sb.streak;
+    });
+
+    const q = candidates[0];
+    u.add(q.prompt);
+    v.lastPrompt[skill] = q.prompt;
+    if (v.qstats[q.prompt]) v.qstats[q.prompt].lastSeen = v.pickSeq;
+    else v.qstats[q.prompt] = { seen: 0, right: 0, wrong: 0, streak: 0, lastSeen: v.pickSeq };
     return Object.assign({}, q);
   }
   function quiet() {
@@ -659,7 +797,7 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     if (!q) return { ok: false, reason: "done", score: coins() };
     const right = choice === q.answer;
     const beforeIndex = session.i;
-    record(q.skill, right);
+    record(q.skill, right, q.prompt);
     serveDue(q.skill);
     if (!right) {
       session.misses += 1;
@@ -1899,7 +2037,13 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     play: openPlay,
     today,
     addPlay: (ms) => { bag().playMs += ms; persist(); },
-    record: (skill, ok) => { record(skill, !!ok); persist(); },
+    record: (skill, ok, prompt) => { record(skill, !!ok, prompt); persist(); },
+    adaptive: {
+      pick: (skill, level, used) => pick(skill, level, used || new Set()),
+      level: adaptiveLevel,
+      skill: (skill) => Object.assign({}, skillRow(skill)),
+      qstat: (prompt) => Object.assign({}, qStatRow(prompt))
+    },
     setQuiet: (q) => { bag().quiet = !!q; persist(); },
     quiet,
     later,
