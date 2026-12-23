@@ -1046,7 +1046,7 @@
     const frostU = samples[lockIndex("frost")].u;
     const coveU = samples[lockIndex("cove")].u;
     const id = Math.abs(frostU - stop) <= Math.abs(coveU - stop) ? "frost" : "cove";
-    if (coins() < 20) prompt("The lock is 20 coins.");
+    if (coins() < 20) prompt(id === "frost" ? "Frost Lock is 20 coins (60 coins total by boat: 20 lock + 40 gate; 40 coins on foot at Aurora Gate)." : "The lock is 20 coins.");
     else if (PE.learn && PE.learn.lock && !(PE.learn.ui.open && PE.learn.ui.open())) PE.learn.lock.open(id);
   }
   function steer(dt) {
@@ -1358,7 +1358,7 @@
       if (idx < 0 || saveBag()[id]) return;
       const s = samples[idx];
       if (Math.hypot(pose.x - s.x, pose.z - s.z) < 4 && PE.learn && PE.learn.lock) {
-        if (coins() < 20) prompt("The lock is 20 coins.");
+        if (coins() < 20) prompt(id === "frost" ? "Frost Lock is 20 coins (60 coins total by boat: 20 lock + 40 gate; 40 coins on foot at Aurora Gate)." : "The lock is 20 coins.");
         else { prompt(""); PE.learn.lock.open(id); }
       }
     });

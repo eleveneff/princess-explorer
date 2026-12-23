@@ -1212,13 +1212,13 @@
       if (el && /Unlock Frostmere/.test(el.textContent || "")) gateNote("");
       return;
     }
-    gateNote(coins() < GATE_PRICE ? "Unlock Frostmere: 40 coins. Not enough coins." : "Unlock Frostmere: 40 coins");
+    gateNote(coins() < GATE_PRICE ? "Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate). Not enough coins." : "Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate)");
   }
   function payGate() {
     if (gateOpen()) return true;
     const have = coins();
     if (have < GATE_PRICE) {
-      gateNote("Unlock Frostmere: 40 coins. Not enough coins.");
+      gateNote("Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate). Not enough coins.");
       return false;
     }
     PE.state().score = have - GATE_PRICE;

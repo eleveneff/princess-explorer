@@ -84,7 +84,7 @@
           if (idx < 0 || saveBag()[id]) return;
           const s = samples[idx];
           if (Math.hypot(pose.x - s.x, pose.z - s.z) < 4.5 && PE.learn && PE.learn.lock) {
-            if (coins() < 20) note("The lock is 20 coins.");
+            if (coins() < 20) note(id === "frost" ? "Frost Lock is 20 coins (60 coins total by boat: 20 lock + 40 gate; 40 coins on foot at Aurora Gate)." : "The lock is 20 coins.");
             else { note(""); PE.learn.lock.open(id); }
           }
         });
@@ -1670,7 +1670,7 @@
     const frostU = frostIdx >= 0 ? samples[frostIdx].u : 0.25;
     const coveU = coveIdx >= 0 ? samples[coveIdx].u : 0.75;
     const id = Math.abs(frostU - stop) <= Math.abs(coveU - stop) ? "frost" : "cove";
-    if (coins() < 20) note("The lock is 20 coins.");
+    if (coins() < 20) note(id === "frost" ? "Frost Lock is 20 coins (60 coins total by boat: 20 lock + 40 gate; 40 coins on foot at Aurora Gate)." : "The lock is 20 coins.");
     else if (PE.learn && PE.learn.lock && !(PE.learn.ui && PE.learn.ui.open && PE.learn.ui.open())) PE.learn.lock.open(id);
   }
 
@@ -1791,7 +1791,7 @@
     river.cruise = 0;
     if (which === "frostmere") {
       river.u = Math.max(0.03, river.u || 0.03);
-      note("Unlock Frostmere: 40 coins. Not enough coins.");
+      note("Unlock Frostmere: 60 coins total by boat, or 40 on foot (20 lock + 40 gate). Not enough coins.");
     } else {
       if (river.basin) {
         const dx = river.x - COVE_DOCK.x;

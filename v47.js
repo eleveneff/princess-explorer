@@ -638,7 +638,9 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     if (mode === "gate" && gate) {
       const q = gate.qs[gate.i];
       const title = gate.id === "passage" ? "Secret passage" : gate.id === "frost" ? "Frost Lock" : gate.id === "cove" ? "Cove Lock" : ((PE.care.DEFS.find((d) => d.id === gate.id) || {}).name || "Build");
-      const once = (gate.id === "frost" || gate.id === "cove") ? " 20 coins once, then the lock stays open." : "";
+      const once = gate.id === "frost"
+        ? " 20 coins once, then the lock stays open. By boat to Frostmere: 60 coins total (20 lock + 40 gate); 40 coins on foot at Aurora Gate."
+        : gate.id === "cove" ? " 20 coins once, then the lock stays open." : "";
       return head(title, `Question ${Math.min(gate.i + 1, gate.qs.length)} of ${gate.qs.length}.${once}`) + (q ? bodyQ(q) : "<p>Building…</p>") + pause;
     }
     return "";

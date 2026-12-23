@@ -8002,6 +8002,15 @@ body.touch #castle-exit-btn kbd{display:none}
 .v45-item{border:3px solid #f3c6e4;border-radius:16px;padding:8px 10px;margin:6px 0;background:#fff}
 #grown-panel{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(40,20,60,.45);padding:12px}
 #grown-panel.show{display:flex}
+#care-activity-card{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:46;display:none;width:min(540px,calc(100vw - 24px));max-height:calc(100vh - 140px);overflow:auto;background:#fffaf2;border:6px solid #ff7ac8;border-radius:24px;padding:14px 16px 16px;color:#4a2c6f;font:700 18px/1.35 Trebuchet MS,sans-serif;box-shadow:0 10px 28px rgba(45,18,70,.28);text-align:center}
+#care-activity-card.show{display:block}
+#care-activity-card h3{margin:0 0 8px;font-size:22px;color:#5b2b8a}
+#care-activity-card p{margin:6px 0 12px}
+#care-activity-card .care-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin:8px 0 12px}
+#care-activity-card .care-choice-btn,#care-activity-card .care-close-btn{min-width:48px;min-height:48px;padding:10px 14px;border-radius:16px;border:0;background:#ff5fa2;color:#fff;font:800 17px/1.2 Trebuchet MS,sans-serif;cursor:pointer;touch-action:manipulation}
+#care-activity-card .care-close-btn{background:#fff;color:#7a3fd0;border:3px solid #b57bff}
+#care-activity-toast{position:fixed;left:50%;bottom:146px;transform:translateX(-50%);z-index:46;display:none;align-items:center;justify-content:center;min-height:44px;min-width:44px;max-width:min(520px,calc(100vw - 24px));background:#fffaf2;border:4px solid #ff7ac8;border-radius:18px;padding:10px 16px;color:#4a2c6f;font:700 17px/1.3 Trebuchet MS,sans-serif;box-shadow:0 6px 18px rgba(45,18,70,.2);text-align:center;cursor:pointer;touch-action:manipulation}
+#care-activity-toast.show{display:flex}
 #grown-panel textarea{width:100%;min-height:88px;box-sizing:border-box;font:16px/1.3 ui-monospace,monospace}
 #howto{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(40,20,70,.45);padding:16px}
 #howto.show{display:flex}
@@ -8037,6 +8046,112 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
     document.head.appendChild(s);
   }
 
+  let careToastTimer = 0;
+  function escHtml(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function closeCareCard() {
+    if (typeof document === "undefined") return;
+    const card = document.getElementById("care-activity-card");
+    if (card) card.classList.remove("show");
+  }
+  function ensureCareCard() {
+    if (typeof document === "undefined" || !document.body) return null;
+    let card = document.getElementById("care-activity-card");
+    if (!card) {
+      card = document.createElement("div");
+      card.id = "care-activity-card";
+      card.setAttribute("role", "dialog");
+      card.setAttribute("aria-live", "polite");
+      document.body.appendChild(card);
+    }
+    return card;
+  }
+  function showCareToast(text) {
+    if (!text || typeof document === "undefined" || !document.body) return;
+    let t = document.getElementById("care-activity-toast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "care-activity-toast";
+      t.setAttribute("role", "status");
+      t.setAttribute("aria-live", "polite");
+      t.onclick = () => { t.classList.remove("show"); if (careToastTimer) { clearTimeout(careToastTimer); careToastTimer = 0; } };
+      document.body.appendChild(t);
+    }
+    t.textContent = String(text);
+    t.classList.add("show");
+    if (careToastTimer) clearTimeout(careToastTimer);
+    careToastTimer = setTimeout(() => { t.classList.remove("show"); careToastTimer = 0; }, 4500);
+  }
+  function formatCareMessage(id, res) {
+    if (!res || !res.ok) return "";
+    if (res.clue) return res.done ? `${res.clue} Maze complete!` : res.clue;
+    if (res.passage) return (res.open ? "Secret bookcase open: " : "Secret bookcase closed: ") + res.passage;
+    if (id === "stable") return res.riding ? "Enjoy your ride!" : (res.brushed ? "Pony brushed!" : "");
+    if (id === "studio" && res.shape) return `Painted a ${res.shape}${res.hung ? " and hung it in the castle!" : "."}`;
+    if (id === "training" && res.ribbon) return `Switched ribbon to ${res.ribbon}.`;
+    if (id === "court" && res.tennis) return "Nice volley on the tennis court!";
+    if (id === "stage" && typeof res.show === "number") return `Encore! Stage show #${res.show}.`;
+    if (id === "corgi" && typeof res.treats === "number") return res.happy ? `Biscuit is super happy! (${res.treats}/3 treats)` : `Gave Biscuit a treat! (${res.treats}/3)`;
+    if (typeof res.message === "string" && res.message) return res.message;
+    return "";
+  }
+  function showCareResult(id, res) {
+    if (!res || !res.ok) return null;
+    const d = def(id);
+    const title = (d && d.name) || "Activity";
+    if (res.question && play.q && play.q.q) {
+      const card = ensureCareCard();
+      if (card) {
+        const q = play.q.q;
+        const choicesHtml = q.choices.map((ch, idx) => `<button type="button" class="care-choice-btn" data-care-choice="${idx}">${escHtml(ch)}</button>`).join("");
+        card.innerHTML = `<h3>${escHtml(title)}</h3><p>${escHtml(q.prompt)}</p><div class="care-choices">${choicesHtml}</div><button type="button" class="care-close-btn" data-care-close="1">Close</button>`;
+        card.classList.add("show");
+        card.onclick = (ev) => {
+          const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+          if (!btn) return;
+          if (btn.dataset.careClose) {
+            closeCareCard();
+            return;
+          }
+          if (btn.dataset.careChoice != null) {
+            const ans = answerCare(Number(btn.dataset.careChoice));
+            if (ans && ans.ok) {
+              const head = ans.right ? "Great job!" : "Good try!";
+              card.innerHTML = `<h3>${escHtml(head)}</h3><p>${escHtml(ans.explain || "")}</p><button type="button" class="care-close-btn" data-care-close="1">OK</button>`;
+              card.classList.add("show");
+            } else {
+              closeCareCard();
+            }
+          }
+        };
+      }
+      return { ui: "question", id, question: res.question };
+    }
+    if (res.clue) {
+      const card = ensureCareCard();
+      const body = res.done ? `${res.clue} You finished the Rose Maze!` : res.clue;
+      if (card) {
+        card.innerHTML = `<h3>${res.done ? "Rose Maze Complete!" : "Rose Maze Clue"}</h3><p>${escHtml(body)}</p><button type="button" class="care-close-btn" data-care-close="1">OK</button>`;
+        card.classList.add("show");
+        card.onclick = (ev) => {
+          const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+          if (btn && btn.dataset.careClose) closeCareCard();
+        };
+      }
+      return { ui: "clue", id, text: body, done: !!res.done };
+    }
+    const msg = formatCareMessage(id, res);
+    if (msg) {
+      showCareToast(msg);
+      return { ui: "toast", id, text: msg };
+    }
+    return null;
+  }
   function say(text) {
     let n = document.getElementById("v45-say");
     if (!n) {
@@ -8072,7 +8187,7 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
     if (!document.getElementById("care-prompt")) {
       const c = document.createElement("button");
       c.id = "care-prompt";
-      c.onclick = () => { if (play.boat) { if (nearDock()) leaveBoat(); } else if (nearId === "swans" && own("swans") && PE.v63 && PE.v63.swan && PE.v63.swan.enter && PE.v63.swan.enter()) {} else if (nearId) act(nearId); renderNear(); };
+      c.onclick = () => { if (play.boat) { if (nearDock()) leaveBoat(); } else if (nearId === "swans" && own("swans") && PE.v63 && PE.v63.swan && PE.v63.swan.enter && PE.v63.swan.enter()) {} else if (nearId) { showCareResult(nearId, act(nearId)); } renderNear(); };
       document.body.appendChild(c);
     }
     if (!document.getElementById("swan-exit")) {
@@ -8589,7 +8704,7 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
     const btn = document.getElementById("care-prompt");
     if (!nearId || !btn || btn.style.display === "none") return;
     if (nearId === "swans" && own("swans") && PE.v63 && PE.v63.swan && PE.v63.swan.enter && PE.v63.swan.enter()) { renderNear(); return; }
-    act(nearId);
+    showCareResult(nearId, act(nearId));
     renderNear();
   });
   window.addEventListener("keyup", (ev) => { keys[ev.code] = false; });
