@@ -6342,8 +6342,22 @@ body.touch #castle-exit-btn kbd{display:none}
     distantSkirt();
     const root = new THREE.Group();
     root.name = "v46-stream";
+    const poolAlphaCanvas = document.createElement("canvas");
+    poolAlphaCanvas.width = poolAlphaCanvas.height = 128;
+    const poolAlphaCtx = poolAlphaCanvas.getContext("2d");
+    // Three.js alphaMap samples the RGB green channel (#ffffff opaque center -> #000000 transparent rim).
+    const poolGrad = poolAlphaCtx.createRadialGradient(64, 64, 24, 64, 64, 64);
+    poolGrad.addColorStop(0, "#ffffff");
+    poolGrad.addColorStop(0.68, "#d8d8d8");
+    poolGrad.addColorStop(0.88, "#555555");
+    poolGrad.addColorStop(1, "#000000");
+    poolAlphaCtx.fillStyle = poolGrad;
+    poolAlphaCtx.fillRect(0, 0, 128, 128);
+    const poolAlphaTex = new THREE.CanvasTexture(poolAlphaCanvas);
     MAT.brook = new THREE.MeshLambertMaterial({ color: "#7fd3f0", side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    MAT.brookShine = new THREE.MeshPhongMaterial({ color: "#8eddf7", emissive: "#4fb8e0", emissiveIntensity: 0.14, shininess: 55, specular: "#e8f8ff", transparent: true, opacity: 0.54, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+    MAT.brookPool = new THREE.MeshLambertMaterial({ color: "#7fd3f0", transparent: true, opacity: 0.88, alphaMap: poolAlphaTex, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    MAT.brookShine = new THREE.MeshPhongMaterial({ color: "#8eddf7", emissive: "#4fb8e0", emissiveIntensity: 0.14, shininess: 52, specular: "#e8f8ff", transparent: true, opacity: 0.50, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+    MAT.brookPoolShine = new THREE.MeshPhongMaterial({ color: "#8eddf7", emissive: "#4fb8e0", emissiveIntensity: 0.18, shininess: 68, specular: "#e8f8ff", transparent: true, opacity: 0.68, alphaMap: poolAlphaTex, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     MAT.spark = new THREE.MeshBasicMaterial({ map: sparkleTexture(), transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide });
     MAT.falls = new THREE.MeshPhongMaterial({ map: fallTexture(), color: "#e7f8ff", emissive: "#9ae8ff", emissiveIntensity: 0.8, shininess: 90, specular: "#ffffff", transparent: true, opacity: 1, side: THREE.DoubleSide });
     MAT.sand = new THREE.MeshLambertMaterial({ color: "#b08968", side: THREE.DoubleSide });
@@ -6375,6 +6389,9 @@ body.touch #castle-exit-btn kbd{display:none}
     }
     retangent(up);
     retangent(down);
+    // JOH-53 R2: taper opacity on stream-mouth ribbon ends so the base ribbon fan cap blends into the moat.
+    if (up.length >= 3) { up[up.length - 1].fade = 0.08; up[up.length - 2].fade = 0.52; up[up.length - 3].fade = 0.88; }
+    if (down.length >= 3) { down[0].fade = 0.08; down[1].fade = 0.52; down[2].fade = 0.88; }
     [up, down].forEach((samples) => {
       layChannel(samples, "stream-water");
       const spark = ribbonMesh(samples, 1.5, 0.32, MAT.spark);
@@ -6515,7 +6532,7 @@ body.touch #castle-exit-btn kbd{display:none}
     farShine.renderOrder = 4;
     root.add(farShine);
     const pondY = groundAt(pond[0], pond[1]);
-    const pondPool = new THREE.Mesh(new THREE.CircleGeometry(4.8, 28), MAT.brook);
+    const pondPool = new THREE.Mesh(new THREE.CircleGeometry(4.8, 28), MAT.brookPool);
     pondPool.rotation.x = -Math.PI / 2;
     pondPool.position.set(pond[0], pondY + 0.32, pond[1]);
     pondPool.renderOrder = 3;
@@ -6536,7 +6553,7 @@ body.touch #castle-exit-btn kbd{display:none}
     }));
     stream.box = { minX, maxX, minZ, maxZ };
     const poolY = groundAt(src[0], src[1]);
-    const foam = new THREE.Mesh(new THREE.CircleGeometry(2.4, 20), MAT.brook);
+    const foam = new THREE.Mesh(new THREE.CircleGeometry(2.4, 20), MAT.brookPool);
     foam.rotation.x = -Math.PI / 2;
     foam.position.set(src[0], poolY + 0.22, src[1]);
     root.add(foam);
@@ -6577,12 +6594,12 @@ body.touch #castle-exit-btn kbd{display:none}
     beach.rotation.x = -Math.PI / 2;
     beach.position.set(SPLASH.x, py + 0.1, SPLASH.z);
     root.add(beach);
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(SPLASH.r, 28), MAT.brook);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(SPLASH.r, 28), MAT.brookPool);
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(SPLASH.x, py + 0.22, SPLASH.z);
     pool.name = "stream-splash";
     root.add(pool);
-    const poolShine = new THREE.Mesh(new THREE.CircleGeometry(SPLASH.r - 0.15, 28), MAT.brookShine);
+    const poolShine = new THREE.Mesh(new THREE.CircleGeometry(SPLASH.r - 0.15, 28), MAT.brookPoolShine);
     poolShine.rotation.x = -Math.PI / 2;
     poolShine.position.set(SPLASH.x, py + 0.26, SPLASH.z);
     root.add(poolShine);

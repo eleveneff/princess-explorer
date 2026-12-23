@@ -55,6 +55,7 @@
   });
 
   var sharedLambert = null;
+  var sharedLiner = null;
 
   function getTHREE() {
     return (PE && PE.gfx43 && PE.gfx43.THREE) || window.THREE || null;
@@ -485,11 +486,98 @@
     return m;
   }
 
+  function getLinerMaterial() {
+    var THREE = getTHREE();
+    if (!sharedLiner && THREE && THREE.MeshLambertMaterial) {
+      sharedLiner = new THREE.MeshLambertMaterial({
+        color: PALETTE.liner,
+        flatShading: true
+      });
+      if (sharedLiner.userData) sharedLiner.userData.pkSharedLiner = true;
+    }
+    return sharedLiner;
+  }
+
+  function scaledBevel(w, h, d, maxBevel) {
+    var sw = sanitizeDim(w, "w", "propKit.scaledBevel");
+    var sh = sanitizeDim(h, "h", "propKit.scaledBevel");
+    var sd = sanitizeDim(d, "d", "propKit.scaledBevel");
+    var cap = maxBevel == null ? MIN_BEVEL : Number(maxBevel);
+    if (!Number.isFinite(cap) || cap < 0) cap = MIN_BEVEL;
+    return Math.min(cap, 0.15 * Math.min(sw, sh, sd));
+  }
+
+  function addRailOrBracket(batch, w, h, d, x, y, z, colorHex, opts) {
+    var maxB = opts && opts.maxBevel != null ? opts.maxBevel : MIN_BEVEL;
+    var bev = scaledBevel(w, h, d, maxB);
+    var rx = (opts && opts.rx != null) ? opts.rx : 0;
+    var ry = (opts && opts.ry != null) ? opts.ry : 0;
+    var rz = (opts && opts.rz != null) ? opts.rz : 0;
+    var boxOpts = {
+      boxUV: opts && opts.boxUV != null ? !!opts.boxUV : true,
+      uvScale: opts && opts.uvScale != null ? opts.uvScale : 1
+    };
+    if (opts && opts.uv != null) boxOpts.uv = opts.uv;
+    return addCBox(batch, w, h, d, bev, x, y, z, colorHex == null ? PALETTE.woodDark : colorHex, rx, ry, rz, boxOpts);
+  }
+
+  /* Zero-extra-draw WebGL2 arch-lantern reflection shader hook (onBeforeCompile).
+   * Adds a warm golden specular sheen band near bridge arch lanterns along world Z
+   * without introducing any extra meshes, lights, or draw calls.
+   */
+  function addLanternReflectionHook(mat, opts) {
+    if (!mat || typeof mat !== "object" || mat.isMaterial === false) {
+      warn("propKit.addLanternReflectionHook: expected a THREE.Material");
+      return mat;
+    }
+    if (mat.userData && mat.userData.pkLanternHook) return mat;
+    var THREE = getTHREE();
+    var colorHex = (opts && opts.color) || "#ffcf73";
+    var strength = (opts && opts.strength != null && Number.isFinite(opts.strength)) ? opts.strength : 0.28;
+    var z1 = (opts && opts.z1 != null && Number.isFinite(opts.z1)) ? opts.z1 : -14.0;
+    var z2 = (opts && opts.z2 != null && Number.isFinite(opts.z2)) ? opts.z2 : 14.0;
+    var radius = (opts && opts.radius != null && opts.radius > 0 && Number.isFinite(opts.radius)) ? opts.radius : 6.0;
+    var key = "pk-arch-lantern-" + colorHex + "-" + strength.toFixed(2) + "-" + radius.toFixed(1);
+    var prevCompile = mat.onBeforeCompile;
+    mat.onBeforeCompile = function (shader, renderer) {
+      if (typeof prevCompile === "function") prevCompile.call(this, shader, renderer);
+      shader.uniforms.uPkLanternCol = { value: THREE && THREE.Color ? new THREE.Color(colorHex) : { r: 1, g: 0.81, b: 0.45 } };
+      shader.uniforms.uPkLanternStr = { value: strength };
+      shader.uniforms.uPkLanternZ1 = { value: z1 };
+      shader.uniforms.uPkLanternZ2 = { value: z2 };
+      shader.uniforms.uPkLanternRad = { value: radius };
+      if (shader.vertexShader && shader.vertexShader.indexOf("vPkWorldZ") === -1) {
+        shader.vertexShader = "varying float vPkWorldZ;\n" + shader.vertexShader.replace(
+          "#include <worldpos_vertex>",
+          "#include <worldpos_vertex>\n  vPkWorldZ = (modelMatrix * vec4(transformed, 1.0)).z;"
+        );
+      }
+      if (shader.fragmentShader && shader.fragmentShader.indexOf("uPkLanternCol") === -1) {
+        shader.fragmentShader =
+          "uniform vec3 uPkLanternCol;\nuniform float uPkLanternStr;\nuniform float uPkLanternZ1;\nuniform float uPkLanternZ2;\nuniform float uPkLanternRad;\nvarying float vPkWorldZ;\n" +
+          shader.fragmentShader.replace(
+            "#include <emissivemap_fragment>",
+            "#include <emissivemap_fragment>\n  float pkD1 = abs(vPkWorldZ - uPkLanternZ1);\n  float pkD2 = abs(vPkWorldZ - uPkLanternZ2);\n  float pkGlow = max(exp(-(pkD1 * pkD1) / (uPkLanternRad * uPkLanternRad)), exp(-(pkD2 * pkD2) / (uPkLanternRad * uPkLanternRad)));\n  totalEmissiveRadiance += uPkLanternCol * (pkGlow * uPkLanternStr);"
+          );
+      }
+    };
+    var prevCacheKey = typeof mat.customProgramCacheKey === "function" ? mat.customProgramCacheKey : null;
+    mat.customProgramCacheKey = function () { return prevCacheKey ? prevCacheKey.call(this) + ":" + key : key; };
+    if (!mat.userData) mat.userData = {};
+    mat.userData.pkLanternHook = true;
+    mat.needsUpdate = true;
+    return mat;
+  }
+
   function dispose() {
     if (sharedLambert && typeof sharedLambert.dispose === "function") {
       sharedLambert.dispose();
     }
     sharedLambert = null;
+    if (sharedLiner && typeof sharedLiner.dispose === "function") {
+      sharedLiner.dispose();
+    }
+    sharedLiner = null;
   }
 
   function batchToMesh(batch, material, name, opts) {
@@ -668,6 +756,10 @@
     addCBox: addCBox,
     addLiner: addLiner,
     lambertMaterial: lambertMaterial,
+    getLinerMaterial: getLinerMaterial,
+    scaledBevel: scaledBevel,
+    addRailOrBracket: addRailOrBracket,
+    addLanternReflectionHook: addLanternReflectionHook,
     dispose: dispose,
     batchToMesh: batchToMesh,
     mergeStatic: mergeStatic
