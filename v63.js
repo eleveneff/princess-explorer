@@ -219,6 +219,50 @@
     return false;
   }
 
+  const WAKE_FX_NAMES = ["v63-bow-wake", "v63-foam-trail", "v63-wake-ring-0", "v63-wake-ring-1", "v63-wake-ring-2", "v63-water-sparkles"];
+  const CAM_MIN_FLOOR = 1.15;
+  const CAM_LIFT_LAMBDA = 5.0;
+  let lastVisualMs = 0;
+
+  /* Deduplicated explicit disposal for Swan Boat wake/ripple/sparkle particles so shared
+   * foamTex and wakeRingGeo are each disposed exactly once and detached before group teardown.
+   */
+  function disposeWakeParticles(root) {
+    if (!root || !root.getObjectByName) return { geos: 0, mats: 0, texs: 0 };
+    const geos = new Set();
+    const mats = new Set();
+    const texs = new Set();
+    const texKeys = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap", "specularMap", "envMap"];
+    for (let i = 0; i < WAKE_FX_NAMES.length; i++) {
+      const fx = root.getObjectByName(WAKE_FX_NAMES[i]);
+      if (!fx) continue;
+      fx.visible = false;
+      if (fx.geometry && fx.geometry.dispose) geos.add(fx.geometry);
+      const list = fx.material ? (Array.isArray(fx.material) ? fx.material : [fx.material]) : [];
+      for (let j = 0; j < list.length; j++) {
+        const m = list[j];
+        if (!m) continue;
+        mats.add(m);
+        for (let k = 0; k < texKeys.length; k++) {
+          const t = m[texKeys[k]];
+          if (t && t.dispose) texs.add(t);
+        }
+      }
+      if (fx.parent) fx.parent.remove(fx);
+    }
+    if (root.userData && root.userData.foamTex && root.userData.foamTex.dispose) {
+      texs.add(root.userData.foamTex);
+    }
+    geos.forEach((g) => g.dispose());
+    mats.forEach((m) => m.dispose());
+    texs.forEach((t) => t.dispose());
+    if (root.userData) {
+      root.userData.wakeRings = null;
+      root.userData.foamTex = null;
+    }
+    return { geos: geos.size, mats: mats.size, texs: texs.size };
+  }
+
   function disposeObjectGpu(root) {
     if (!root || !root.traverse) return;
     root.traverse((o) => {
@@ -1430,6 +1474,7 @@
       wakeRings.push(rMesh);
     }
     root.userData.wakeRings = wakeRings;
+    root.userData.foamTex = foamTex;
 
     // Gentle sunlight sparkles along the river (reuses foamTex -> 0 new textures)
     const sparkCount = 48;
@@ -1780,9 +1825,16 @@
     }
     // Dispose the ride, keep home freed, and let the kingdom's own leave() restore home
     if (rideWorld) {
+      disposeWakeParticles(rideWorld);
       if (window.GameKit && GameKit.disposeGroup) GameKit.disposeGroup(rideWorld);
       else disposeObjectGpu(rideWorld);
       if (rideWorld.parent) rideWorld.parent.remove(rideWorld);
+    }
+    lastVisualMs = 0;
+    if (PE.camera && PE.camera.userData) {
+      PE.camera.userData.v63camLift = 0;
+      PE.camera.userData.v54lag = null;
+      PE.camera.userData.v54yaw = null;
     }
     rideWorld = null;
     rideSwan = null;
@@ -1945,9 +1997,10 @@
     const back = 10.2;
     const lift = 2.25;
     const ahead = 6.5;
-    const floorY = 1.15;
+    const floorY = CAM_MIN_FLOOR;
     const cam = PE.camera.userData;
     if (cam.v54yaw == null) cam.v54yaw = pose.yaw;
+    if (!Number.isFinite(cam.v63camLift)) cam.v63camLift = 0;
     let dy = pose.yaw - cam.v54yaw;
     while (dy > Math.PI) dy -= Math.PI * 2;
     while (dy < -Math.PI) dy += Math.PI * 2;
@@ -1962,10 +2015,21 @@
     cam.v54lag.x += (want.x - cam.v54lag.x) * k;
     cam.v54lag.y += (want.y - cam.v54lag.y) * k;
     cam.v54lag.z += (want.z - cam.v54lag.z) * k;
-    let cx = cam.v54lag.x;
-    let cy = Math.max(floorY, cam.v54lag.y);
-    let cz = cam.v54lag.z;
-    if (!isCamClear(cx, cy, cz, pose, tx, tz, look) || !isCamFramed(cx, cy, cz, look, pose)) {
+    const baseX = cam.v54lag.x;
+    const baseY = Math.max(floorY, cam.v54lag.y);
+    const baseZ = cam.v54lag.z;
+    const defaultClear = isCamClear(baseX, baseY, baseZ, pose, tx, tz, look) && isCamFramed(baseX, baseY, baseZ, look, pose);
+    let cx = baseX;
+    let cy = baseY;
+    let cz = baseZ;
+    if (defaultClear) {
+      // Only decay pinned bridge/archway lift once the un-lifted default view is clear,
+      // preventing boundary oscillation (drop on a marginally-clear frame, snap back up next).
+      const kl = 1 - Math.exp(-CAM_LIFT_LAMBDA * step);
+      const decayedLift = cam.v63camLift * (1 - kl);
+      cam.v63camLift = decayedLift < 0.005 ? 0 : decayedLift;
+      cy = Math.max(floorY, cam.v54lag.y + cam.v63camLift);
+    } else {
       const cands = [
         [10.2, 3.2, 1.0],
         [9.0, 4.0, 0.5],
@@ -2001,8 +2065,12 @@
       }
       const chosen = picked || firstClear;
       if (chosen) {
+        // Store the lift of the fallback actually rendered this frame (not the peak of earlier
+        // frames), so when the default view clears, lag.y + v63camLift resumes from this height.
+        const renderedY = Math.max(floorY, chosen[1]);
+        cam.v63camLift = Math.max(0, renderedY - cam.v54lag.y);
         cx = chosen[0];
-        cy = chosen[1];
+        cy = Math.max(floorY, chosen[1]);
         cz = chosen[2];
       }
     }
@@ -2081,7 +2149,11 @@
 
     const pose = boatPose();
     applyPose(pose);
-    updateChaseCamera(pose, Math.abs(river ? river.cruise || 0 : 0), 0.016);
+    const nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    const rawDt = lastVisualMs > 0 ? (nowMs - lastVisualMs) / 1000 : 0.016;
+    lastVisualMs = nowMs;
+    const camDt = Math.max(0.001, Math.min(0.1, Number.isFinite(rawDt) ? rawDt : 0.016));
+    updateChaseCamera(pose, Math.abs(river ? river.cruise || 0 : 0), camDt);
     updateWake(pose);
 
     // Update pooled "+1" sprites
@@ -2187,9 +2259,11 @@
     const pose = poseOf(startU, 0);
     river = { u: startU, side: 0, yaw: pose.yaw, yawOff: 0, cruise: 0, basin: false, x: pose.x, z: pose.z, held: false };
     trailPts = [];
+    lastVisualMs = 0;
     if (PE.camera && PE.camera.userData) {
       PE.camera.userData.v54lag = null;
       PE.camera.userData.v54yaw = null;
+      PE.camera.userData.v63camLift = 0;
     }
     isActive = true;
     updateActiveVisuals();
@@ -2222,15 +2296,15 @@
       savedRideMeshState = [];
     }
     if (rideWorld) {
-      ["v63-bow-wake", "v63-foam-trail", "v63-wake-ring-0", "v63-wake-ring-1", "v63-wake-ring-2", "v63-water-sparkles", "v63-guide"].forEach((nm) => {
-        const fx = rideWorld.getObjectByName(nm);
-        if (fx) fx.visible = false;
-      });
+      disposeWakeParticles(rideWorld);
+      const guideFx = rideWorld.getObjectByName("v63-guide");
+      if (guideFx) guideFx.visible = false;
       if (window.GameKit && GameKit.disposeGroup) GameKit.disposeGroup(rideWorld);
       else disposeObjectGpu(rideWorld);
       if (rideWorld.parent) rideWorld.parent.remove(rideWorld);
-      rideWorld = null;
     }
+    lastVisualMs = 0;
+    rideWorld = null;
     rideSwan = null;
     camColliders = [];
     goods = [];
@@ -2273,6 +2347,7 @@
       cam.v54chase = 0;
       cam.v54lag = null;
       cam.v54yaw = null;
+      cam.v63camLift = 0;
       if (cam.v54fov && PE.camera.fov !== cam.v54fov) {
         PE.camera.fov = cam.v54fov;
         PE.camera.updateProjectionMatrix();
