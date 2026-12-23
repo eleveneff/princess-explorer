@@ -935,12 +935,12 @@
     if (!el) {
       el = document.createElement("div");
       el.id = "v56-fade";
-      el.style.cssText = "position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .45s ease;background:#0e6a86";
+      el.style.cssText = "position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .32s ease;background:#0e6a86";
       document.body.appendChild(el);
     }
     el.style.opacity = on ? "1" : "0";
     if (!on) {
-      setTimeout(done, 380);
+      setTimeout(done, 340);
       return;
     }
     // Commit style and wait for an opaque frame to paint before running
@@ -975,7 +975,7 @@
       else if (typeof requestAnimationFrame === "function") rafId = requestAnimationFrame(waitOpaque);
       else finish();
     };
-    waitTimer = setTimeout(waitOpaque, 420);
+    waitTimer = setTimeout(waitOpaque, 380);
     capTimer = setTimeout(finish, 1800);
   }
   function placeHero(x, y, z, yaw) {
@@ -1480,7 +1480,6 @@
     const renderer = PE.renderer;
     if (!renderer || renderer._v56) return;
     const prev = renderer.render.bind(renderer);
-    let savedTone = null;
     let savedShadow = null;
     function hostShadows(on) {
       if (!PE.scene) return;
@@ -1501,8 +1500,7 @@
       renderer._v56frames += 1;
       if (mode === "cove") {
         frameCam();
-        if (savedTone == null) savedTone = renderer.toneMapping;
-        renderer.toneMapping = THREE.NoToneMapping != null ? THREE.NoToneMapping : 0;
+        // Keep unified ACESFilmicToneMapping across all kingdoms (WebGL2 Phase 4).
         if (renderer.shadowMap && savedShadow == null) savedShadow = renderer.shadowMap.enabled;
         if (renderer.shadowMap) renderer.shadowMap.enabled = false;
         if (!renderer._v56shadowsOff) {
@@ -1519,10 +1517,6 @@
         if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#8fd4f6");
         if (renderer.setClearColor) renderer.setClearColor("#8fd4f6");
         return prev(scene, camera);
-      }
-      if (savedTone != null) {
-        renderer.toneMapping = savedTone;
-        savedTone = null;
       }
       if (savedShadow != null && renderer.shadowMap) {
         renderer.shadowMap.enabled = savedShadow;

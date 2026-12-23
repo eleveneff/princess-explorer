@@ -1833,6 +1833,7 @@
     lastVisualMs = 0;
     if (PE.camera && PE.camera.userData) {
       PE.camera.userData.v63camLift = 0;
+      PE.camera.userData.v63lat = null;
       PE.camera.userData.v54lag = null;
       PE.camera.userData.v54yaw = null;
     }
@@ -2074,6 +2075,13 @@
         cz = chosen[2];
       }
     }
+    // Smooth lateral camera jumps around bridge piers without altering vertical v63camLift steadiness.
+    if (!cam.v63lat) cam.v63lat = { x: cx, z: cz };
+    const kLat = 1 - Math.exp(-6.5 * step);
+    cam.v63lat.x += (cx - cam.v63lat.x) * kLat;
+    cam.v63lat.z += (cz - cam.v63lat.z) * kLat;
+    cx = cam.v63lat.x;
+    cz = cam.v63lat.z;
     PE.camera.position.set(cx, cy, cz);
     THREE.Object3D.prototype.lookAt.call(PE.camera, look.x, look.y, look.z);
     if (!cam.v54fov) cam.v54fov = PE.camera.fov;
@@ -2121,19 +2129,22 @@
     trail.geometry.computeBoundingSphere();
     trail.visible = trailPts.length > 1;
 
-    // Animated expanding wake ripple rings behind the swan
+    // Animated expanding wake ripple rings behind the swan (speed-scaled shimmer)
     const wakeRings = rideWorld.userData.wakeRings;
     if (wakeRings && wakeRings.length) {
       const now = performance.now() / 1000;
+      const spd = Math.min(1, Math.max(0.25, Math.abs(river ? river.cruise || 0 : 0) / CRUISE));
+      const rate = 0.35 + spd * 0.35;
+      const peakOp = 0.24 + spd * 0.34;
       for (let i = 0; i < wakeRings.length; i++) {
         const ring = wakeRings[i];
-        const phase = (now * 0.55 + i / wakeRings.length) % 1;
+        const phase = (now * rate + i / wakeRings.length) % 1;
         ring.visible = true;
-        const back = 1.65 + phase * 3.1;
+        const back = 1.65 + phase * (2.6 + spd * 0.8);
         ring.position.set(pose.x - tx * back, 0.27, pose.z - tz * back);
-        const sc = 0.75 + phase * 2.15;
+        const sc = 0.75 + phase * (1.85 + spd * 0.45);
         ring.scale.set(sc, 1, sc);
-        ring.material.opacity = (1 - phase) * 0.52;
+        ring.material.opacity = (1 - phase) * peakOp;
       }
     }
   }
@@ -2264,6 +2275,7 @@
       PE.camera.userData.v54lag = null;
       PE.camera.userData.v54yaw = null;
       PE.camera.userData.v63camLift = 0;
+      PE.camera.userData.v63lat = null;
     }
     isActive = true;
     updateActiveVisuals();
@@ -2348,6 +2360,7 @@
       cam.v54lag = null;
       cam.v54yaw = null;
       cam.v63camLift = 0;
+      cam.v63lat = null;
       if (cam.v54fov && PE.camera.fov !== cam.v54fov) {
         PE.camera.fov = cam.v54fov;
         PE.camera.updateProjectionMatrix();

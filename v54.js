@@ -2051,7 +2051,7 @@
     const gtype = o.geometry && o.geometry.type;
     const hex = o.material && o.material.color && o.material.color.getHexString ? o.material.color.getHexString() : "";
     // Upgraded chamfered courtyard fountains + basin water, spouts, and droplets
-    if (name === "v34-courtyard-fountain" || name === "v34-fountain-water" || name === "v34-fountain-spout" || name === "v34-fountain-drop" || name === "v34-drawbridge-mesh" || name === "v34-portcullis-mesh" || name === "v34-arrival-ripple") return true;
+    if (name === "v34-courtyard-fountain" || name === "v34-fountain-water" || name === "v34-fountain-spout" || name === "v34-fountain-drop" || name === "v54-inst-fountain-drops" || name === "v34-drawbridge-mesh" || name === "v34-portcullis-mesh" || name === "v34-arrival-ripple") return true;
     // Moat lily pads (#86d96a Cylinder), lotus petals (#ff69b4/#ff8fc8/#ffd1f0 Sphere), lotus center (#ffd84a Sphere)
     if (gtype === "CylinderGeometry" && hex === "86d96a") return true;
     if (gtype === "SphereGeometry" && (hex === "ff69b4" || hex === "ff8fc8" || hex === "ffd1f0" || hex === "ffd84a")) return true;
@@ -2064,17 +2064,27 @@
     return false;
   }
   let arrRipple = null;
+  let arrRipple2 = null;
   let arrRippleStart = -1;
   function ensureArrivalRipple() {
     if (arrRipple || !PE.scene) return arrRipple;
+    const geo = new THREE.RingGeometry(0.45, 0.72, 28);
     const mat = new THREE.MeshBasicMaterial({ color: "#e4faff", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-    arrRipple = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.72, 28), mat);
+    arrRipple = new THREE.Mesh(geo, mat);
     arrRipple.rotation.x = -Math.PI / 2;
     arrRipple.name = "v34-arrival-ripple";
     arrRipple.visible = false;
     arrRipple.renderOrder = 6;
+    const mat2 = new THREE.MeshBasicMaterial({ color: "#fff6d8", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    arrRipple2 = new THREE.Mesh(geo, mat2);
+    arrRipple2.rotation.x = -Math.PI / 2;
+    arrRipple2.name = "v34-arrival-ripple-2";
+    arrRipple2.visible = false;
+    arrRipple2.renderOrder = 6;
     const moat = PE.scene.getObjectByName("v34-moat");
-    (moat || PE.scene).add(arrRipple);
+    const host = moat || PE.scene;
+    host.add(arrRipple);
+    host.add(arrRipple2);
     return arrRipple;
   }
   function triggerReturnRipple(x, z) {
@@ -2084,6 +2094,12 @@
     r.scale.setScalar(0.55);
     r.material.opacity = 0.72;
     r.visible = true;
+    if (arrRipple2) {
+      arrRipple2.position.set(x, 0.145, z);
+      arrRipple2.scale.setScalar(0.45);
+      arrRipple2.material.opacity = 0;
+      arrRipple2.visible = false;
+    }
     arrRippleStart = performance.now();
   }
   let bridgeMesh = null;
@@ -2116,16 +2132,118 @@
   }
   function tickArrivalRipple() {
     if (!arrRipple || arrRippleStart < 0) return;
-    const t = (performance.now() - arrRippleStart) / 1350;
+    const elapsed = performance.now() - arrRippleStart;
+    const t = elapsed / 1350;
+    const t2 = (elapsed - 180) / 1170;
     if (t >= 1) {
       arrRipple.visible = false;
       arrRipple.material.opacity = 0;
+      if (arrRipple2) {
+        arrRipple2.visible = false;
+        arrRipple2.material.opacity = 0;
+      }
       arrRippleStart = -1;
       return;
     }
     const ease = 1 - (1 - t) * (1 - t);
     arrRipple.scale.setScalar(0.55 + ease * 2.15);
     arrRipple.material.opacity = 0.72 * (1 - t);
+    if (arrRipple2) {
+      if (t2 > 0 && t2 < 1) {
+        const ease2 = 1 - (1 - t2) * (1 - t2);
+        arrRipple2.visible = true;
+        arrRipple2.scale.setScalar(0.45 + ease2 * 1.9);
+        arrRipple2.material.opacity = 0.5 * (1 - t2);
+      } else {
+        arrRipple2.visible = false;
+        arrRipple2.material.opacity = 0;
+      }
+    }
+  }
+  const moatBatches = [];
+  let moatBatchDone = false;
+  let moatInvMat = null;
+  let moatTmpMat = null;
+  function batchMoatProps() {
+    if (moatBatchDone || !PE.scene || !THREE.InstancedMesh || !THREE.Matrix4) return;
+    const moat = PE.scene.getObjectByName("v34-moat");
+    if (!moat) return;
+    moatBatchDone = true;
+    const buckets = {
+      lilies: { name: "v54-inst-lilies", items: [] },
+      lotusPetals: { name: "v54-inst-lotus-petals", items: [] },
+      lotusCenters: { name: "v54-inst-lotus-centers", items: [] },
+      fountainDrops: { name: "v54-inst-fountain-drops", items: [] },
+      sparkles: { name: "v54-inst-moat-sparkles", items: [] }
+    };
+    moat.traverse((o) => {
+      if (!o || !o.isMesh || o.isInstancedMesh || !o.geometry || !o.material) return;
+      if (o.userData && o.userData.v54batched) return;
+      const gtype = o.geometry.type;
+      const hex = o.material.color && o.material.color.getHexString ? o.material.color.getHexString() : "";
+      if (gtype === "CylinderGeometry" && hex === "86d96a") buckets.lilies.items.push(o);
+      else if (gtype === "SphereGeometry" && hex === "ff69b4") buckets.lotusPetals.items.push(o);
+      else if (gtype === "SphereGeometry" && hex === "ffd84a") buckets.lotusCenters.items.push(o);
+      else if (o.name === "v34-fountain-drop") buckets.fountainDrops.items.push(o);
+      else if (gtype === "OctahedronGeometry" && hex === "ffffff" && o.material.emissive && o.material.emissive.getHexString && o.material.emissive.getHexString() === "ffffff") buckets.sparkles.items.push(o);
+    });
+    moatInvMat = new THREE.Matrix4();
+    moatTmpMat = new THREE.Matrix4();
+    moat.updateMatrixWorld(true);
+    moatInvMat.copy(moat.matrixWorld).invert();
+    for (const key of Object.keys(buckets)) {
+      const b = buckets[key];
+      if (b.items.length < 2) continue;
+      const ref = b.items[0];
+      const inst = new THREE.InstancedMesh(ref.geometry.clone(), ref.material.clone(), b.items.length);
+      inst.name = b.name;
+      inst.castShadow = Boolean(ref.castShadow);
+      inst.receiveShadow = Boolean(ref.receiveShadow);
+      inst.frustumCulled = false;
+      inst.userData.v54batched = true;
+      inst.userData.v54bucket = key;
+      inst.userData.v54count = b.items.length;
+      const entries = [];
+      for (let i = 0; i < b.items.length; i++) {
+        const src = b.items[i];
+        const parent = src.parent;
+        if (!parent) continue;
+        src.updateMatrix();
+        moatTmpMat.multiplyMatrices(parent.matrixWorld, src.matrix);
+        moatTmpMat.premultiply(moatInvMat);
+        inst.setMatrixAt(i, moatTmpMat);
+        parent.remove(src);
+        entries.push({ src, parent });
+      }
+      if (entries.length === b.items.length) {
+        inst.instanceMatrix.needsUpdate = true;
+        moat.add(inst);
+        moatBatches.push({ inst, entries });
+      } else {
+        for (let i = 0; i < entries.length; i++) entries[i].parent.add(entries[i].src);
+        inst.geometry.dispose();
+        inst.material.dispose();
+      }
+    }
+  }
+  function syncMoatBatches() {
+    if (!moatBatches.length || !moatInvMat || !moatTmpMat) return;
+    const moat = PE.scene && PE.scene.getObjectByName("v34-moat");
+    if (!moat || !moat.visible) return;
+    moat.updateMatrixWorld(true);
+    moatInvMat.copy(moat.matrixWorld).invert();
+    for (let bi = 0; bi < moatBatches.length; bi++) {
+      const { inst, entries } = moatBatches[bi];
+      if (!inst.visible) continue;
+      for (let i = 0; i < entries.length; i++) {
+        const { src, parent } = entries[i];
+        src.updateMatrix();
+        moatTmpMat.multiplyMatrices(parent.matrixWorld, src.matrix);
+        moatTmpMat.premultiply(moatInvMat);
+        inst.setMatrixAt(i, moatTmpMat);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+    }
   }
   function restoreShellHidden() {
     for (let i = 0; i < shellHidden.length; i++) {
@@ -2424,6 +2542,8 @@
       }
       keepBridgeHero();
       tickArrivalRipple();
+      batchMoatProps();
+      syncMoatBatches();
       const out = render(scene, camera);
       if (shot) {
         painting = true;

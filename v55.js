@@ -1425,12 +1425,12 @@
     if (!el) {
       el = document.createElement("div");
       el.id = "v55-fade";
-      el.style.cssText = "position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .45s ease;background:radial-gradient(circle at 50% 40%, rgba(180,255,220,.2), rgba(40,80,160,.82) 55%, #071428 100%)";
+      el.style.cssText = "position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .32s ease;background:radial-gradient(circle at 50% 40%, rgba(180,255,220,.2), rgba(40,80,160,.82) 55%, #071428 100%)";
       document.body.appendChild(el);
     }
     el.style.opacity = on ? "1" : "0";
     if (!on) {
-      setTimeout(done, 460);
+      setTimeout(done, 340);
       return;
     }
     // Commit style and wait for an opaque frame to paint before running
@@ -1465,7 +1465,7 @@
       else if (typeof requestAnimationFrame === "function") rafId = requestAnimationFrame(waitOpaque);
       else finish();
     };
-    waitTimer = setTimeout(waitOpaque, 480);
+    waitTimer = setTimeout(waitOpaque, 380);
     capTimer = setTimeout(finish, 1800);
   }
 

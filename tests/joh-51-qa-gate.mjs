@@ -378,15 +378,17 @@ async function auditHomeState(page, label) {
       const hex = getHexString(obj.material);
 
       // Exact v54.js:2100-2105 matching
+      // Count real instances of batched moat InstancedMesh props (JOH-52 R2), 1 per plain mesh.
+      const cnt = obj.isInstancedMesh ? obj.count : 1;
       if (inMoat && gtype === "CylinderGeometry" && hex === "86d96a") {
-        lilyTotal++;
-        if (obj.visible) lilySelf++;
-        if (isEffectivelyVisible(obj)) lilyEff++;
+        lilyTotal += cnt;
+        if (obj.visible) lilySelf += cnt;
+        if (isEffectivelyVisible(obj)) lilyEff += cnt;
       }
       if (inMoat && gtype === "SphereGeometry" && (hex === "ff69b4" || hex === "ff8fc8" || hex === "ffd1f0" || hex === "ffd84a")) {
-        lotusTotal++;
-        if (obj.visible) lotusSelf++;
-        if (isEffectivelyVisible(obj)) lotusEff++;
+        lotusTotal += cnt;
+        if (obj.visible) lotusSelf += cnt;
+        if (isEffectivelyVisible(obj)) lotusEff += cnt;
       }
       const isDuckMesh =
         (hex === "fff3b0" && (gtype === "ConeGeometry" || gtype === "CylinderGeometry" || gtype === "SphereGeometry")) ||
