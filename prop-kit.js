@@ -66,10 +66,10 @@
     }
   }
 
-  function sanitizeDim(val, label) {
+  function sanitizeDim(val, label, caller) {
     var n = Number(val);
     if (!Number.isFinite(n) || n <= 0) {
-      warn("propKit.cBox: non-positive or non-finite " + label + " (" + val + "), clamped to 0.001");
+      warn((caller || "propKit.cBox") + ": non-positive or non-finite " + label + " (" + val + "), clamped to 0.001");
       return 0.001;
     }
     return Math.max(0.001, n);
@@ -81,7 +81,11 @@
       return Math.min(MIN_BEVEL, 0.15 * minDim);
     }
     var n = Number(bevel);
-    if (!Number.isFinite(n) || n <= 0) return 0;
+    if (!Number.isFinite(n) || n < 0) {
+      warn("propKit.cBox: negative or non-finite bevel (" + bevel + "), falling back to 0");
+      return 0;
+    }
+    if (n === 0) return 0;
     return Math.min(n, w * 0.45, h * 0.45, d * 0.45);
   }
 
@@ -429,9 +433,9 @@
       warn('propKit.addLiner: unknown openFace "' + openFace + '", defaulting to "+y"');
       open = "+y";
     }
-    var lw = sanitizeDim(w, "liner width");
-    var lh = sanitizeDim(h, "liner height");
-    var ld = sanitizeDim(d, "liner depth");
+    var lw = sanitizeDim(w, "liner width", "propKit.addLiner");
+    var lh = sanitizeDim(h, "liner height", "propKit.addLiner");
+    var ld = sanitizeDim(d, "liner depth", "propKit.addLiner");
     var ins = inset == null ? DEFAULT_LINER_INSET : Math.max(0, Number(inset) || 0);
     // Inset slightly on closed axes so liner faces never sit coplanar with outer frames
     var maxInsX = Math.max(0, (lw - 0.002) * 0.5);
@@ -444,7 +448,12 @@
     var iw = lw - (open === "+x" || open === "-x" ? ix : ix * 2);
     var ih = lh - (open === "+y" || open === "-y" ? iy : iy * 2);
     var id = ld - (open === "+z" || open === "-z" ? iz : iz * 2);
-    var t = Math.max(0.01, wallThick == null ? 0.025 : wallThick);
+    var rawT = wallThick == null ? 0.025 : Number(wallThick);
+    if (!Number.isFinite(rawT) || rawT <= 0) {
+      warn("propKit.addLiner: non-positive or non-finite wallThick (" + wallThick + "), defaulting to 0.025");
+      rawT = 0.025;
+    }
+    var t = Math.max(0.01, rawT);
     var col = hex == null ? PALETTE.liner : hex;
     var hw = iw * 0.5, hh = ih * 0.5, hd = id * 0.5;
     if (open !== "+x") pushGeo(batch, new THREE.BoxGeometry(Math.min(t, iw), ih, id), col, ox + hw - Math.min(t, iw) * 0.5, oy, oz);
@@ -495,7 +504,19 @@
     }
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
-    var m = material || lambertMaterial();
+    var m;
+    if (material == null) {
+      m = lambertMaterial();
+    } else if (
+      typeof material === "object" &&
+      ((THREE.Material && (material instanceof THREE.Material || material.isMaterial === true)) ||
+        (!THREE.Material && material.isMaterial === true))
+    ) {
+      m = material;
+    } else {
+      warn("propKit.batchToMesh: invalid material (expected THREE.Material), falling back to lambertMaterial()");
+      m = lambertMaterial();
+    }
     var mesh = new THREE.Mesh(geo, m);
     if (name) mesh.name = name;
     if (opts && opts.frustumCulled != null) mesh.frustumCulled = opts.frustumCulled;
@@ -583,7 +604,11 @@
     for (var j = 0; j < eligible.length; j++) {
       var m = eligible[j];
       if (useWorld) {
-        if (typeof m.updateWorldMatrix === "function") m.updateWorldMatrix(true, false);
+        if (m.matrixAutoUpdate === false && typeof m.updateMatrixWorld === "function") {
+          m.updateMatrixWorld(true);
+        } else if (typeof m.updateWorldMatrix === "function") {
+          m.updateWorldMatrix(true, false);
+        }
         if (m.matrixWorld) {
           m4.copy(m.matrixWorld);
         } else {

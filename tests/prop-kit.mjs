@@ -290,14 +290,17 @@ class BoxGeometry extends BufferGeometry {
   }
 }
 
-class MeshLambertMaterial {
+class Material {
   constructor(cfg = {}) {
+    this.isMaterial = true;
     Object.assign(this, cfg);
     this.userData = {};
     this.disposed = 0;
   }
   dispose() { this.disposed++; }
 }
+
+class MeshLambertMaterial extends Material {}
 
 class Object3D {
   constructor() {
@@ -308,6 +311,8 @@ class Object3D {
     this.parent = null;
     this.children = [];
     this.userData = {};
+    this.matrixAutoUpdate = true;
+    this.matrixWorldUpdatedCount = 0;
     this.name = "";
     this.uuid = Math.random().toString(16).slice(2, 10);
   }
@@ -315,6 +320,10 @@ class Object3D {
     child.parent = this;
     this.children.push(child);
     return this;
+  }
+  updateMatrixWorld() {
+    this.matrixWorldUpdatedCount++;
+    this.updateWorldMatrix(true);
   }
   updateWorldMatrix(updateParents = false) {
     if (updateParents && this.parent) this.parent.updateWorldMatrix(true);
@@ -346,7 +355,7 @@ class InstancedMesh extends Mesh {
 const THREE = {
   Vector3, Euler, Quaternion, Matrix3, Matrix4, Color,
   Float32BufferAttribute, BufferGeometry, BoxGeometry,
-  MeshLambertMaterial, Group, Mesh, InstancedMesh
+  Material, MeshLambertMaterial, Group, Mesh, InstancedMesh
 };
 
 const warnings = [];
@@ -568,4 +577,74 @@ assert.throws(() => { pk.PALETTE.wood = 0x000000; }, TypeError);
   pk.dispose();
 }
 
-console.log("ALL JOH-67 PROP-KIT UNIT TESTS PASSED (10/10 suites)");
+// --- Test 10: JOH-51 next-touch hardening & smoke assertions ---
+{
+  // 10a. addLiner wallThick NaN/negative guard
+  const w0 = warnings.length;
+  const bNan = pk.createBatch();
+  pk.addLiner(bNan, 1.0, 1.0, 1.0, 0, 0, 0, "+y", NaN);
+  assert.ok(warnings.length > w0 && warnings.slice(w0).some((w) => w.includes("wallThick")), "NaN wallThick must warn");
+  const mNan = pk.batchToMesh(bNan, null, "liner-nan-thick");
+  assertNoNaN(mNan.geometry, "liner-nan-thick");
+
+  // 10b. addLiner sanitizeDim caller label
+  const w1 = warnings.length;
+  const bDim = pk.createBatch();
+  pk.addLiner(bDim, -1, 1, 1);
+  assert.ok(warnings.slice(w1).some((w) => w.startsWith("propKit.addLiner:")), "addLiner dim warning must use propKit.addLiner label");
+
+  // 10c. negative/NaN bevel warns and falls back to 0; bevel=0 stays silent
+  const w2 = warnings.length;
+  const silentZero = pk.cBox(1, 1, 1, 0);
+  assert.equal(silentZero.groups.length, 0);
+  assert.equal(warnings.length, w2, "Explicit bevel=0 must not warn");
+  const negBevel = pk.cBox(1, 1, 1, -0.05);
+  assert.equal(negBevel.getAttribute("position").count / 3, 12);
+  assert.ok(warnings.slice(w2).some((w) => w.includes("bevel")), "Negative bevel must warn");
+  const nanBevel = pk.cBox(1, 1, 1, NaN);
+  assert.equal(nanBevel.getAttribute("position").count / 3, 12);
+  assert.ok(warnings.slice(w2).filter((w) => w.includes("bevel")).length >= 2, "NaN bevel must warn");
+
+  // 10d. Invalid opts.material warns and falls back to lambertMaterial()
+  const w3 = warnings.length;
+  const srcMesh = new Mesh(pk.cBox(1, 1, 1), new MeshLambertMaterial({ color: new Color(pk.PALETTE.stone) }));
+  const fallbackMerged = pk.mergeStatic([srcMesh], "bad-mat", { material: { color: 0xff0000 } });
+  assert.ok(warnings.slice(w3).some((w) => w.includes("invalid material")), "Invalid material must warn");
+  assert.equal(fallbackMerged.material.isMaterial, true, "Fallback material must be a valid Material");
+
+  // 10e. matrixAutoUpdate === false triggers updateMatrixWorld(true)
+  const frozenParent = new Group();
+  frozenParent.position.set(7, 0, -4);
+  const frozenChild = new Mesh(pk.cBox(1, 1, 1), new MeshLambertMaterial({ color: new Color(pk.PALETTE.wood) }));
+  frozenChild.matrixAutoUpdate = false;
+  frozenParent.add(frozenChild);
+  const frozenMerged = pk.mergeStatic([frozenChild], "frozen-matrix");
+  assert.equal(frozenChild.matrixWorldUpdatedCount, 1, "matrixAutoUpdate=false must call updateMatrixWorld(true)");
+  assert.ok(Math.abs(frozenMerged.geometry.boundingSphere.center.x - 7) < 1e-4, "matrixAutoUpdate=false must preserve parent transform x=7");
+  assert.ok(Math.abs(frozenMerged.geometry.boundingSphere.center.z + 4) < 1e-4, "matrixAutoUpdate=false must preserve parent transform z=-4");
+
+  // 10f. Direct boxProjectUV finite non-NaN + zero/NaN scale safety
+  const uvGeo = pk.boxProjectUV(pk.cBox(1.5, 0.8, 0.6), NaN);
+  assert.ok(uvGeo.getAttribute("uv"), "boxProjectUV sets uv attribute");
+  assertNoNaN(uvGeo, "boxProjectUV-NaN-scale");
+
+  // 10g. Mirrored Object3D triple-negative scale (-1,-1,-1) smoke assertion
+  const mNeg3 = new Mesh(pk.cBox(1, 1, 1), new MeshLambertMaterial({ color: new Color(pk.PALETTE.brass) }));
+  mNeg3.scale.set(-1, -1, -1);
+  const mergedNeg3 = pk.mergeStatic([mNeg3], "neg3-smoke");
+  assert.deepEqual(countWinding(mergedNeg3.geometry), { outward: 44, inward: 0, zeroArea: 0, nanCount: 0, total: 44 }, "Scale (-1,-1,-1) must stay 44/44 outward");
+  assertNoNaN(mergedNeg3.geometry, "neg3-smoke");
+
+  // 10h. dispose() return-to-baseline idempotence
+  const shared = pk.lambertMaterial();
+  pk.dispose();
+  assert.equal(shared.disposed, 1, "First dispose releases shared material");
+  pk.dispose();
+  assert.equal(shared.disposed, 1, "Second dispose is idempotent (no double-dispose)");
+}
+
+// Runtime note: Three.js r186 (0.186.1) is bundled minified inline inside index.html
+// rather than as a standalone ESM file in assets/vendor/three/. In Node, this suite runs
+// against the faithful Three.js math/geometry mock above; run tests/joh-51-qa-gate.mjs
+// on a Playwright host to verify live Three.js r186 WebGL2 rendering.
+console.log("ALL JOH-67 + JOH-51 PROP-KIT UNIT TESTS PASSED (11/11 suites, mode: Node Three.js mock; real r186 is inline in index.html)");
