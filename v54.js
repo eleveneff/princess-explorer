@@ -2095,7 +2095,7 @@
     const gtype = o.geometry && o.geometry.type;
     const hex = o.material && o.material.color && o.material.color.getHexString ? o.material.color.getHexString() : "";
     // Upgraded chamfered courtyard fountains + basin water, spouts, and droplets
-    if (name === "v34-courtyard-fountain" || name === "v34-fountain-water" || name === "v34-fountain-spout" || name === "v34-fountain-drop") return true;
+    if (name === "v34-courtyard-fountain" || name === "v34-fountain-water" || name === "v34-fountain-spout" || name === "v34-fountain-drop" || name === "v34-drawbridge-mesh" || name === "v34-portcullis-mesh" || name === "v34-arrival-ripple") return true;
     // Moat lily pads (#86d96a Cylinder), lotus petals (#ff69b4/#ff8fc8/#ffd1f0 Sphere), lotus center (#ffd84a Sphere)
     if (gtype === "CylinderGeometry" && hex === "86d96a") return true;
     if (gtype === "SphereGeometry" && (hex === "ff69b4" || hex === "ff8fc8" || hex === "ffd1f0" || hex === "ffd84a")) return true;
@@ -2106,6 +2106,59 @@
     // Tall tower windows & pink bow in castle/moat groups (avoid rim stones / sparkles / drawbridge rings)
     if (gtype === "BoxGeometry" && o.position && o.position.y > 4.0 && (hex === "ffffff" || hex === "22162a" || hex === "3e4650")) return true;
     return false;
+  }
+  let arrRipple = null;
+  let arrRippleStart = -1;
+  function ensureArrivalRipple() {
+    if (arrRipple || !PE.scene) return arrRipple;
+    const mat = new THREE.MeshBasicMaterial({ color: "#e4faff", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    arrRipple = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.72, 28), mat);
+    arrRipple.rotation.x = -Math.PI / 2;
+    arrRipple.name = "v34-arrival-ripple";
+    arrRipple.visible = false;
+    arrRipple.renderOrder = 6;
+    const moat = PE.scene.getObjectByName("v34-moat");
+    (moat || PE.scene).add(arrRipple);
+    return arrRipple;
+  }
+  function triggerReturnRipple(x, z) {
+    const r = ensureArrivalRipple();
+    if (!r) return;
+    r.position.set(x, 0.14, z);
+    r.scale.setScalar(0.55);
+    r.material.opacity = 0.72;
+    r.visible = true;
+    arrRippleStart = performance.now();
+  }
+  let bridgeMesh = null;
+  let bridgeLeaf = null;
+  function keepBridgeHero() {
+    if (!PE.scene) return;
+    if (!bridgeMesh || !bridgeLeaf) {
+      const bridge = PE.scene.getObjectByName("v34-drawbridge");
+      if (!bridge) return;
+      if (!bridgeMesh) bridgeMesh = bridge.getObjectByName("v34-drawbridge-mesh");
+      if (!bridgeLeaf) bridgeLeaf = bridge.getObjectByName("v52-leaf");
+    }
+    if (bridgeMesh && bridgeMesh.userData && bridgeMesh.userData.origMat && bridgeMesh.material !== bridgeMesh.userData.origMat) {
+      bridgeMesh.material = bridgeMesh.userData.origMat;
+    }
+    if (bridgeLeaf && bridgeLeaf.visible) {
+      bridgeLeaf.visible = false;
+    }
+  }
+  function tickArrivalRipple() {
+    if (!arrRipple || arrRippleStart < 0) return;
+    const t = (performance.now() - arrRippleStart) / 1350;
+    if (t >= 1) {
+      arrRipple.visible = false;
+      arrRipple.material.opacity = 0;
+      arrRippleStart = -1;
+      return;
+    }
+    const ease = 1 - (1 - t) * (1 - t);
+    arrRipple.scale.setScalar(0.55 + ease * 2.15);
+    arrRipple.material.opacity = 0.72 * (1 - t);
   }
   function restoreShellHidden() {
     for (let i = 0; i < shellHidden.length; i++) {
@@ -2401,6 +2454,8 @@
         if (PE.renderer && PE.renderer.shadowMap) PE.renderer.shadowMap.enabled = false;
         rideCull();
       }
+      keepBridgeHero();
+      tickArrivalRipple();
       const out = render(scene, camera);
       if (shot) {
         painting = true;
@@ -2466,6 +2521,7 @@
     bag: saveBag,
     look,
     restoreShellHidden,
+    triggerReturnRipple,
     release: () => { shot = null; },
     bridgeUnder: () => {
       const b = root.getObjectByName("v54-bridge-garden");

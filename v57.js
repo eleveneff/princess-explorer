@@ -1239,6 +1239,7 @@
       const v = ensure();
       v.world = "home";
       const spot = fountain ? { x: 8.08, z: 8.14 } : { x: GATE.x - 6, z: GATE.z + 4 };
+    if (fountain && PE.v54 && PE.v54.triggerReturnRipple) PE.v54.triggerReturnRipple(spot.x, spot.z);
       const y = groundAt(spot.x, spot.z);
       v.pos = { x: spot.x, y: y, z: spot.z };
       if (PE.princess) PE.princess.position.set(spot.x, y, spot.z);

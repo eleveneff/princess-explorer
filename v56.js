@@ -1148,6 +1148,7 @@
       const v = ensure();
       v.world = "home";
       const spot = fountain ? { x: 8.08, z: 8.14 } : { x: dockPoint().x + 2, z: dockPoint().z - 3 };
+    if (fountain && PE.v54 && PE.v54.triggerReturnRipple) PE.v54.triggerReturnRipple(spot.x, spot.z);
       const y = PE.groundH ? +PE.groundH(spot.x, spot.z) || 0 : 0;
       placeHero(spot.x, y, spot.z, 0);
       v.pos = { x: spot.x, y, z: spot.z };
