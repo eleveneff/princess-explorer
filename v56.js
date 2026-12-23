@@ -5,7 +5,13 @@
   const PE = window.PrincessExplorer;
   if (!PE || !PE.gfx43 || !PE.scene || !PE.v54) return;
   const THREE = PE.gfx43.THREE;
-  if (!PE.coveData) return;
+  if (!PE.coveData || typeof PE.coveData !== "object") {
+    console.error("[v56] Missing PE.coveData (cove-data.js) — Coral Cove aborted.");
+    return;
+  }
+  if (Object.keys(PE.coveData).length !== 19) {
+    console.error("[v56] PE.coveData expected 19 keys, got " + Object.keys(PE.coveData).length + ".");
+  }
   const {
     GATE_PRICE, HOUSE, POOLS, SHELLS, LOOK, SHRINE, ROOM,
     READING, READING_PRACTICE, SCALE, SCALE_PRACTICE, TIDE, TIDE_PRACTICE,
@@ -1000,10 +1006,12 @@
       releaseObstacles();
       restoreHome();
       mode = "home";
+      if (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.cleanupReturnState) window.PEZoneKit.guards.cleanupReturnState("cove");
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("cove", false);
       const v = ensure();
       v.world = "home";
-      const spot = fountain ? { x: 8.08, z: 8.14 } : { x: dockPoint().x + 2, z: dockPoint().z - 3 };
+      const retSpawn = (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.RETURN_SPAWN) || { x: 8.08, z: 8.14 };
+      const spot = fountain ? { x: retSpawn.x, z: retSpawn.z } : { x: dockPoint().x + 2, z: dockPoint().z - 3 };
     if (fountain && PE.v54 && PE.v54.triggerReturnRipple) PE.v54.triggerReturnRipple(spot.x, spot.z);
       const y = PE.groundH ? +PE.groundH(spot.x, spot.z) || 0 : 0;
       placeHero(spot.x, y, spot.z, 0);

@@ -2140,8 +2140,19 @@
       if (!bridgeMesh) bridgeMesh = bridge.getObjectByName("v34-drawbridge-mesh");
       if (!bridgeLeaf) bridgeLeaf = bridge.getObjectByName("v52-leaf");
     }
-    if (bridgeMesh && bridgeMesh.userData && bridgeMesh.userData.origMat && bridgeMesh.material !== bridgeMesh.userData.origMat) {
-      bridgeMesh.material = bridgeMesh.userData.origMat;
+    const g = window.PEZoneKit && window.PEZoneKit.guards;
+    if (bridgeMesh) {
+      if (g && g.enforceHeroMaterial) {
+        g.enforceHeroMaterial(bridgeMesh);
+      } else if (
+        bridgeMesh.userData &&
+        bridgeMesh.userData.origMat &&
+        !bridgeMesh.userData.v52fade &&
+        !bridgeMesh.userData.v51fade &&
+        bridgeMesh.material !== bridgeMesh.userData.origMat
+      ) {
+        bridgeMesh.material = bridgeMesh.userData.origMat;
+      }
     }
     if (bridgeLeaf && bridgeLeaf.visible) {
       bridgeLeaf.visible = false;

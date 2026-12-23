@@ -4,7 +4,13 @@
   const PE = window.PrincessExplorer;
   if (!PE || !PE.gfx43 || !PE.scene || !PE.v54) return;
   const THREE = PE.gfx43.THREE;
-  if (!PE.frostmereData) return;
+  if (!PE.frostmereData || typeof PE.frostmereData !== "object") {
+    console.error("[v55] Missing PE.frostmereData (frostmere-data.js) — Frostmere aborted.");
+    return;
+  }
+  if (Object.keys(PE.frostmereData).length !== 21) {
+    console.error("[v55] PE.frostmereData expected 21 keys, got " + Object.keys(PE.frostmereData).length + ".");
+  }
   const {
     GATE, AREAS, NEIGHBORS, PASSAGE, READING, READING_PRACTICE,
     THERMO, THERMO_PRACTICE, CLOUDS, CLOUDS_PRACTICE, CYCLE, CYCLE_PRACTICE,
@@ -1382,11 +1388,13 @@
       restoreHome();
       mode = "home";
       if (PE.v54 && PE.v54.restoreShellHidden) PE.v54.restoreShellHidden();
+      if (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.cleanupReturnState) window.PEZoneKit.guards.cleanupReturnState("frostmere");
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("frostmere", false);
       const v = ensure();
       v.world = "home";
       v.boat = 0;
-      const spot = fountain ? { x: 8.08, z: 8.14 } : { x: GATE.x + 4, z: GATE.z + 3 };
+      const retSpawn = (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.RETURN_SPAWN) || { x: 8.08, z: 8.14 };
+      const spot = fountain ? { x: retSpawn.x, z: retSpawn.z } : { x: GATE.x + 4, z: GATE.z + 3 };
     if (fountain && PE.v54 && PE.v54.triggerReturnRipple) PE.v54.triggerReturnRipple(spot.x, spot.z);
       const y = groundAt(spot.x, spot.z);
       v.pos = { x: spot.x, y: y, z: spot.z };

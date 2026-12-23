@@ -72,6 +72,17 @@
     hookGarden(PE);
     window.__GAME_VERSION__ = "v6.2";
     try { PE.version = "v6.2"; } catch (e) { /* version may be a getter */ }
+    PE.v52resetFade = () => {
+      let cleared = 0;
+      fadeStore.forEach((_, mesh) => {
+        if (mesh && mesh.userData && mesh.userData.v52fade) {
+          recall(mesh);
+          cleared++;
+        }
+      });
+      fadeStore.clear();
+      return cleared;
+    };
     PE.v52 = api(PE, THREE);
     if (PE.v52error) PE.v52.error = PE.v52error;
   }

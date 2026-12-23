@@ -335,6 +335,7 @@
       releaseObstacles();
       restoreHome();
       releaseCastle();
+      cleanupReturnState(zoneId);
       setZoneUiIsolated(zoneId, false);
       if (api.camera && api.camera.userData) {
         delete api.camera.userData.v51hold;
@@ -399,6 +400,278 @@
     };
   }
 
+  /* Centralized room-transition, overlay, material, and kingdom-data guard registry (JOH-50 R2).
+   * Protects vertex-colored hero materials from legacy overlays, keeps deprecated flat
+   * placeholders hidden, clears stale v51fade/v52fade flags through each module's owning
+   * reset hook (keeping viewStore/fadeStore in sync), restores exact original material
+   * opacity/transparent/depthWrite defaults without clobbering translucent fountain meshes,
+   * and validates extracted kingdom data modules with expected key counts.
+   */
+  var DEPRECATED_PLACEHOLDERS = Object.freeze(["v52-leaf"]);
+  var HERO_MESH_NAMES = Object.freeze([
+    "v34-drawbridge-mesh",
+    "v34-portcullis-mesh",
+    "v34-courtyard-fountain",
+    "v34-fountain-water",
+    "v34-fountain-spout",
+    "v34-fountain-drop",
+    "v34-arrival-ripple"
+  ]);
+  // Narrow visibility restore list: never blindly unhide portcullis or idle arrival ripple
+  var HERO_VISIBLE_ON_RETURN = Object.freeze([
+    "v34-drawbridge-mesh",
+    "v34-courtyard-fountain",
+    "v34-fountain-water",
+    "v34-fountain-spout"
+  ]);
+  // Exact designed defaults from index.html so translucent water/spout are never forced opaque
+  var FOUNTAIN_MATERIAL_DEFAULTS = Object.freeze({
+    "v34-courtyard-fountain": Object.freeze({ opacity: 1, transparent: false, depthWrite: true }),
+    "v34-fountain-water": Object.freeze({ opacity: 0.85, transparent: true, depthWrite: true }),
+    "v34-fountain-spout": Object.freeze({ opacity: 0.55, transparent: true, depthWrite: false })
+  });
+  var RETURN_SPAWN = Object.freeze({ x: 8.08, z: 8.14 });
+  var DATA_SPECS = Object.freeze({
+    frostmereData: Object.freeze({ file: "frostmere-data.js", consumer: "v55", keys: 21 }),
+    coveData: Object.freeze({ file: "cove-data.js", consumer: "v56", keys: 19 }),
+    blossomvaleData: Object.freeze({ file: "blossomvale-data.js", consumer: "v57", keys: 27 })
+  });
+  var _customGuards = [];
+
+  function isVertexColored(mat) {
+    if (!mat) return false;
+    var list = Array.isArray(mat) ? mat : [mat];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].vertexColors === true) return true;
+    }
+    return false;
+  }
+
+  function isFading(mesh) {
+    return !!(mesh && mesh.userData && (mesh.userData.v51fade || mesh.userData.v52fade));
+  }
+
+  function enforceHeroMaterial(mesh) {
+    if (!mesh || !mesh.userData || !mesh.userData.origMat) return false;
+    // Never fight an active v51fade/v52fade camera transparency override
+    if (isFading(mesh)) return false;
+    if (mesh.material !== mesh.userData.origMat) {
+      mesh.material = mesh.userData.origMat;
+      return true;
+    }
+    return false;
+  }
+
+  function hideDeprecatedPlaceholders(root) {
+    var api = PE();
+    var target = root || (api && api.scene);
+    if (!target || typeof target.traverse !== "function") return 0;
+    var hidden = 0;
+    target.traverse(function (o) {
+      if (!o || !o.name) return;
+      if (DEPRECATED_PLACEHOLDERS.indexOf(o.name) >= 0 && o.visible) {
+        o.visible = false;
+        hidden++;
+      }
+    });
+    return hidden;
+  }
+
+  function recordMaterialDefaults(mesh) {
+    if (!mesh || !mesh.material || isFading(mesh)) return null;
+    if (!mesh.userData) mesh.userData = {};
+    if (mesh.userData.peOrigMatProps) return mesh.userData.peOrigMatProps;
+    var known = mesh.name && FOUNTAIN_MATERIAL_DEFAULTS[mesh.name];
+    var list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    var saved = list.map(function (m) {
+      if (!m) return null;
+      return {
+        opacity: known ? known.opacity : (typeof m.opacity === "number" ? m.opacity : 1),
+        transparent: known ? known.transparent : !!m.transparent,
+        depthWrite: known ? known.depthWrite : (typeof m.depthWrite === "boolean" ? m.depthWrite : true)
+      };
+    });
+    mesh.userData.peOrigMatProps = saved;
+    return saved;
+  }
+
+  function restoreMaterialDefaults(mesh) {
+    if (!mesh || !mesh.material || isFading(mesh)) return false;
+    var saved = recordMaterialDefaults(mesh);
+    if (!saved) return false;
+    var list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    var changed = false;
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      var s = saved[i];
+      if (!m || !s) continue;
+      if (typeof s.opacity === "number" && m.opacity !== s.opacity) {
+        m.opacity = s.opacity;
+        changed = true;
+      }
+      if (typeof s.transparent === "boolean" && !!m.transparent !== s.transparent) {
+        m.transparent = s.transparent;
+        changed = true;
+      }
+      if (typeof s.depthWrite === "boolean" && m.depthWrite !== s.depthWrite) {
+        m.depthWrite = s.depthWrite;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function clearV51Fade(root) {
+    var api = PE();
+    // Preferred path: invoke v51.js owning hook so internal viewStore stays in sync
+    if (api && typeof api.v51resetFade === "function") {
+      return api.v51resetFade();
+    }
+    var target = root || (api && api.scene);
+    if (!target || typeof target.traverse !== "function") return 0;
+    var cleared = 0;
+    target.traverse(function (o) {
+      if (!o || !o.userData) return;
+      var saved = o.userData.v51fade;
+      if (!saved) return;
+      if (saved.material) o.material = saved.material;
+      if (saved.raycast) o.raycast = saved.raycast;
+      delete o.userData.v51fade;
+      cleared++;
+    });
+    return cleared;
+  }
+
+  function clearV52Fade(root) {
+    var api = PE();
+    // Preferred path: invoke v52.js owning hook so internal fadeStore stays in sync
+    if (api && typeof api.v52resetFade === "function") {
+      return api.v52resetFade();
+    }
+    var target = root || (api && api.scene);
+    if (!target || typeof target.traverse !== "function") return 0;
+    var cleared = 0;
+    target.traverse(function (o) {
+      if (!o || !o.userData || !o.userData.v52fade) return;
+      o.material = o.userData.v52fade;
+      delete o.userData.v52fade;
+      cleared++;
+    });
+    return cleared;
+  }
+
+  function checkKingdomData(name, data, expectedCount) {
+    var spec = DATA_SPECS[name];
+    var expected = typeof expectedCount === "number" ? expectedCount : (spec ? spec.keys : null);
+    var file = spec ? spec.file : name;
+    if (!data || typeof data !== "object") {
+      console.error("[PEZoneKit] Missing PE." + name + " (" + file + ") — kingdom data failed to load.");
+      return false;
+    }
+    var actual = Object.keys(data).length;
+    if (expected !== null && actual !== expected) {
+      console.error("[PEZoneKit] PE." + name + " (" + file + ") key count mismatch: expected " + expected + ", got " + actual + ".");
+      return false;
+    }
+    return true;
+  }
+
+  function verifyAllKingdomData() {
+    var api = PE();
+    var missing = [];
+    if (!api) return Object.keys(DATA_SPECS);
+    Object.keys(DATA_SPECS).forEach(function (key) {
+      var spec = DATA_SPECS[key];
+      if (!checkKingdomData(key, api[key], spec.keys)) missing.push(key);
+    });
+    return missing;
+  }
+
+  function registerGuard(id, fn) {
+    unregisterGuard(id);
+    if (typeof fn === "function") _customGuards.push({ id: id, fn: fn });
+  }
+
+  function unregisterGuard(id) {
+    _customGuards = _customGuards.filter(function (g) { return g.id !== id; });
+  }
+
+  function cleanupReturnState(zoneId, opts) {
+    var api = PE();
+    var scene = (opts && opts.scene) || (api && api.scene);
+    var report = {
+      zoneId: zoneId || "home",
+      v51Cleared: 0,
+      v52Cleared: 0,
+      heroRestored: 0,
+      placeholdersHidden: 0,
+      materialsRestored: 0,
+      fountains: [],
+      leftoverV51: 0,
+      leftoverV52: 0,
+      missingData: []
+    };
+    if (scene && typeof scene.traverse === "function") {
+      report.v51Cleared = clearV51Fade(scene);
+      report.v52Cleared = clearV52Fade(scene);
+      scene.traverse(function (o) {
+        if (!o) return;
+        if (o.userData && o.userData.v51fade) report.leftoverV51++;
+        if (o.userData && o.userData.v52fade) report.leftoverV52++;
+        if (!o.name) return;
+        if (DEPRECATED_PLACEHOLDERS.indexOf(o.name) >= 0 && o.visible) {
+          o.visible = false;
+          report.placeholdersHidden++;
+        }
+        if (HERO_MESH_NAMES.indexOf(o.name) >= 0) {
+          if (enforceHeroMaterial(o)) report.heroRestored++;
+          if (HERO_VISIBLE_ON_RETURN.indexOf(o.name) >= 0 && !o.visible && o.userData && o.userData.v54shell !== 0) {
+            o.visible = true;
+          }
+          if (FOUNTAIN_MATERIAL_DEFAULTS[o.name]) {
+            if (restoreMaterialDefaults(o)) report.materialsRestored++;
+            var fm = Array.isArray(o.material) ? o.material[0] : o.material;
+            report.fountains.push({
+              name: o.name,
+              visible: !!o.visible,
+              opacity: fm && typeof fm.opacity === "number" ? fm.opacity : null,
+              transparent: fm ? !!fm.transparent : null,
+              depthWrite: fm && typeof fm.depthWrite === "boolean" ? fm.depthWrite : null
+            });
+          }
+        }
+      });
+    }
+    report.missingData = verifyAllKingdomData();
+    for (var i = 0; i < _customGuards.length; i++) {
+      _customGuards[i].fn({ zoneId: report.zoneId, scene: scene, report: report });
+    }
+    return report;
+  }
+
+  var guards = {
+    version: "joh-50-2",
+    DEPRECATED_PLACEHOLDERS: DEPRECATED_PLACEHOLDERS,
+    HERO_MESH_NAMES: HERO_MESH_NAMES,
+    HERO_VISIBLE_ON_RETURN: HERO_VISIBLE_ON_RETURN,
+    FOUNTAIN_MATERIAL_DEFAULTS: FOUNTAIN_MATERIAL_DEFAULTS,
+    RETURN_SPAWN: RETURN_SPAWN,
+    DATA_SPECS: DATA_SPECS,
+    isVertexColored: isVertexColored,
+    isFading: isFading,
+    enforceHeroMaterial: enforceHeroMaterial,
+    hideDeprecatedPlaceholders: hideDeprecatedPlaceholders,
+    recordMaterialDefaults: recordMaterialDefaults,
+    restoreMaterialDefaults: restoreMaterialDefaults,
+    clearV51Fade: clearV51Fade,
+    clearV52Fade: clearV52Fade,
+    checkKingdomData: checkKingdomData,
+    verifyAllKingdomData: verifyAllKingdomData,
+    cleanupReturnState: cleanupReturnState,
+    register: registerGuard,
+    unregister: unregisterGuard
+  };
+
   window.PEZoneKit = {
     create: createZoneController,
     disposeTree: disposeTree,
@@ -406,6 +679,7 @@
     clearKeys: clearKeys,
     setZoneUiIsolated: setZoneUiIsolated,
     isAnyZoneActive: function () { return cameraBus.isAnyZoneActive(); },
-    cameraBus: cameraBus
+    cameraBus: cameraBus,
+    guards: guards
   };
 })();

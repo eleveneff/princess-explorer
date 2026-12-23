@@ -4,7 +4,14 @@
    Home is detached while this scene is up. */
 (function () {
   const PE = window.PrincessExplorer;
-  if (!PE || !PE.gfx43 || !PE.scene || !PE.v54 || !PE.blossomvaleData) return;
+  if (!PE || !PE.gfx43 || !PE.scene || !PE.v54) return;
+  if (!PE.blossomvaleData || typeof PE.blossomvaleData !== "object") {
+    console.error("[v57] Missing PE.blossomvaleData (blossomvale-data.js) — Blossomvale aborted.");
+    return;
+  }
+  if (Object.keys(PE.blossomvaleData).length !== 27) {
+    console.error("[v57] PE.blossomvaleData expected 27 keys, got " + Object.keys(PE.blossomvaleData).length + ".");
+  }
   const THREE = PE.gfx43.THREE;
   const {
     GATE, HOUSE, POND, BED, FLY, ROOM,
@@ -1037,10 +1044,12 @@
       restoreHome();
       mode = "home";
       if (PE.v54 && PE.v54.restoreShellHidden) PE.v54.restoreShellHidden();
+      if (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.cleanupReturnState) window.PEZoneKit.guards.cleanupReturnState("blossomvale");
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("blossomvale", false);
       const v = ensure();
       v.world = "home";
-      const spot = fountain ? { x: 8.08, z: 8.14 } : { x: GATE.x - 6, z: GATE.z + 4 };
+      const retSpawn = (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.RETURN_SPAWN) || { x: 8.08, z: 8.14 };
+      const spot = fountain ? { x: retSpawn.x, z: retSpawn.z } : { x: GATE.x - 6, z: GATE.z + 4 };
     if (fountain && PE.v54 && PE.v54.triggerReturnRipple) PE.v54.triggerReturnRipple(spot.x, spot.z);
       const y = groundAt(spot.x, spot.z);
       v.pos = { x: spot.x, y: y, z: spot.z };

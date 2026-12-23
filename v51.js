@@ -25,6 +25,17 @@
     hookInterior(PE, THREE, castle);
     hookGarden(PE, THREE);
     PE.v51fade = () => fadeView(PE, THREE);
+    PE.v51resetFade = () => {
+      let cleared = 0;
+      viewStore.forEach((_, mesh) => {
+        if (mesh && mesh.userData && mesh.userData.v51fade) {
+          recall(mesh);
+          cleared++;
+        }
+      });
+      viewStore.clear();
+      return cleared;
+    };
     window.__GAME_VERSION__ = "v6.2";
     try { PE.version = "v6.2"; } catch (e) { /* version may be a getter */ }
   }
