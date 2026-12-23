@@ -1,10 +1,18 @@
-/* Princess Explorer — Shared Stylized WebGL2 Prop Kit (JOH-49).
+/* Princess Explorer — Shared Stylized WebGL2 Prop Kit (JOH-49, hardened in JOH-67).
  * Complements pe-colonial-props.js (createBatch/mergeBatch) with:
- * - cBox(w, h, d, bevel): analytical 45-degree chamfered box (44 tris, watertight, exact outward normals)
- * - PALETTE: warm, bright storybook vertex-colored low-poly colors
- * - addLiner(...): inward-facing 5-wall #2c2219 recessed backing liner for doorways/niches/troughs
- * - mergeStatic(...): static mesh merger into one vertex-colored flat-shaded MeshLambertMaterial (~+0 draws)
- * Strictly WebGL2 (NO WebGPU). Zero side effects on load; attaches to window.PrincessExplorer.propKit.
+ * - cBox(w, h, d, bevel, opts): analytical 45-degree chamfered box (44 tris, watertight, exact outward normals)
+ *   - Default bevel scales with thickness: Math.min(MIN_BEVEL, 0.15 * minDim)
+ *   - Rejects/clamps non-positive or non-finite dimensions with console.warn (zero NaN normals)
+ *   - Clears geometry groups on the bevel=0 fallback
+ * - PALETTE: deep-frozen warm, bright storybook vertex-colored low-poly colors
+ * - boxProjectUV(geo, scale): optional dominant-axis box-projected UV helper for textured materials
+ * - addLiner(...): inward-facing 5-wall #2c2219 recessed backing liner with openFace validation + inset
+ * - mergeStatic(meshes, name, opts): defaults to useWorldMatrix: true; skips InstancedMesh,
+ *   flips winding on negative-determinant transforms, multiplies existing vertex colors,
+ *   handles material arrays, preserves/emits UVs for mapped materials, records userData.sources,
+ *   never disposes shared geometries, and safely warns/no-ops on empty input.
+ * - dispose(): disposes cached shared Lambert material and resets the reference.
+ * Strictly WebGL2 (NO WebGPU). Zero side effects on load; deep-frozen window.PrincessExplorer.propKit.
  */
 (function () {
   "use strict";
@@ -12,8 +20,24 @@
   var PE = window.PrincessExplorer || (window.PrincessExplorer = {});
 
   var MIN_BEVEL = 0.025;
+  var DEFAULT_LINER_INSET = 0.002;
+  var LINER_FACES = ["+x", "-x", "+y", "-y", "+z", "-z"];
 
-  var PALETTE = Object.freeze({
+  function deepFreeze(obj) {
+    if (!obj || (typeof obj !== "object" && typeof obj !== "function")) return obj;
+    if (Object.isFrozen(obj)) return obj;
+    Object.freeze(obj);
+    var keys = Object.getOwnPropertyNames(obj);
+    for (var i = 0; i < keys.length; i++) {
+      var val = obj[keys[i]];
+      if (val && (typeof val === "object" || typeof val === "function")) {
+        deepFreeze(val);
+      }
+    }
+    return obj;
+  }
+
+  var PALETTE = deepFreeze({
     wood: 0xb87b47,
     woodLight: 0xd6a168,
     woodDark: 0x7c4d2b,
@@ -36,20 +60,46 @@
     return (PE && PE.gfx43 && PE.gfx43.THREE) || window.THREE || null;
   }
 
-  function clampBevel(w, h, d, bevel) {
-    var b = bevel == null ? MIN_BEVEL : Math.max(0, Number(bevel) || 0);
-    if (b === 0) return 0;
-    return Math.min(b, w * 0.45, h * 0.45, d * 0.45);
+  function warn(msg) {
+    if (typeof console !== "undefined" && console && typeof console.warn === "function") {
+      console.warn(msg);
+    }
   }
 
-  /* Append a CCW outward-facing quad (a,b,c,d) as 2 non-indexed triangles with exact flat normal. */
+  function sanitizeDim(val, label) {
+    var n = Number(val);
+    if (!Number.isFinite(n) || n <= 0) {
+      warn("propKit.cBox: non-positive or non-finite " + label + " (" + val + "), clamped to 0.001");
+      return 0.001;
+    }
+    return Math.max(0.001, n);
+  }
+
+  function clampBevel(w, h, d, bevel) {
+    var minDim = Math.min(w, h, d);
+    if (bevel == null) {
+      return Math.min(MIN_BEVEL, 0.15 * minDim);
+    }
+    var n = Number(bevel);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(n, w * 0.45, h * 0.45, d * 0.45);
+  }
+
+  function isValidOpenFace(face) {
+    return LINER_FACES.indexOf(face) !== -1;
+  }
+
+  /* Append a CCW outward-facing triangle (a,b,c) with exact flat normal.
+   * Silently skips zero-area degenerate triangles to avoid NaN normals.
+   */
   function pushTri(pos, norm, a, b, c) {
     var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     var vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     var nx = uy * vz - uz * vy;
     var ny = uz * vx - ux * vz;
     var nz = ux * vy - uy * vx;
-    var len = Math.hypot(nx, ny, nz) || 1;
+    var len = Math.hypot(nx, ny, nz);
+    if (!Number.isFinite(len) || len < 1e-12) return;
     nx /= len; ny /= len; nz /= len;
     // Flip winding if normal points inward relative to origin-centered centroid
     var cx = (a[0] + b[0] + c[0]) / 3;
@@ -68,21 +118,77 @@
     pushTri(pos, norm, a, c, d);
   }
 
+  /* Dominant-axis box-projected UVs from vertex positions and normals.
+   * Mutates/sets the geometry's "uv" attribute and returns geo.
+   */
+  function boxProjectUV(geo, scale) {
+    var THREE = getTHREE();
+    if (!THREE) throw new Error("propKit.boxProjectUV: THREE is not available");
+    if (!geo || !geo.getAttribute) return geo;
+    var pAttr = geo.getAttribute("position");
+    if (!pAttr || pAttr.count === 0) return geo;
+    var nAttr = geo.getAttribute("normal");
+    if (!nAttr) {
+      if (typeof geo.computeVertexNormals === "function") geo.computeVertexNormals();
+      nAttr = geo.getAttribute("normal");
+    }
+    var s = Number(scale);
+    if (!Number.isFinite(s) || s === 0) s = 1;
+    var uvs = new Float32Array(pAttr.count * 2);
+    for (var i = 0; i < pAttr.count; i++) {
+      var px = pAttr.getX(i), py = pAttr.getY(i), pz = pAttr.getZ(i);
+      var nx = nAttr ? Math.abs(nAttr.getX(i)) : 0;
+      var ny = nAttr ? Math.abs(nAttr.getY(i)) : 0;
+      var nz = nAttr ? Math.abs(nAttr.getZ(i)) : 1;
+      var u, v;
+      if (ny >= nx && ny >= nz) {
+        u = px * s; v = pz * s;
+      } else if (nx >= ny && nx >= nz) {
+        u = pz * s; v = py * s;
+      } else {
+        u = px * s; v = py * s;
+      }
+      uvs[i * 2] = u;
+      uvs[i * 2 + 1] = v;
+    }
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    return geo;
+  }
+
+  function clearGeoGroups(geo) {
+    if (!geo) return;
+    if (typeof geo.clearGroups === "function") {
+      geo.clearGroups();
+    } else if (Array.isArray(geo.groups)) {
+      geo.groups.length = 0;
+    }
+  }
+
   /* Analytical 45-degree chamfered box centered at origin:
    * 6 main faces (12 tris) + 12 edge bevels (24 tris) + 8 corner tris (8 tris) = 44 tris total.
    * Watertight closed solid with exact bounding box [-w/2, w/2] x [-h/2, h/2] x [-d/2, d/2].
+   * opts: { boxUV?: boolean, uv?: boolean, uvScale?: number }
    */
-  function cBox(w, h, d, bevel) {
+  function cBox(w, h, d, bevel, opts) {
     var THREE = getTHREE();
     if (!THREE) throw new Error("propKit.cBox: THREE is not available");
-    var bw = Math.max(0.001, Number(w) || 0.1);
-    var bh = Math.max(0.001, Number(h) || 0.1);
-    var bd = Math.max(0.001, Number(d) || 0.1);
+    var bw = sanitizeDim(w, "width");
+    var bh = sanitizeDim(h, "height");
+    var bd = sanitizeDim(d, "depth");
     var b = clampBevel(bw, bh, bd, bevel);
+    var wantUV = !!(opts && (opts.boxUV || opts.uv));
+    var uvScale = (opts && opts.uvScale != null) ? opts.uvScale : 1;
+
     if (b <= 0) {
       var plain = new THREE.BoxGeometry(bw, bh, bd);
       var nonIdx = plain.index ? plain.toNonIndexed() : plain;
       if (nonIdx !== plain) plain.dispose();
+      clearGeoGroups(nonIdx);
+      if (wantUV && (!nonIdx.getAttribute("uv") || (opts && opts.boxUV))) {
+        boxProjectUV(nonIdx, uvScale);
+      }
+      if (typeof nonIdx.computeBoundingBox === "function") nonIdx.computeBoundingBox();
+      if (typeof nonIdx.computeBoundingSphere === "function") nonIdx.computeBoundingSphere();
       return nonIdx;
     }
 
@@ -135,25 +241,138 @@
     var geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(norm, 3));
+    if (wantUV) boxProjectUV(geo, uvScale);
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
     return geo;
   }
 
-  function createBatch() {
-    return { pos: [], norm: [], col: [] };
+  function createBatch(opts) {
+    var batch = { pos: [], norm: [], col: [] };
+    if (opts && (opts.uv || opts.boxUV)) batch.uv = [];
+    return batch;
   }
 
-  function pushGeo(batch, geo, hex, x, y, z, rx, ry, rz, sx, sy, sz) {
+  function buildVertexColorTable(geo, material, defaultHex) {
     var THREE = getTHREE();
+    var pCount = geo.getAttribute("position").count;
+    var hasGroups = Array.isArray(material) && Array.isArray(geo.groups) && geo.groups.length > 0;
+    if (!hasGroups) {
+      var hex = (material && !Array.isArray(material) && material.color && material.color.getHex)
+        ? material.color.getHex()
+        : (defaultHex == null ? PALETTE.stone : defaultHex);
+      return { single: new THREE.Color(hex), byVertex: null };
+    }
+    var byVertex = new Array(pCount);
+    var fallback = new THREE.Color(defaultHex == null ? PALETTE.stone : defaultHex);
+    for (var v = 0; v < pCount; v++) byVertex[v] = fallback;
+    for (var g = 0; g < geo.groups.length; g++) {
+      var grp = geo.groups[g];
+      var mat = material[grp.materialIndex];
+      var gColor = (mat && mat.color && mat.color.getHex)
+        ? new THREE.Color(mat.color.getHex())
+        : fallback;
+      var end = Math.min(pCount, grp.start + grp.count);
+      for (var i = Math.max(0, grp.start); i < end; i++) {
+        byVertex[i] = gColor;
+      }
+    }
+    return { single: fallback, byVertex: byVertex };
+  }
+
+  function pushGeoMatrix(batch, geo, hex, m4, opts) {
+    var THREE = getTHREE();
+    if (!geo || !geo.getAttribute) return 0;
+    var rawPos = geo.getAttribute("position");
+    if (!rawPos || rawPos.count === 0) return 0;
+
+    var disposeInput = !opts || opts.disposeInput !== false;
     var nonIdx = geo.index ? geo.toNonIndexed() : geo;
     var pAttr = nonIdx.getAttribute("position");
     var nAttr = nonIdx.getAttribute("normal");
     if (!nAttr) {
-      nonIdx.computeVertexNormals();
+      if (typeof nonIdx.computeVertexNormals === "function") nonIdx.computeVertexNormals();
       nAttr = nonIdx.getAttribute("normal");
     }
+    var cAttr = nonIdx.getAttribute("color");
+    var wantUV = !!(opts && (opts.uv || opts.boxUV)) || !!batch.uv;
+    var uvScale = (opts && opts.uvScale != null) ? opts.uvScale : 1;
+    var uvAttr = nonIdx.getAttribute("uv");
+    var needsProjectedUV = wantUV && ((opts && opts.boxUV) || !uvAttr);
+    var tempUvGeo = null;
+    if (needsProjectedUV) {
+      // Compute box-projected UVs on a scratch object so we don't mutate caller-owned shared geometry
+      var srcForUv = (nonIdx === geo && !disposeInput) ? nonIdx.clone() : nonIdx;
+      boxProjectUV(srcForUv, uvScale);
+      uvAttr = srcForUv.getAttribute("uv");
+      if (srcForUv !== nonIdx) tempUvGeo = srcForUv;
+    }
 
+    if (wantUV && !batch.uv) {
+      // Backfill earlier vertices with (0, 0) if this batch just became UV-enabled
+      var existingVerts = batch.pos.length / 3;
+      batch.uv = [];
+      for (var z = 0; z < existingVerts; z++) batch.uv.push(0, 0);
+    }
+
+    var matOrArr = opts && opts.material;
+    var colorLookup = buildVertexColorTable(nonIdx, matOrArr, hex);
+    var singleColor = colorLookup.single;
+    var byVertex = colorLookup.byVertex;
+
+    var det = (m4 && typeof m4.determinant === "function") ? m4.determinant() : 1;
+    var flipWinding = det < 0;
+    var nMat = new THREE.Matrix3().getNormalMatrix(m4);
+
+    var v = new THREE.Vector3();
+    var vn = new THREE.Vector3();
+    var triVerts = [0, 0, 0];
+    var pushedVerts = 0;
+
+    for (var i = 0; i + 2 < pAttr.count; i += 3) {
+      triVerts[0] = i;
+      triVerts[1] = flipWinding ? i + 2 : i + 1;
+      triVerts[2] = flipWinding ? i + 1 : i + 2;
+      for (var k = 0; k < 3; k++) {
+        var idx = triVerts[k];
+        v.fromBufferAttribute(pAttr, idx).applyMatrix4(m4);
+        if (nAttr) {
+          vn.fromBufferAttribute(nAttr, idx).applyMatrix3(nMat);
+          var nLen = vn.length();
+          if (Number.isFinite(nLen) && nLen > 1e-12) vn.divideScalar(nLen);
+          else vn.set(0, 1, 0);
+        } else {
+          vn.set(0, 1, 0);
+        }
+        batch.pos.push(v.x, v.y, v.z);
+        batch.norm.push(vn.x, vn.y, vn.z);
+
+        var baseC = byVertex ? byVertex[idx] : singleColor;
+        if (cAttr) {
+          batch.col.push(
+            cAttr.getX(idx) * baseC.r,
+            cAttr.getY(idx) * baseC.g,
+            cAttr.getZ(idx) * baseC.b
+          );
+        } else {
+          batch.col.push(baseC.r, baseC.g, baseC.b);
+        }
+        if (batch.uv) {
+          if (uvAttr) batch.uv.push(uvAttr.getX(idx), uvAttr.getY(idx));
+          else batch.uv.push(0, 0);
+        }
+        pushedVerts++;
+      }
+    }
+
+    if (tempUvGeo) tempUvGeo.dispose();
+    if (nonIdx !== geo && typeof nonIdx.dispose === "function") nonIdx.dispose();
+    if (disposeInput && typeof geo.dispose === "function") geo.dispose();
+    return pushedVerts / 3;
+  }
+
+  function pushGeo(batch, geo, hex, x, y, z, rx, ry, rz, sx, sy, sz, opts) {
+    var THREE = getTHREE();
     var m4 = new THREE.Matrix4();
     var q = new THREE.Quaternion();
     if (rx || ry || rz) {
@@ -161,57 +380,79 @@
     }
     var sc = new THREE.Vector3(sx == null ? 1 : sx, sy == null ? 1 : sy, sz == null ? 1 : sz);
     m4.compose(new THREE.Vector3(x || 0, y || 0, z || 0), q, sc);
-    var nMat = new THREE.Matrix3().getNormalMatrix(m4);
-
-    var c = new THREE.Color(hex == null ? PALETTE.stone : hex);
-    var v = new THREE.Vector3();
-    var vn = new THREE.Vector3();
-
-    for (var i = 0; i < pAttr.count; i++) {
-      v.fromBufferAttribute(pAttr, i).applyMatrix4(m4);
-      vn.fromBufferAttribute(nAttr, i).applyMatrix3(nMat).normalize();
-      batch.pos.push(v.x, v.y, v.z);
-      batch.norm.push(vn.x, vn.y, vn.z);
-      batch.col.push(c.r, c.g, c.b);
-    }
-    if (nonIdx !== geo) nonIdx.dispose();
-    geo.dispose();
+    return pushGeoMatrix(batch, geo, hex, m4, opts);
   }
 
   function mergeBatch(dst, src, x, y, z, rotY) {
     var c = Math.cos(rotY || 0);
     var s = Math.sin(rotY || 0);
     var ox = x || 0, oy = y || 0, oz = z || 0;
+    var hasSrcUV = !!(src.uv && src.uv.length === (src.pos.length / 3) * 2);
+    if (hasSrcUV && !dst.uv) {
+      var dstVerts = dst.pos.length / 3;
+      dst.uv = [];
+      for (var z0 = 0; z0 < dstVerts; z0++) dst.uv.push(0, 0);
+    }
     for (var i = 0; i < src.pos.length; i += 3) {
       var px = src.pos[i], py = src.pos[i + 1], pz = src.pos[i + 2];
       dst.pos.push(px * c + pz * s + ox, py + oy, -px * s + pz * c + oz);
       var nx = src.norm[i], ny = src.norm[i + 1], nz = src.norm[i + 2];
       dst.norm.push(nx * c + nz * s, ny, -nx * s + nz * c);
       dst.col.push(src.col[i], src.col[i + 1], src.col[i + 2]);
+      if (dst.uv) {
+        var uvIdx = (i / 3) * 2;
+        if (hasSrcUV) dst.uv.push(src.uv[uvIdx], src.uv[uvIdx + 1]);
+        else dst.uv.push(0, 0);
+      }
     }
   }
 
-  function addCBox(batch, w, h, d, bevel, x, y, z, hex, rx, ry, rz) {
-    pushGeo(batch, cBox(w, h, d, bevel), hex, x, y, z, rx, ry, rz);
+  function addCBox(batch, w, h, d, bevel, x, y, z, hex, rx, ry, rz, opts) {
+    var geo = cBox(w, h, d, bevel, opts);
+    return pushGeo(batch, geo, hex, x, y, z, rx, ry, rz, 1, 1, 1, opts);
   }
 
   /* Add a 5-wall #2c2219 recessed backing liner so hollowed openings (doorways, niches,
    * cart troughs, wells) read reliably dark from every 3/4 gameplay angle.
    * openFace: "+z" | "-z" | "+x" | "-x" | "+y" | "-y" (default "+y" for open troughs/wells).
+   * inset: slight inward shrink (default 0.002) to prevent z-fighting with surrounding frames.
    */
-  function addLiner(batch, w, h, d, x, y, z, openFace, wallThick, hex) {
+  function addLiner(batch, w, h, d, x, y, z, openFace, wallThick, hex, inset) {
     var THREE = getTHREE();
     var ox = x || 0, oy = y || 0, oz = z || 0;
-    var open = openFace || "+y";
+    var open;
+    if (openFace == null || openFace === "") {
+      open = "+y";
+    } else if (isValidOpenFace(openFace)) {
+      open = openFace;
+    } else {
+      warn('propKit.addLiner: unknown openFace "' + openFace + '", defaulting to "+y"');
+      open = "+y";
+    }
+    var lw = sanitizeDim(w, "liner width");
+    var lh = sanitizeDim(h, "liner height");
+    var ld = sanitizeDim(d, "liner depth");
+    var ins = inset == null ? DEFAULT_LINER_INSET : Math.max(0, Number(inset) || 0);
+    // Inset slightly on closed axes so liner faces never sit coplanar with outer frames
+    var maxInsX = Math.max(0, (lw - 0.002) * 0.5);
+    var maxInsY = Math.max(0, (lh - 0.002) * 0.5);
+    var maxInsZ = Math.max(0, (ld - 0.002) * 0.5);
+    var ix = Math.min(ins, maxInsX);
+    var iy = Math.min(ins, maxInsY);
+    var iz = Math.min(ins, maxInsZ);
+
+    var iw = lw - (open === "+x" || open === "-x" ? ix : ix * 2);
+    var ih = lh - (open === "+y" || open === "-y" ? iy : iy * 2);
+    var id = ld - (open === "+z" || open === "-z" ? iz : iz * 2);
     var t = Math.max(0.01, wallThick == null ? 0.025 : wallThick);
     var col = hex == null ? PALETTE.liner : hex;
-    var hw = w * 0.5, hh = h * 0.5, hd = d * 0.5;
-    if (open !== "+x") pushGeo(batch, new THREE.BoxGeometry(t, h, d), col, ox + hw - t * 0.5, oy, oz);
-    if (open !== "-x") pushGeo(batch, new THREE.BoxGeometry(t, h, d), col, ox - hw + t * 0.5, oy, oz);
-    if (open !== "+y") pushGeo(batch, new THREE.BoxGeometry(w, t, d), col, ox, oy + hh - t * 0.5, oz);
-    if (open !== "-y") pushGeo(batch, new THREE.BoxGeometry(w, t, d), col, ox, oy - hh + t * 0.5, oz);
-    if (open !== "+z") pushGeo(batch, new THREE.BoxGeometry(w, h, t), col, ox, oy, oz + hd - t * 0.5);
-    if (open !== "-z") pushGeo(batch, new THREE.BoxGeometry(w, h, t), col, ox, oy, oz - hd + t * 0.5);
+    var hw = iw * 0.5, hh = ih * 0.5, hd = id * 0.5;
+    if (open !== "+x") pushGeo(batch, new THREE.BoxGeometry(Math.min(t, iw), ih, id), col, ox + hw - Math.min(t, iw) * 0.5, oy, oz);
+    if (open !== "-x") pushGeo(batch, new THREE.BoxGeometry(Math.min(t, iw), ih, id), col, ox - hw + Math.min(t, iw) * 0.5, oy, oz);
+    if (open !== "+y") pushGeo(batch, new THREE.BoxGeometry(iw, Math.min(t, ih), id), col, ox, oy + hh - Math.min(t, ih) * 0.5, oz);
+    if (open !== "-y") pushGeo(batch, new THREE.BoxGeometry(iw, Math.min(t, ih), id), col, ox, oy - hh + Math.min(t, ih) * 0.5, oz);
+    if (open !== "+z") pushGeo(batch, new THREE.BoxGeometry(iw, ih, Math.min(t, id)), col, ox, oy, oz + hd - Math.min(t, id) * 0.5);
+    if (open !== "-z") pushGeo(batch, new THREE.BoxGeometry(iw, ih, Math.min(t, id)), col, ox, oy, oz - hd + Math.min(t, id) * 0.5);
   }
 
   function lambertMaterial(opts) {
@@ -235,6 +476,13 @@
     return m;
   }
 
+  function dispose() {
+    if (sharedLambert && typeof sharedLambert.dispose === "function") {
+      sharedLambert.dispose();
+    }
+    sharedLambert = null;
+  }
+
   function batchToMesh(batch, material, name, opts) {
     var THREE = getTHREE();
     if (!batch || !batch.pos.length) return null;
@@ -242,6 +490,9 @@
     geo.setAttribute("position", new THREE.Float32BufferAttribute(batch.pos, 3));
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(batch.norm, 3));
     geo.setAttribute("color", new THREE.Float32BufferAttribute(batch.col, 3));
+    if (batch.uv && batch.uv.length === (batch.pos.length / 3) * 2) {
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(batch.uv, 2));
+    }
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
     var m = material || lambertMaterial();
@@ -250,52 +501,150 @@
     if (opts && opts.frustumCulled != null) mesh.frustumCulled = opts.frustumCulled;
     if (opts && opts.castShadow != null) mesh.castShadow = opts.castShadow;
     if (opts && opts.receiveShadow != null) mesh.receiveShadow = opts.receiveShadow;
+    if (opts && Array.isArray(opts.sources)) {
+      mesh.userData = mesh.userData || {};
+      mesh.userData.sources = opts.sources;
+    }
     return mesh;
   }
 
-  /* Merge an array of static THREE.Mesh instances into a single vertex-colored flat-shaded mesh.
-   * Preserves each mesh's material.color and local/matrix transforms; skips null/non-geometry items.
-   */
-  function mergeStatic(meshes, name, opts) {
-    var batch = createBatch();
-    var list = Array.isArray(meshes) ? meshes : [];
-    var disposeSources = !opts || opts.disposeSources !== false;
-    var useWorld = !!(opts && opts.useWorldMatrix);
-    for (var i = 0; i < list.length; i++) {
-      var item = list[i];
-      if (!item || !item.geometry) continue;
-      var hex = (item.material && item.material.color && item.material.color.getHex)
-        ? item.material.color.getHex()
-        : PALETTE.stone;
-      var srcGeo = item.geometry.clone();
-      if (useWorld) {
-        if (item.updateWorldMatrix) item.updateWorldMatrix(true, false);
-        if (item.matrixWorld) srcGeo.applyMatrix4(item.matrixWorld);
-        pushGeo(batch, srcGeo, hex, 0, 0, 0);
-      } else {
-        var p = item.position || { x: 0, y: 0, z: 0 };
-        var r = item.rotation || { x: 0, y: 0, z: 0 };
-        var s = item.scale || { x: 1, y: 1, z: 1 };
-        pushGeo(batch, srcGeo, hex, p.x, p.y, p.z, r.x, r.y, r.z, s.x, s.y, s.z);
+  function hasTexturedMaterial(mat) {
+    if (!mat) return false;
+    if (Array.isArray(mat)) {
+      for (var i = 0; i < mat.length; i++) {
+        if (mat[i] && mat[i].map) return true;
       }
-      if (disposeSources && item.geometry && item.geometry.dispose) {
-        item.geometry.dispose();
-      }
+      return false;
     }
-    return batchToMesh(batch, opts && opts.material, name, opts);
+    return !!mat.map;
   }
 
-  PE.propKit = {
+  function isSharedGeometry(geo, refCounts) {
+    if (!geo) return true;
+    if (geo.userData && geo.userData.shared) return true;
+    for (var i = 0; i < refCounts.length; i++) {
+      if (refCounts[i].geo === geo && refCounts[i].count > 1) return true;
+    }
+    return false;
+  }
+
+  /* Merge an array of static THREE.Mesh instances into a single vertex-colored flat-shaded mesh.
+   * Defaults to useWorldMatrix: true so child meshes inside Groups preserve parent transforms.
+   * Eligibility: skips null, InstancedMesh, and meshes lacking BufferGeometry position attributes.
+   * Multiplies existing vertex colors, handles material arrays, flips winding on negative
+   * determinant transforms, emits/preserves UVs for mapped materials, records userData.sources,
+   * never disposes shared geometries, and warns/no-ops on empty input.
+   */
+  function mergeStatic(meshes, name, opts) {
+    var THREE = getTHREE();
+    var list = Array.isArray(meshes) ? meshes : [];
+    if (list.length === 0) {
+      warn("propKit.mergeStatic: empty input array" + (name ? " (" + name + ")" : "") + ", returning null");
+      return null;
+    }
+
+    var disposeSources = !opts || opts.disposeSources !== false;
+    var useWorld = !opts || opts.useWorldMatrix !== false;
+    var wantBoxUV = !!(opts && opts.boxUV);
+    var wantUV = wantBoxUV || !!(opts && opts.uv) || hasTexturedMaterial(opts && opts.material);
+
+    // Filter eligible meshes and count geometry references so shared geometries are never disposed
+    var eligible = [];
+    var refCounts = [];
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (!item || item.isInstancedMesh || !item.geometry || !item.geometry.getAttribute) continue;
+      var posAttr = item.geometry.getAttribute("position");
+      if (!posAttr || posAttr.count === 0) continue;
+      eligible.push(item);
+      if (hasTexturedMaterial(item.material)) wantUV = true;
+      var found = false;
+      for (var r = 0; r < refCounts.length; r++) {
+        if (refCounts[r].geo === item.geometry) {
+          refCounts[r].count++;
+          found = true;
+          break;
+        }
+      }
+      if (!found) refCounts.push({ geo: item.geometry, count: 1 });
+    }
+
+    if (eligible.length === 0) {
+      warn("propKit.mergeStatic: no eligible static meshes" + (name ? " (" + name + ")" : "") + ", returning null");
+      return null;
+    }
+
+    var batch = createBatch({ uv: wantUV });
+    var sources = [];
+    var m4 = new THREE.Matrix4();
+    var q = new THREE.Quaternion();
+    var disposedSet = [];
+
+    for (var j = 0; j < eligible.length; j++) {
+      var m = eligible[j];
+      if (useWorld) {
+        if (typeof m.updateWorldMatrix === "function") m.updateWorldMatrix(true, false);
+        if (m.matrixWorld) {
+          m4.copy(m.matrixWorld);
+        } else {
+          var wp = m.position || { x: 0, y: 0, z: 0 };
+          var wr = m.rotation || { x: 0, y: 0, z: 0 };
+          var ws = m.scale || { x: 1, y: 1, z: 1 };
+          q.setFromEuler(new THREE.Euler(wr.x || 0, wr.y || 0, wr.z || 0, "XYZ"));
+          m4.compose(new THREE.Vector3(wp.x || 0, wp.y || 0, wp.z || 0), q, new THREE.Vector3(ws.x == null ? 1 : ws.x, ws.y == null ? 1 : ws.y, ws.z == null ? 1 : ws.z));
+        }
+      } else {
+        var lp = m.position || { x: 0, y: 0, z: 0 };
+        var lr = m.rotation || { x: 0, y: 0, z: 0 };
+        var ls = m.scale || { x: 1, y: 1, z: 1 };
+        q.setFromEuler(new THREE.Euler(lr.x || 0, lr.y || 0, lr.z || 0, "XYZ"));
+        m4.compose(new THREE.Vector3(lp.x || 0, lp.y || 0, lp.z || 0), q, new THREE.Vector3(ls.x == null ? 1 : ls.x, ls.y == null ? 1 : ls.y, ls.z == null ? 1 : ls.z));
+      }
+
+      var tris = pushGeoMatrix(batch, m.geometry, PALETTE.stone, m4, {
+        material: m.material,
+        disposeInput: false,
+        uv: wantUV,
+        boxUV: wantBoxUV,
+        uvScale: opts && opts.uvScale
+      });
+      sources.push({
+        name: m.name || "",
+        uuid: m.uuid || "",
+        triangles: tris
+      });
+
+      if (disposeSources && typeof m.geometry.dispose === "function" && !isSharedGeometry(m.geometry, refCounts)) {
+        if (disposedSet.indexOf(m.geometry) === -1) {
+          m.geometry.dispose();
+          disposedSet.push(m.geometry);
+        }
+      }
+    }
+
+    var meshOpts = { sources: sources };
+    if (opts) {
+      if (opts.frustumCulled != null) meshOpts.frustumCulled = opts.frustumCulled;
+      if (opts.castShadow != null) meshOpts.castShadow = opts.castShadow;
+      if (opts.receiveShadow != null) meshOpts.receiveShadow = opts.receiveShadow;
+    }
+    return batchToMesh(batch, opts && opts.material, name, meshOpts);
+  }
+
+  PE.propKit = deepFreeze({
     MIN_BEVEL: MIN_BEVEL,
+    LINER_FACES: LINER_FACES,
     PALETTE: PALETTE,
     cBox: cBox,
+    boxProjectUV: boxProjectUV,
     createBatch: createBatch,
     pushGeo: pushGeo,
     mergeBatch: mergeBatch,
     addCBox: addCBox,
     addLiner: addLiner,
     lambertMaterial: lambertMaterial,
+    dispose: dispose,
     batchToMesh: batchToMesh,
     mergeStatic: mergeStatic
-  };
+  });
 })();
