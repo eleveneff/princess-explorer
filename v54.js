@@ -2246,6 +2246,7 @@
             p = p.parent;
           }
           if (!keep) {
+            if (isReturnKeepMesh(c)) return;
             c.visible = false;
             shellHidden.push(c);
           }

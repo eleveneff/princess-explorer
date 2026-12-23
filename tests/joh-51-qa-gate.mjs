@@ -6,8 +6,9 @@
  * Keeps existing tests/ and specs/ untouched.
  *
  * Checks (ALL asserted, never skipped on null/empty):
- *   1. WebGL2 budget guard: <= 400 draws on home-boot, <= 650 draws on return paths
- *      (live c776c62 baseline: home-boot 348, returns 403-607), <= 1,000,000 tris
+ *   1. WebGL2 budget guard: <= 650 draws on home-boot, <= 650 draws on return paths
+ *      (JOH-69: home-boot now shows the fountains/moat props, so it matches post-return home;
+ *      live JOH-69 fresh-boot baseline 454-471 draws; optimization goal stays <= 400), <= 1,000,000 tris
  *   2. 5 return paths (fail loudly if any hook is missing):
  *        cove, cove-walkback (>4 m walk + back), blossomvale-seq,
  *        frostmere, blossomvale-fresh
@@ -64,8 +65,10 @@ const getArg = (prefix, fallback = "") => {
 
 const EXPLICIT_URL = getArg("--url=", "");
 const VIEWPORT = { width: 1194, height: 834, deviceScaleFactor: 0.75 };
-// Live c776c62 baseline: home-boot 348 draws; return paths 403 (blossomvale-fresh) to 607 (cove-walkback).
-const BUDGET = { maxDraws: 400, maxReturnDraws: 650, maxTris: 1_000_000 };
+// Live c776c62 baseline: home-boot 348 draws (props hidden, JOH-69); return paths 403 (blossomvale-fresh) to 607 (cove-walkback).
+// JOH-69: home-boot ceiling raised 400 -> 650 to match post-return home (John approved 2026-12-23).
+// Live JOH-69 fresh-boot baseline is 454-471 draws; the optimization goal remains <= 400 (instancing/merging, never re-hiding props).
+const BUDGET = { maxDraws: 650, maxReturnDraws: 650, maxTris: 1_000_000 };
 const EAST_FOUNTAIN = { x: 6.1, z: 5.9, minClearance: 1.48 };
 const EXPECTED = {
   lily: "16/16/16",
@@ -75,8 +78,7 @@ const EXPECTED = {
   fountainBodies: 2
 };
 const SETTLE_TIMEOUT_MS = 10_000;
-// Known live bugs on c776c62, tracked separately; downgraded to warnings only where noted below.
-const KNOWN_BOOT_FOUNTAIN_BUG = "JOH-69"; // courtyard fountains and moat lilies/lotus/ducks hidden on fresh home boot
+// Known live bug on 08b350f, tracked separately; downgraded to warning only where noted below.
 const KNOWN_REPEAT_FADE_BUG = "JOH-70"; // repeat Cove entry skips the #v56-fade opaque frame
 
 const GOLDEN_STABILIZATION_DOCS = `
@@ -577,7 +579,7 @@ async function auditHomeState(page, label) {
   }, { label, east: EAST_FOUNTAIN });
 }
 
-function assertSnapshot(snap, { requireClearance = true, allowHiddenBootFountains = false } = {}) {
+function assertSnapshot(snap, { requireClearance = true } = {}) {
   const tag = snap.label;
   if (requireClearance) {
     assert.ok(
@@ -591,14 +593,8 @@ function assertSnapshot(snap, { requireClearance = true, allowHiddenBootFountain
   assert.ok(snap.fountainWaters.length > 0, `${tag}: v34-fountain-water list must be non-empty`);
   assert.ok(snap.fountainSpouts.length > 0, `${tag}: v34-fountain-spout list must be non-empty`);
 
-  // home-boot only (JOH-69): a hidden courtyard fountain is a known live bug on c776c62; warn instead of failing.
-  const bootFountainKnownBug = allowHiddenBootFountains && tag === "home-boot";
   for (const b of snap.fountainBodies) {
-    if (bootFountainKnownBug && b.visible === false) {
-      console.warn(`[KNOWN-LIVE-BUG ${KNOWN_BOOT_FOUNTAIN_BUG}] ${tag}: courtyard fountain body visible=false on fresh home boot (hidden until first kingdom return on live c776c62)`);
-    } else {
-      assert.equal(b.visible, true, `${tag}: fountain body must be visible`);
-    }
+    assert.equal(b.visible, true, `${tag}: fountain body must be visible`);
     assert.equal(b.opacity, 1, `${tag}: fountain body opacity must be 1 (got ${b.opacity})`);
     assert.equal(b.transparent, false, `${tag}: fountain body transparent must be false`);
     assert.equal(b.depthWrite, true, `${tag}: fountain body depthWrite must be true`);
@@ -621,34 +617,16 @@ function assertSnapshot(snap, { requireClearance = true, allowHiddenBootFountain
   }
 
   // Exact moat counts (v54.js:2100-2105)
-  // home-boot only (JOH-69): the same fresh-boot hidden-props live bug leaves moat lilies/lotus/ducks at
-  // visible 0; warn only for that exact pattern on home-boot. Every return path stays strict.
-  const bootMoatCount = (actual, hiddenPattern, expected, msg) => {
-    if (bootFountainKnownBug && tag === "home-boot" && actual === hiddenPattern && actual !== expected) {
-      console.warn(`[KNOWN-LIVE-BUG ${KNOWN_BOOT_FOUNTAIN_BUG}] ${msg} (fresh-boot hidden moat props, hidden until first kingdom return on live c776c62)`);
-      return;
-    }
-    assert.equal(actual, expected, msg);
-  };
-  bootMoatCount(snap.counts.lily, "0/0/16", EXPECTED.lily, `${tag}: lily count ${snap.counts.lily} !== ${EXPECTED.lily}`);
-  bootMoatCount(snap.counts.lotus, "0/0/36", EXPECTED.lotus, `${tag}: lotus count ${snap.counts.lotus} !== ${EXPECTED.lotus}`);
-  bootMoatCount(snap.counts.ducksMoat, "0/0/23", EXPECTED.ducksMoat, `${tag}: v34-moat ducks ${snap.counts.ducksMoat} !== ${EXPECTED.ducksMoat}`);
+  assert.equal(snap.counts.lily, EXPECTED.lily, `${tag}: lily count ${snap.counts.lily} !== ${EXPECTED.lily}`);
+  assert.equal(snap.counts.lotus, EXPECTED.lotus, `${tag}: lotus count ${snap.counts.lotus} !== ${EXPECTED.lotus}`);
+  assert.equal(snap.counts.ducksMoat, EXPECTED.ducksMoat, `${tag}: v34-moat ducks ${snap.counts.ducksMoat} !== ${EXPECTED.ducksMoat}`);
   // Scene-wide ducks count meshes regardless of visibility, so it stays strict on every snapshot (home-boot included).
   assert.equal(snap.counts.ducksSceneWide, EXPECTED.ducksSceneWide, `${tag}: scene-wide ducks ${snap.counts.ducksSceneWide} !== ${EXPECTED.ducksSceneWide}`);
 
   // Box3 overhang / geometry check (must actually inspect fountains and rails)
   assert.ok(snap.box3Checked && snap.box3Checked.fountains >= 2, tag + ": Box3 check inspected " + (snap.box3Checked ? snap.box3Checked.fountains : 0) + " fountains (need 2)");
   assert.ok(snap.box3Checked && snap.box3Checked.rails >= 2, tag + ": Box3 check inspected " + (snap.box3Checked ? snap.box3Checked.rails : 0) + " rail meshes (need drawbridge + portcullis)");
-  let box3Problems = snap.box3Overhang;
-  if (bootFountainKnownBug) {
-    const fountainVis = /^v34-(courtyard-fountain|fountain-water|fountain-spout)$/;
-    const known = box3Problems.filter((p) => fountainVis.test(p.prop || "") && /not effectively visible/.test(p.reason || ""));
-    if (known.length) {
-      console.warn(`[KNOWN-LIVE-BUG ${KNOWN_BOOT_FOUNTAIN_BUG}] ${tag}: Box3 fountain visibility findings downgraded: ${JSON.stringify(known)}`);
-    }
-    box3Problems = box3Problems.filter((p) => !known.includes(p));
-  }
-  assert.equal(box3Problems.length, 0, `${tag}: Box3 collider overhang detected: ${JSON.stringify(box3Problems)}`);
+  assert.equal(snap.box3Overhang.length, 0, `${tag}: Box3 collider overhang detected: ${JSON.stringify(snap.box3Overhang)}`);
 
   // WebGL2 regression budget guard
   const maxDraws = tag === "home-boot" ? BUDGET.maxDraws : BUDGET.maxReturnDraws;
@@ -835,7 +813,7 @@ async function main() {
     const bootWorlds = await page.evaluate(() => ["v55", "v56", "v57"].map((m) => (window.PrincessExplorer[m] && window.PrincessExplorer[m].world ? window.PrincessExplorer[m].world() : "missing")));
     assert.deepEqual(bootWorlds, ["home", "home", "home"], "home-boot: zone worlds " + JSON.stringify(bootWorlds) + " !== all home");
     const bootSnap = await auditHomeState(page, "home-boot");
-    assertSnapshot(bootSnap, { requireClearance: false, allowHiddenBootFountains: true });
+    assertSnapshot(bootSnap, { requireClearance: false });
     rows.push(bootSnap);
 
     // 3. Sequential return paths (4 paths)
