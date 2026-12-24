@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Princess Explorer (no build step; static site)",
   "scripts": {
+    "precheck": "node scripts/precheck.mjs",
     "check": "node tests/clean-tip-check.mjs",
     "check:staging": "node tests/clean-tip-check.mjs --repo https://github.com/eleveneff/princess-explorer-staging --ref main",
     "check:strict": "GOLDEN_STRICT=1 node tests/clean-tip-check.mjs"
