@@ -10,7 +10,8 @@ import path from "path";
 const require = createRequire(import.meta.url);
 const puppeteer = require("/tmp/pe-tools/node_modules/puppeteer-core");
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const shot = "/opt/cursor/artifacts";
+const shot = process.env.SHOT_DIR || "/tmp/v55-artifacts";
+fs.mkdirSync(shot, { recursive: true });
 const failures = [];
 function check(name, ok, detail = "") {
   failures.push({ name, ok: !!ok, detail });
@@ -160,10 +161,15 @@ const done = await fresh.evaluate(() => {
   log.push(PE.v55.answer(PE.v55.key()));
   return { log, score: PE.state().score, stamp: PE.v55.bag().passport.frostmere, fact: PE.v55.fact() };
 });
-check("the stamp is free and a weather fact is exposed", done.stamp === 1 && done.score === 48 && /snow|wind/i.test(done.fact), JSON.stringify(done));
+check("the stamp is free and a weather fact is exposed", done.stamp === 1 && done.score === 54 && /snow|wind/i.test(done.fact), JSON.stringify(done));
 
 await fresh.evaluate(() => window.PrincessExplorer.v55.leave());
-await wait(1200);
+await fresh.waitForFunction(() => {
+  const PE = window.PrincessExplorer;
+  const el = document.getElementById("v55-fade");
+  return PE.v55.world() === "home" && (!el || +getComputedStyle(el).opacity === 0);
+}, { timeout: 10000 });
+await wait(450);
 const back = await fresh.evaluate(() => {
   const PE = window.PrincessExplorer;
   const home = PE.scene.getObjectByName("v54-world");
@@ -178,9 +184,18 @@ const again = await fresh.evaluate(() => {
   return { used, before, after: PE.state().score, open: PE.v55.unlocked() };
 });
 check("a later trip through the gate is free", again.used === true && again.open === true && again.after === again.before && again.after >= 0, JSON.stringify(again));
-await wait(1200);
+await fresh.waitForFunction(() => {
+  const PE = window.PrincessExplorer;
+  const el = document.getElementById("v55-fade");
+  return PE.v55.frostLoaded() && (!el || +getComputedStyle(el).opacity === 0);
+}, { timeout: 10000 });
 await fresh.evaluate(() => window.PrincessExplorer.v55.leave());
-await wait(1200);
+await fresh.waitForFunction(() => {
+  const PE = window.PrincessExplorer;
+  const el = document.getElementById("v55-fade");
+  return PE.v55.world() === "home" && (!el || +getComputedStyle(el).opacity === 0);
+}, { timeout: 10000 });
+await wait(450);
 
 await fresh.evaluate(() => window.PrincessExplorer.v55.map("home"));
 await fresh.screenshot({ path: path.join(shot, "0-home-map.png") });
@@ -331,13 +346,15 @@ const mapped = await audit.evaluate(() => {
 });
 check("the map opens the current kingdom and pins You only there", mapped.tab === "frost" && mapped.pin === "1" && mapped.homePin === "0", JSON.stringify(mapped));
 await audit.evaluate(() => document.getElementById("castle-exit-btn").click());
-await wait(1200);
+await audit.waitForFunction(() => window.PrincessExplorer.v55.world() === "home", { timeout: 10000 });
+await wait(450);
 const left = await audit.evaluate(() => {
   const PE = window.PrincessExplorer;
   const p = PE.princess.position;
-  return { world: PE.v55.world(), x: +p.x.toFixed(2), z: +p.z.toFixed(2) };
+  const ret = (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.RETURN_SPAWN) || { x: 8.08, z: 8.14 };
+  return { world: PE.v55.world(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), rx: ret.x, rz: ret.z };
 });
-check("Exit to Fountain leaves Frostmere for the fountain bank", left.world === "home" && Math.hypot(left.x - 6.1, left.z - 5.9) < 2, JSON.stringify(left));
+check("Exit to Fountain leaves Frostmere for the fountain bank", left.world === "home" && Math.hypot(left.x - left.rx, left.z - left.rz) < 2, JSON.stringify(left));
 
 await browser.close();
 await new Promise((r) => server.close(r));

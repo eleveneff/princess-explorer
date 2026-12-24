@@ -391,6 +391,7 @@
 
   let fallMap = null;
   let fallFoam = null;
+  const poolFoams = [];
   let chainMesh = null;
   let chainLeaf = null;
 
@@ -617,7 +618,8 @@
     }
     const rockMat = new THREE.MeshLambertMaterial({ color: "#cbbba6" });
     const waterMat = new THREE.MeshLambertMaterial({ color: "#7ec8ea", side: THREE.DoubleSide });
-    const sandMat = new THREE.MeshLambertMaterial({ color: "#c4a574", side: THREE.DoubleSide });
+    const sandMat = new THREE.MeshLambertMaterial({ color: "#c9ab78", side: THREE.DoubleSide });
+    poolFoams.length = 0;
     const used = new Set();
     circles.forEach((circle, idx) => {
       if (used.has(circle)) return;
@@ -655,8 +657,11 @@
       foam.rotation.x = -Math.PI / 2;
       foam.position.y += 0.045;
       foam.name = "v52-pool-foam";
+      foam.userData.v52phase = idx * 1.1;
+      foam.userData.v52baseOpacity = 0.42;
+      poolFoams.push(foam);
       parent.add(foam);
-      const sand = new THREE.Mesh(irregularShape(THREE, radius * 1.18, 0.2, idx + 1), sandMat);
+      const sand = new THREE.Mesh(irregularShape(THREE, radius * 1.22, 0.22, idx + 1), sandMat);
       sand.position.copy(circle.position);
       sand.rotation.x = -Math.PI / 2;
       sand.position.y -= 0.02;
@@ -687,6 +692,18 @@
     if (fallFoam) {
       const s = 1 + Math.sin(now / 260) * 0.05;
       fallFoam.scale.set(s, s, 1);
+    }
+    const reduced = !!(PE && PE.state && PE.state().reduceMotion);
+    if (!reduced && !window.__videoPause && poolFoams.length) {
+      for (let i = 0; i < poolFoams.length; i++) {
+        const f = poolFoams[i];
+        if (!f || !f.visible || !f.material) continue;
+        const ph = (f.userData && f.userData.v52phase) || 0;
+        const base = (f.userData && f.userData.v52baseOpacity) || 0.42;
+        f.material.opacity = base + Math.sin(now / 620 + ph) * 0.08;
+        const sc = 1 + Math.sin(now / 880 + ph) * 0.035;
+        f.scale.set(sc, sc, 1);
+      }
     }
     updateChains(THREE);
   }

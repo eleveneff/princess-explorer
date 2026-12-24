@@ -37,6 +37,15 @@
     return obj;
   }
 
+  /* Warm storybook WebGL2 palette (deep-frozen):
+   * - wood (#b87b47), woodLight (#d6a168), woodDark (#7c4d2b): beams, posts, decks, docks, benches
+   * - stone (#d8cfc2), stoneLight (#eee8dd), stoneWarm (#cabca8): walls, steps, curbs, fountain rims
+   * - trimCream (#fff5e4), trimRose (#d98fa6): window casings, cornices, castle trim
+   * - iron (#3b3f47), brass (#c89b3c), brassBright (#f2c95c): hinges, lanterns, chains, finials
+   * - liner (#2c2219): recessed 5-wall interior backing (addLiner default)
+   * - water (#62cbe8), waterDeep (#1f3644): stylized pools, brooks, fountains, deep horizon water
+   * Shared materials carry userData.shared = true; mergeStatic defaults to disposeSources: false.
+   */
   var PALETTE = deepFreeze({
     wood: 0xb87b47,
     woodLight: 0xd6a168,

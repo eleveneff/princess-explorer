@@ -71,7 +71,9 @@
       "#" + idPrefix + "-lesson .le-pin{cursor:pointer;transform-box:fill-box;transform-origin:center}",
       "#" + idPrefix + "-lesson .le-pin-pulse{animation:le-pulse 1.8s ease-in-out infinite}",
       "@keyframes le-pulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.35);opacity:.45}}",
-      "@media (prefers-reduced-motion:reduce){#" + idPrefix + "-lesson .le-pin-pulse{animation:none}}"
+      "#" + idPrefix + "-lesson .le-sent{border-radius:5px;padding:1px 2px;transition:background .25s ease}",
+      "#" + idPrefix + "-lesson .le-sent.le-hl{background:#fff0b3;box-shadow:0 0 0 2px #f2cf66}",
+      "@media (prefers-reduced-motion:reduce){#" + idPrefix + "-lesson .le-pin-pulse{animation:none}#" + idPrefix + "-lesson .le-sent{transition:none}}"
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -117,6 +119,61 @@
       onClose(was);
     }
 
+    function splitSentences(text) {
+      var s = String(text || "");
+      var parts = [];
+      var cur = "";
+      var inQuote = false;
+      for (var i = 0; i < s.length; i++) {
+        var ch = s[i];
+        cur += ch;
+        if (ch === '"' || ch === "\u201c" || ch === "\u201d") {
+          inQuote = ch === "\u201c" ? true : (ch === "\u201d" ? false : !inQuote);
+          continue;
+        }
+        if (!inQuote && (ch === "." || ch === "!" || ch === "?")) {
+          var next = s[i + 1];
+          if (!next || /\s/.test(next)) {
+            parts.push(cur);
+            cur = "";
+          }
+        }
+      }
+      if (cur.length) parts.push(cur);
+      return parts.length ? parts : [s];
+    }
+
+    function passageHtml(text) {
+      var parts = splitSentences(text);
+      return parts.map(function (seg, i) {
+        return '<span class="le-sent" data-sent-idx="' + i + '">' + esc(seg) + '</span>';
+      }).join("");
+    }
+
+    function highlightSentence(card, queryText) {
+      var sents = card.querySelectorAll(".le-passage .le-sent");
+      if (!sents || !sents.length) return;
+      var stop = { the: 1, and: 1, for: 1, with: 1, that: 1, this: 1, from: 1, are: 1, was: 1, were: 1, into: 1, near: 1, tap: 1 };
+      var tokens = String(queryText || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(function (w) { return w.length > 2 && !stop[w]; });
+      var bestIdx = -1, bestScore = 0;
+      for (var i = 0; i < sents.length; i++) {
+        sents[i].classList.remove("le-hl");
+        var txt = (sents[i].textContent || "").toLowerCase();
+        var sc = 0;
+        for (var j = 0; j < tokens.length; j++) {
+          if (txt.indexOf(tokens[j]) !== -1) sc++;
+        }
+        if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+      }
+      if (bestIdx < 0 || bestScore <= 0) return;
+      var target = sents[bestIdx];
+      target.classList.add("le-hl");
+      if (typeof target.scrollIntoView === "function") {
+        var rm = !!(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        target.scrollIntoView({ behavior: rm ? "auto" : "smooth", block: "nearest" });
+      }
+    }
+
     function headHtml(item) {
       var ico = item.icon ? '<span class="le-icon" aria-hidden="true">' + esc(item.icon) + '</span>' : "";
       return '<div class="le-head">' + ico + '<h2>' + esc(item.title) + '</h2></div>';
@@ -124,7 +181,7 @@
 
     function visualHtml(item) {
       if (!item) return "";
-      var hasGeo = !!(item.map || item.visual || /map|north|south|east|west|river|harbor|coast|valley|mountain|route|island|colony|fort|bridge|explorer|history/i.test((item.title || "") + " " + (item.fact || "")));
+      var hasGeo = !!(item.map || item.visual || /map|north|south|east|west|river|harbor|coast|valley|mountain|route|island|colon(?:y|ies)|fort|bridge|explorer|history/i.test((item.title || "") + " " + (item.fact || "")));
       if (!hasGeo) return "";
       if (item.visual && typeof item.visual === "string") {
         return '<div class="le-visual">' + item.visual + '</div>';
@@ -135,12 +192,25 @@
         { x: 220, y: 58, label: "Ridge / Harbor", note: "High ground and waterways shaped travel routes here." },
         { x: 315, y: 92, label: "Valley Crossing", note: "Settlers and travelers followed rivers to trade and meet." }
       ];
-      var routePts = pins.map(function (p) { return (+p.x || 120) + "," + (+p.y || 75); }).join(" ");
+      var routeKey = String(item.id || item.title || "geo").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "geo";
+      var routeId = prefix + "-route-" + routeKey;
+      var routeD = pins.map(function (p, i) { return (i === 0 ? "M" : "L") + (+p.x || (100 + i * 95)) + "," + (+p.y || 75); }).join(" ");
+      // JOH-84 Option B (John approved): the SMIL animateMotion route mover was flaky in Chrome inside the lesson card,
+      // so the boat/lantern + halo now always render statically at Stop 1 (same as the Reduce Motion rendering).
+      var isBoat = /harbor|tea|boat|ship|river|coast|sea|island|cove|bay|sail|port|channel/i.test((item.title || "") + " " + (item.fact || ""));
+      var moverIcon = isBoat ? "⛵" : "🏮";
+      var firstPin = pins[0] || { x: 110, y: 78 };
+      var mx = +firstPin.x || 110, my = +firstPin.y || 78;
+      var moverSvg = '<g class="le-route-mover" data-route-id="' + routeId + '" aria-hidden="true">' +
+          '<circle cx="' + mx + '" cy="' + my + '" r="10" fill="#fff4c2" opacity="0.55"></circle>' +
+          '<text x="' + mx + '" y="' + (my + 5) + '" text-anchor="middle" font-size="15">' + moverIcon + '</text>' +
+        '</g>';
       var pinSvg = pins.map(function (p, i) {
         var px = +p.x || (100 + i * 95), py = +p.y || 75;
         var note = esc(p.note || p.label || "");
         var lbl = esc(p.label || ("Stop " + (i + 1)));
-        return '<g class="le-pin" data-map-note="' + note + '">' +
+        var matchAttr = p.match ? ' data-map-match="' + esc(p.match) + '"' : "";
+        return '<g class="le-pin" data-map-note="' + note + '"' + matchAttr + '>' +
           '<circle class="le-pin-pulse" cx="' + px + '" cy="' + py + '" r="13" fill="#ff7aa8" opacity="0.45"></circle>' +
           '<circle cx="' + px + '" cy="' + py + '" r="7" fill="#c7356e" stroke="#fff" stroke-width="2"></circle>' +
           '<text x="' + px + '" y="' + (py - 12) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3550">' + lbl + '</text>' +
@@ -153,7 +223,8 @@
         '<rect width="420" height="140" fill="url(#le-sea)"/>' +
         '<path d="M0,108 Q85,52 175,78 T340,60 L420,92 L420,140 L0,140 Z" fill="#a8d88e" stroke="#5d9448" stroke-width="2"/>' +
         '<path d="M35,126 Q135,96 230,106 T395,88" fill="none" stroke="#4ba3d9" stroke-width="5" stroke-linecap="round" opacity="0.8"/>' +
-        '<polyline points="' + routePts + '" fill="none" stroke="#c7356e" stroke-width="2.5" stroke-dasharray="6,5"/>' +
+        '<path id="' + routeId + '" class="le-route-path" d="' + routeD + '" fill="none" stroke="#c7356e" stroke-width="2.5" stroke-dasharray="6,5"/>' +
+        moverSvg +
         pinSvg +
         '<text x="392" y="22" text-anchor="middle" font-size="11" font-weight="800" fill="#1e3550">N ▲</text>' +
         '</svg>' +
@@ -192,7 +263,7 @@
           headHtml(item) +
           visualHtml(item) +
           (item.guideNote ? '<div class="le-fact">' + esc(item.guideNote) + '</div>' : "") +
-          '<div class="le-passage">' + esc(item.passage) + '</div>' +
+          '<div class="le-passage">' + passageHtml(item.passage) + '</div>' +
           (item.fact ? '<div class="le-fact"><b>History fact:</b> ' + esc(item.fact) + '</div>' : "") +
           '<div class="le-actions">' +
           '<button type="button" class="le-btn" data-act="start">Start Questions</button>' +
@@ -262,7 +333,10 @@
       if (capEl) {
         card.querySelectorAll("[data-map-note]").forEach(function (pin) {
           pin.onclick = function () {
-            capEl.textContent = pin.getAttribute("data-map-note") || "";
+            var note = pin.getAttribute("data-map-note") || "";
+            capEl.textContent = note;
+            var match = pin.getAttribute("data-map-match") || note;
+            highlightSentence(card, match);
           };
         });
       }
