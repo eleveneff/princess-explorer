@@ -25,6 +25,8 @@
   if (!THREE) return;
 
   var GATE = { x: 34, z: 18 };
+  var GATE_R = 4.8;
+  var CARE_STABLE_R = 3.4;
   var GATE_PRICE = 40;
   var READING_PAY = [8, 4, 4];
 
@@ -522,6 +524,8 @@
     st.textContent = [
       /* Hide home world Garden / zone prompts cleanly inside Sunridge (F4) */
       "body.sunridge-active #prompt{display:none !important;visibility:hidden !important;pointer-events:none !important}",
+      /* Hide Pony Stable care prompt while Sunridge East Gate owns the prompt slot (JOH-83) */
+      "body.sunridge-gate-near #care-prompt{display:none !important;visibility:hidden !important;pointer-events:none !important}",
       /* Ensure Exit Sunridge button stays unmistakably visible on iPad landscape (F6) */
       "body.sunridge-active #castle-exit-btn{display:flex !important;visibility:visible !important;z-index:30 !important;top:12px !important;right:205px !important;bottom:auto !important;left:auto !important;transform:none !important;height:52px !important;padding:0 16px 0 12px !important}",
       "body.sunridge-active #castle-exit-btn kbd{display:none !important}",
@@ -897,6 +901,7 @@
     var finish = function () {
       buildWorld();
       mode = "sunridge";
+      document.body.classList.remove("sunridge-gate-near");
       document.body.classList.add("sunridge-active");
       var b = ensureBag();
       if (b) b.world = "sunridge";
@@ -1087,6 +1092,27 @@
     nearTarget = nearestSpot();
   }
 
+  function setGateNear(on) {
+    if (!document.body || !document.body.classList) return;
+    if (on) {
+      injectSunridgeCss();
+      document.body.classList.add("sunridge-gate-near");
+    } else {
+      document.body.classList.remove("sunridge-gate-near");
+    }
+  }
+
+  function stableHasPriority(pos) {
+    if (!pos || !PE.care || typeof PE.care.own !== "function" || !PE.care.own("stable")) return false;
+    if (typeof PE.care.spot !== "function") return false;
+    var s = PE.care.spot("stable");
+    if (!s || !isFinite(s.x) || !isFinite(s.z)) return false;
+    var ds = Math.hypot(pos.x - s.x, pos.z - s.z);
+    if (ds >= CARE_STABLE_R) return false;
+    var dg = Math.hypot(pos.x - GATE.x, pos.z - GATE.z);
+    return ds <= dg;
+  }
+
   function tryUse() {
     if (lesson.isOpen() || (Video && Video.isOpen()) || lesson.recentlyClosed(180)) return false;
     if (souvenirEl && souvenirEl.classList.contains("show")) {
@@ -1095,8 +1121,10 @@
     }
     if (mode === "home") {
       if (zone.otherKingdomActive()) return false;
-      var d = Math.hypot(PE.princess.position.x - GATE.x, PE.princess.position.z - GATE.z);
-      if (d > 4.8) return false;
+      var pos = PE.princess.position;
+      if (stableHasPriority(pos)) return false;
+      var d = Math.hypot(pos.x - GATE.x, pos.z - GATE.z);
+      if (d > GATE_R) return false;
       if (gateOpen()) {
         enter(false);
         return true;
@@ -1144,22 +1172,29 @@
 
   function poll() {
     if (window.__videoPause || lesson.isOpen() || (souvenirEl && souvenirEl.classList.contains("show"))) {
+      setGateNear(false);
       setPrompt("");
       return;
     }
     if (mode === "home") {
       if (zone.otherKingdomActive()) {
+        setGateNear(false);
         setPrompt("");
         return;
       }
-      var dg = Math.hypot(PE.princess.position.x - GATE.x, PE.princess.position.z - GATE.z);
-      if (dg < 4.8) {
+      var gp = PE.princess.position;
+      var dg = Math.hypot(gp.x - GATE.x, gp.z - GATE.z);
+      if (dg < GATE_R && !stableHasPriority(gp)) {
         nearTarget = { type: "gate" };
+        setGateNear(true);
         if (gateOpen()) setPrompt("<b>Sunridge East Gate</b> (Open!) · Press <kbd>E</kbd> or tap to enter");
         else setPrompt("<b>Sunridge East Gate</b> · Press <kbd>E</kbd> or tap to unlock (" + GATE_PRICE + " coins)");
-      } else if (nearTarget && nearTarget.type === "gate") {
-        nearTarget = null;
-        setPrompt("");
+      } else {
+        setGateNear(false);
+        if (nearTarget && nearTarget.type === "gate") {
+          nearTarget = null;
+          setPrompt("");
+        }
       }
       return;
     }
