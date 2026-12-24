@@ -1532,6 +1532,9 @@
       } else if (savedFog !== undefined) {
         PE.scene.fog = savedFog;
         savedFog = undefined;
+      } else if (PE.scene.fog && PE.scene.fog.name === "v53fog") {
+        const THREE = three();
+        if (THREE) PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
       }
     }
   }
@@ -1973,6 +1976,10 @@
       error: ""
     };
     api.uncloak = function () { if (cloaked.length || nightBuried) cloakWorld(false); };
+    api.restoreFog = function () {
+      anchor = null;
+      applyRoom(null);
+    };
     window.PE_V53 = api;
     PE.v53 = api;
   }

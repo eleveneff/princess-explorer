@@ -75,6 +75,7 @@
 
   let world = null;
   let parked = null;
+  let savedFog = undefined;
   let mode = "home";
   let interior = false;
   let boating = false;
@@ -910,6 +911,14 @@
     if (!parked) return;
     parked.forEach((o) => { if (o && o.parent !== PE.scene) PE.scene.add(o); });
     parked = null;
+    if (PE.scene) {
+      if (savedFog !== undefined) {
+        PE.scene.fog = savedFog;
+        savedFog = undefined;
+      } else {
+        PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
+      }
+    }
   }
   function endBoats() {
     if (PE.v54 && PE.v54.riding && PE.v54.riding() && PE.v54.stop) PE.v54.stop();
@@ -1006,6 +1015,9 @@
         PE.fixes.softenParticles(built.sky);
       }
       adoptObstacles();
+      if (savedFog === undefined && PE.scene) {
+        savedFog = PE.scene.fog && PE.scene.fog.clone ? PE.scene.fog.clone() : (PE.scene.fog || null);
+      }
       mode = "cove";
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("cove", true);
       interior = false;

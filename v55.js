@@ -60,6 +60,7 @@
 
   let world = null;
   let parked = null;
+  let savedFog = undefined;
   let mode = "home";
   let interior = false;
   let lesson = null;
@@ -107,6 +108,14 @@
     if (!parked) return;
     parked.forEach((o) => { if (o && o.parent !== PE.scene) PE.scene.add(o); });
     parked = null;
+    if (PE.scene) {
+      if (savedFog !== undefined) {
+        PE.scene.fog = savedFog;
+        savedFog = undefined;
+      } else {
+        PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
+      }
+    }
   }
   function disposeTree(root) {
     if (!root) return;
@@ -1341,6 +1350,9 @@
       PE.scene.add(world);
       if (PE.fixes && PE.fixes.softenParticles) PE.fixes.softenParticles(world);
       adoptObstacles();
+      if (savedFog === undefined && PE.scene) {
+        savedFog = PE.scene.fog && PE.scene.fog.clone ? PE.scene.fog.clone() : (PE.scene.fog || null);
+      }
       PE.scene.fog = new THREE.Fog("#c5e4fb", 36, 110);
       PE.scene.background = new THREE.Color("#6f97b8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
