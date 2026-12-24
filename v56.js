@@ -76,6 +76,8 @@
   let world = null;
   let parked = null;
   let savedFog = undefined;
+  let savedBg = undefined;
+  let coveBg = null;
   let mode = "home";
   let interior = false;
   let boating = false;
@@ -918,6 +920,15 @@
       } else {
         PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
       }
+      if (savedBg !== undefined) {
+        PE.scene.background = savedBg;
+        savedBg = undefined;
+      } else {
+        PE.scene.background = new THREE.Color("#5aa6ea");
+      }
+      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
+      const homeBg = PE.scene.userData && PE.scene.userData.v54bg;
+      if (homeBg && homeBg.set) homeBg.set("#5aa6ea");
     }
   }
   function endBoats() {
@@ -1018,6 +1029,9 @@
       if (savedFog === undefined && PE.scene) {
         savedFog = PE.scene.fog && PE.scene.fog.clone ? PE.scene.fog.clone() : (PE.scene.fog || null);
       }
+      if (savedBg === undefined && PE.scene) {
+        savedBg = PE.scene.background && PE.scene.background.clone ? PE.scene.background.clone() : (PE.scene.background || null);
+      }
       mode = "cove";
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("cove", true);
       interior = false;
@@ -1055,6 +1069,7 @@
       releaseObstacles();
       restoreHome();
       mode = "home";
+      if (PE.v54 && PE.v54.restoreShellHidden) PE.v54.restoreShellHidden();
       if (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.cleanupReturnState) window.PEZoneKit.guards.cleanupReturnState("cove");
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("cove", false);
       const v = ensure();
@@ -1526,7 +1541,9 @@
         }
         cullFar(camera);
         swim();
-        if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#8fd4f6");
+        // JOH-84 last-mile: never recolor the shared home background (userData.v54bg) in place
+        if (!coveBg) coveBg = new THREE.Color("#8fd4f6");
+        if (PE.scene.background !== coveBg) PE.scene.background = coveBg;
         if (renderer.setClearColor) renderer.setClearColor("#8fd4f6");
         return prev(scene, camera);
       }
@@ -1543,15 +1560,20 @@
     renderer._v56 = 1;
     renderer._v56frames = 0;
   }
+  function actionVerb() {
+    const touch = (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    return touch ? "Tap" : "Press E";
+  }
   function actionLabel() {
     if (lesson || card) return "";
-    if (mode === "home" && nearDock()) return gateOpen() ? "Press E to enter Coral Cove" : "Press E to unlock";
+    const act = actionVerb();
+    if (mode === "home" && nearDock()) return gateOpen() ? act + " to enter Coral Cove" : act + " to unlock";
     if (mode !== "cove") return "";
-    if (boating) return "Press E to step onto the dock";
-    if (!interior && PE.princess && Math.hypot(PE.princess.position.x - HOUSE.x, PE.princess.position.z - (HOUSE.z - 2.4)) < 6.5) return "Press E to go inside";
-    if (interior) return talk ? "Press E to start the lesson" : "Press E to talk";
-    if (PE.princess && Math.hypot(PE.princess.position.x - POOLS.x, PE.princess.position.z - POOLS.z) < 6.5) return "Press E. The pools are east of the dock.";
-    if (PE.princess && Math.hypot(PE.princess.position.x, PE.princess.position.z + 6) < 3) return "Press E to go home";
+    if (boating) return act + " to step onto the dock";
+    if (!interior && PE.princess && Math.hypot(PE.princess.position.x - HOUSE.x, PE.princess.position.z - (HOUSE.z - 2.4)) < 6.5) return act + " to go inside";
+    if (interior) return talk ? act + " to start the lesson" : act + " to talk";
+    if (PE.princess && Math.hypot(PE.princess.position.x - POOLS.x, PE.princess.position.z - POOLS.z) < 6.5) return act + ". The pools are east of the dock.";
+    if (PE.princess && Math.hypot(PE.princess.position.x, PE.princess.position.z + 6) < 3) return act + " to go home";
     return "";
   }
   function poll() {

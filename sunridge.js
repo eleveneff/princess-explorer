@@ -817,7 +817,7 @@
     updateRingColors();
 
     // Return gate back to Home meadow
-    var backGate = Props.buildEastGate({ name: "sunridge-exit-gate", title: "Home Castle", sub: "Press E to return", unlocked: true });
+    var backGate = Props.buildEastGate({ name: "sunridge-exit-gate", title: "Home Castle", sub: ((typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ? "Tap" : "Press E") + " to return", unlocked: true });
     backGate.position.set(0, 0, 18);
     backGate.scale.set(0.76, 0.76, 0.76);
     worldGroup.add(backGate);
@@ -1102,6 +1102,7 @@
     }
   }
 
+  var STABLE_PRIORITY_MARGIN = 0.65;
   function stableHasPriority(pos) {
     if (!pos || !PE.care || typeof PE.care.own !== "function" || !PE.care.own("stable")) return false;
     if (typeof PE.care.spot !== "function") return false;
@@ -1110,7 +1111,7 @@
     var ds = Math.hypot(pos.x - s.x, pos.z - s.z);
     if (ds >= CARE_STABLE_R) return false;
     var dg = Math.hypot(pos.x - GATE.x, pos.z - GATE.z);
-    return ds <= dg;
+    return ds <= dg + STABLE_PRIORITY_MARGIN;
   }
 
   function tryUse() {
@@ -1187,8 +1188,10 @@
       if (dg < GATE_R && !stableHasPriority(gp)) {
         nearTarget = { type: "gate" };
         setGateNear(true);
-        if (gateOpen()) setPrompt("<b>Sunridge East Gate</b> (Open!) · Press <kbd>E</kbd> or tap to enter");
-        else setPrompt("<b>Sunridge East Gate</b> · Press <kbd>E</kbd> or tap to unlock (" + GATE_PRICE + " coins)");
+        var isTouch = (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+        var actHint = isTouch ? "Tap" : "Press <kbd>E</kbd> or tap";
+        if (gateOpen()) setPrompt("🏛️ <b>Sunridge East Gate</b> (Open!) · " + actHint + " to enter");
+        else setPrompt("🏛️ <b>Sunridge East Gate</b> · " + actHint + " to unlock (" + GATE_PRICE + " coins)");
       } else {
         setGateNear(false);
         if (nearTarget && nearTarget.type === "gate") {

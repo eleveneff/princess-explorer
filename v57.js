@@ -65,6 +65,7 @@
   let world = null;
   let parked = null;
   let savedFog = undefined;
+  let savedBg = undefined;
   let mode = "home";
   let interior = false;
   let lesson = null;
@@ -120,6 +121,13 @@
       } else {
         PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
       }
+      if (savedBg !== undefined) {
+        PE.scene.background = savedBg;
+        savedBg = undefined;
+      } else {
+        PE.scene.background = new THREE.Color("#5aa6ea");
+      }
+      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
     }
   }
   function disposeTree(root) {
@@ -1053,6 +1061,9 @@
       if (savedFog === undefined && PE.scene) {
         savedFog = PE.scene.fog && PE.scene.fog.clone ? PE.scene.fog.clone() : (PE.scene.fog || null);
       }
+      if (savedBg === undefined && PE.scene) {
+        savedBg = PE.scene.background && PE.scene.background.clone ? PE.scene.background.clone() : (PE.scene.background || null);
+      }
       PE.scene.fog = new THREE.Fog("#ffe9f2", 28, 90);
       PE.scene.background = new THREE.Color("#8fd4f8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#8fd4f8");
@@ -1706,16 +1717,21 @@
       }
     });
   }
+  function actionVerb() {
+    const touch = (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    return touch ? "Tap" : "Press E";
+  }
   function actionLabel() {
     if (lesson || playing) return "";
-    if (mode === "home" && nearHomeGate()) return gateOpen() ? "Press E to enter Blossomvale" : "Press E to unlock";
+    const act = actionVerb();
+    if (mode === "home" && nearHomeGate()) return gateOpen() ? act + " to enter Blossomvale" : act + " to unlock";
     if (mode !== "blossomvale") return "";
-    if (interior) return talk ? "Press E to start the lesson" : "Press E to talk";
-    if (nearHouse()) return "Press E to go inside";
-    if (nearReturn()) return "Press E to go home";
-    if (nearWing()) return "Press E for the butterfly gate";
+    if (interior) return talk ? act + " to start the lesson" : act + " to talk";
+    if (nearHouse()) return act + " to go inside";
+    if (nearReturn()) return act + " to go home";
+    if (nearWing()) return act + " for the butterfly gate";
     const proof = nearProof();
-    if (proof) return "Press E to prove it. 0 coins.";
+    if (proof) return act + " to prove it. 0 coins.";
     return "";
   }
   function poll() {
@@ -1766,7 +1782,7 @@
       bar.style.pointerEvents = "";
       if ((nearHomeGate() || camLock === "gate") && promptText) {
         bar.classList.remove("hidden");
-        promptText.textContent = gateOpen() ? "Blossom Arch. Press E to enter." : "Blossom Arch, 40 coins.";
+        promptText.textContent = gateOpen() ? "Blossom Arch. " + actionVerb() + " to enter." : "Blossom Arch, 40 coins.";
       }
     }
     const act = document.getElementById("act");

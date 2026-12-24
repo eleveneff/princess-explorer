@@ -61,6 +61,7 @@
   let world = null;
   let parked = null;
   let savedFog = undefined;
+  let savedBg = undefined;
   let mode = "home";
   let interior = false;
   let lesson = null;
@@ -115,6 +116,13 @@
       } else {
         PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
       }
+      if (savedBg !== undefined) {
+        PE.scene.background = savedBg;
+        savedBg = undefined;
+      } else {
+        PE.scene.background = new THREE.Color("#5aa6ea");
+      }
+      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
     }
   }
   function disposeTree(root) {
@@ -1353,6 +1361,9 @@
       if (savedFog === undefined && PE.scene) {
         savedFog = PE.scene.fog && PE.scene.fog.clone ? PE.scene.fog.clone() : (PE.scene.fog || null);
       }
+      if (savedBg === undefined && PE.scene) {
+        savedBg = PE.scene.background && PE.scene.background.clone ? PE.scene.background.clone() : (PE.scene.background || null);
+      }
       PE.scene.fog = new THREE.Fog("#c5e4fb", 36, 110);
       PE.scene.background = new THREE.Color("#6f97b8");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
@@ -1728,16 +1739,21 @@
       if (care) care.style.display = "none";
     } else if (bar) bar.style.pointerEvents = "";
   }
+  function actionVerb() {
+    const touch = (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    return touch ? "Tap" : "Press E";
+  }
   function actionLabel() {
     if (lesson) return "";
-    if (channel) return Math.hypot(channel.x, channel.z + 38) < 2.8 ? "Press E to step onto the dock" : "";
-    if (mode === "home" && nearHomeGate()) return "Press E to unlock";
-    if (mode === "frostmere" && interior && nearAurora()) return talk ? "Press E to start the lesson" : "Press E to talk";
-    if (mode === "frostmere" && interior && nearDoor()) return "Press E to step outside";
-    if (mode === "frostmere" && !interior && PE.princess && Math.hypot(PE.princess.position.x - 18, PE.princess.position.z + 8) < 3.2) return "Press E to go inside";
-    if (mode === "frostmere" && nearReturn()) return "Press E to go home";
+    const act = actionVerb();
+    if (channel) return Math.hypot(channel.x, channel.z + 38) < 2.8 ? act + " to step onto the dock" : "";
+    if (mode === "home" && nearHomeGate()) return act + " to unlock";
+    if (mode === "frostmere" && interior && nearAurora()) return talk ? act + " to start the lesson" : act + " to talk";
+    if (mode === "frostmere" && interior && nearDoor()) return act + " to step outside";
+    if (mode === "frostmere" && !interior && PE.princess && Math.hypot(PE.princess.position.x - 18, PE.princess.position.z + 8) < 3.2) return act + " to go inside";
+    if (mode === "frostmere" && nearReturn()) return act + " to go home";
     const proof = nearProof();
-    if (proof) return "Press E to prove it. 0 coins.";
+    if (proof) return act + " to prove it. 0 coins.";
     const spot = nearSpot();
     if (spot) return spot.prompt;
     return "";

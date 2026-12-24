@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="./favicon.ico">
 <title>Princess Explorer 6.2: Learn &amp; Build</title>
 <style>
 :root { --zone: #ff7ac8; --ink: #4a2c6f; }
@@ -8603,8 +8604,9 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
       const here = nearDock();
       if (exit) exit.style.display = here ? "block" : "none";
       if (!here || mainOn) { btn.style.display = "none"; return; }
+      const isTouch = (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
       btn.style.display = "block";
-      btn.innerHTML = "<b>Press E to step off the swan boat</b>";
+      btn.innerHTML = `<b>🦢 ${isTouch ? "Tap" : "Press E"} to step off the swan boat</b>`;
       return;
     }
     if (exit) exit.style.display = "none";
@@ -8613,8 +8615,10 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
       return;
     }
     const d = def(nearId);
+    const isTouch = (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    const ico = d.id === "stable" ? "🐴 " : (d.id === "swans" ? "🦢 " : (d.id === "corgi" ? "🐶 " : "✨ "));
     btn.style.display = "block";
-    btn.innerHTML = `<b>Press E to visit the ${d.name}</b>`;
+    btn.innerHTML = `<b>${ico}${isTouch ? "Tap" : "Press E"} to visit the ${d.name}</b>`;
   }
   function nearestCare() {
     if (play.boat || play.ride) return null;

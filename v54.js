@@ -1603,7 +1603,7 @@
     if (PE.care.boat.on() && !river) {
       const p = PE.princess.position;
       const out = nearest(10, 6);
-      prompt(Math.hypot(p.x - out.s.x, p.z - out.s.z) < 4 ? "Press E to ride the river" : "");
+      prompt(Math.hypot(p.x - out.s.x, p.z - out.s.z) < 4 ? (((typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ? "Tap" : "Press E") + " to ride the river") : "");
     }
     ["frost", "cove"].forEach((id) => {
       const bar = root.getObjectByName("v54-lock-" + id);
@@ -2270,6 +2270,34 @@
     for (let i = 0; i < cullHidden.length; i++) {
       const o = cullHidden[i];
       if (o && o.visible) o.visible = false;
+    }
+    if (PE.scene && typeof PE.scene.getObjectByName === "function") {
+      const moat = PE.scene.getObjectByName("v34-moat");
+      if (moat && !isTanMound(moat) && cullHidden.indexOf(moat) < 0) {
+        moat.visible = true;
+        if (typeof moat.traverse === "function") {
+          moat.traverse((ch) => {
+            if (!ch || ch === moat || isTanMound(ch) || cullHidden.indexOf(ch) >= 0) return;
+            if (isReturnKeepMesh(ch)) ch.visible = true;
+          });
+        }
+      }
+      // JOH-84 last-mile: the courtyard fountain mesh is named "v34-courtyard-fountain"
+      const fountain = PE.scene.getObjectByName("v34-courtyard-fountain");
+      if (fountain && cullHidden.indexOf(fountain) < 0) {
+        fountain.visible = true;
+        if (typeof fountain.traverse === "function") {
+          fountain.traverse((ch) => {
+            if (!ch || ch === fountain || isTanMound(ch) || cullHidden.indexOf(ch) >= 0) return;
+            ch.visible = true;
+          });
+        }
+        let anc = fountain.parent;
+        while (anc && anc !== PE.scene) {
+          if (!anc.visible && cullHidden.indexOf(anc) < 0) anc.visible = true;
+          anc = anc.parent;
+        }
+      }
     }
     hideTanMounds();
     shellShown = false;
