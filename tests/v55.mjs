@@ -69,7 +69,7 @@ check("a short purse cannot unlock the gate and coins stay put", await fresh.eva
   const text = note ? note.textContent : "";
   PE.state().score = -4;
   const still = PE.v55.use();
-  return used === false && still === false && PE.state().score === 0 && PE.v55.world() === "home" && PE.v55.unlocked() === false && text === "Unlock Frostmere: 40 coins. Not enough coins." && PE.v55.price() === 40;
+  return used === false && still === false && PE.state().score === 0 && PE.v55.world() === "home" && PE.v55.unlocked() === false && text === "Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate). Not enough coins." && PE.v55.price() === 40;
 }));
 await fresh.evaluate(() => window.PrincessExplorer.v54.look("landscape"));
 const opened = await fresh.evaluate(() => {
@@ -80,7 +80,7 @@ const opened = await fresh.evaluate(() => {
   const used = PE.v55.use();
   return { prompt, used, score: PE.state().score };
 });
-check("the gate shows Unlock Frostmere: 40 coins before it charges", opened.prompt === "Unlock Frostmere: 40 coins" && opened.score === 40, JSON.stringify(opened));
+check("the gate shows foot/boat Unlock Frostmere cost before it charges", opened.prompt === "Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate)" && opened.score === 40, JSON.stringify(opened));
 check("E on the gate circle starts the crossing", opened.used === true, JSON.stringify(opened));
 const fade = await fresh.evaluate(() => {
   const el = document.getElementById("v55-fade");

@@ -649,10 +649,18 @@
       rim.position.set(circle.position.x, circle.position.y, circle.position.z);
       rim.name = "v52-pool-rocks";
       parent.add(rim);
+      const foamMat = new THREE.MeshBasicMaterial({ color: "#eaf7ff", transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
+      const foam = new THREE.Mesh(new THREE.RingGeometry(radius * 0.84, radius * 0.96, 28), foamMat);
+      foam.position.copy(circle.position);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.y += 0.045;
+      foam.name = "v52-pool-foam";
+      parent.add(foam);
       const sand = new THREE.Mesh(irregularShape(THREE, radius * 1.18, 0.2, idx + 1), sandMat);
       sand.position.copy(circle.position);
       sand.rotation.x = -Math.PI / 2;
       sand.position.y -= 0.02;
+      sand.name = "v52-pool-sand";
       parent.add(sand);
     });
     const pools = [];

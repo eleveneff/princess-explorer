@@ -64,7 +64,14 @@
       "#" + idPrefix + "-lesson .le-btn{min-height:48px;padding:10px 20px;border-radius:14px;border:3px solid #2f5b8a;background:#2f5b8a;color:#fff;font:800 16px/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}",
       "#" + idPrefix + "-lesson .le-btn.ghost{background:#fff;color:#2f5b8a}",
       "#" + idPrefix + "-lesson .le-btn.video{background:#a53c48;border-color:#842a34}",
-      "#" + idPrefix + "-lesson .le-close{min-width:48px;min-height:48px;border-radius:999px;border:2px solid #8a5b35;background:#fff;color:#4a3320;font:800 20px/1 system-ui,sans-serif;cursor:pointer}"
+      "#" + idPrefix + "-lesson .le-close{min-width:48px;min-height:48px;border-radius:999px;border:2px solid #8a5b35;background:#fff;color:#4a3320;font:800 20px/1 system-ui,sans-serif;cursor:pointer}",
+      "#" + idPrefix + "-lesson .le-visual{background:#e9f3fb;border:2px solid #9abbd6;border-radius:16px;padding:10px 12px;margin:8px 0 12px}",
+      "#" + idPrefix + "-lesson .le-visual svg{width:100%;height:auto;max-height:200px;display:block;border-radius:10px}",
+      "#" + idPrefix + "-lesson .le-map-cap{font-size:13px;font-weight:700;color:#274463;margin-top:6px;text-align:center}",
+      "#" + idPrefix + "-lesson .le-pin{cursor:pointer;transform-box:fill-box;transform-origin:center}",
+      "#" + idPrefix + "-lesson .le-pin-pulse{animation:le-pulse 1.8s ease-in-out infinite}",
+      "@keyframes le-pulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.35);opacity:.45}}",
+      "@media (prefers-reduced-motion:reduce){#" + idPrefix + "-lesson .le-pin-pulse{animation:none}}"
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -115,6 +122,45 @@
       return '<div class="le-head">' + ico + '<h2>' + esc(item.title) + '</h2></div>';
     }
 
+    function visualHtml(item) {
+      if (!item) return "";
+      var hasGeo = !!(item.map || item.visual || /map|north|south|east|west|river|harbor|coast|valley|mountain|route|island|colony|fort|bridge|explorer|history/i.test((item.title || "") + " " + (item.fact || "")));
+      if (!hasGeo) return "";
+      if (item.visual && typeof item.visual === "string") {
+        return '<div class="le-visual">' + item.visual + '</div>';
+      }
+      var m = item.map && typeof item.map === "object" ? item.map : null;
+      var pins = (m && Array.isArray(m.pins) && m.pins.length) ? m.pins : [
+        { x: 110, y: 78, label: item.title || "Landmark", note: item.fact || item.guideNote || "Tap pins to inspect this geography stop." },
+        { x: 220, y: 58, label: "Ridge / Harbor", note: "High ground and waterways shaped travel routes here." },
+        { x: 315, y: 92, label: "Valley Crossing", note: "Settlers and travelers followed rivers to trade and meet." }
+      ];
+      var routePts = pins.map(function (p) { return (+p.x || 120) + "," + (+p.y || 75); }).join(" ");
+      var pinSvg = pins.map(function (p, i) {
+        var px = +p.x || (100 + i * 95), py = +p.y || 75;
+        var note = esc(p.note || p.label || "");
+        var lbl = esc(p.label || ("Stop " + (i + 1)));
+        return '<g class="le-pin" data-map-note="' + note + '">' +
+          '<circle class="le-pin-pulse" cx="' + px + '" cy="' + py + '" r="13" fill="#ff7aa8" opacity="0.45"></circle>' +
+          '<circle cx="' + px + '" cy="' + py + '" r="7" fill="#c7356e" stroke="#fff" stroke-width="2"></circle>' +
+          '<text x="' + px + '" y="' + (py - 12) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3550">' + lbl + '</text>' +
+          '</g>';
+      }).join("");
+      var titleCap = esc((m && m.caption) || "Interactive route map — tap a pin to explore");
+      return '<div class="le-visual" role="region" aria-label="Interactive geography map">' +
+        '<svg viewBox="0 0 420 140" xmlns="http://www.w3.org/2000/svg">' +
+        '<defs><linearGradient id="le-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#bfe4ff"/><stop offset="100%" stop-color="#87c5ee"/></linearGradient></defs>' +
+        '<rect width="420" height="140" fill="url(#le-sea)"/>' +
+        '<path d="M0,108 Q85,52 175,78 T340,60 L420,92 L420,140 L0,140 Z" fill="#a8d88e" stroke="#5d9448" stroke-width="2"/>' +
+        '<path d="M35,126 Q135,96 230,106 T395,88" fill="none" stroke="#4ba3d9" stroke-width="5" stroke-linecap="round" opacity="0.8"/>' +
+        '<polyline points="' + routePts + '" fill="none" stroke="#c7356e" stroke-width="2.5" stroke-dasharray="6,5"/>' +
+        pinSvg +
+        '<text x="392" y="22" text-anchor="middle" font-size="11" font-weight="800" fill="#1e3550">N ▲</text>' +
+        '</svg>' +
+        '<div class="le-map-cap" data-map-cap>' + titleCap + '</div>' +
+        '</div>';
+    }
+
     function render() {
       if (!active) return;
       var card = cardEl();
@@ -133,6 +179,7 @@
           '<div class="le-top"><span class="le-badge">' + esc(badge) + '</span>' +
           '<button type="button" class="le-close" data-act="close" aria-label="Close">×</button></div>' +
           headHtml(item) +
+          visualHtml(item) +
           '<div class="le-passage">' + esc(item.message) + '</div>' +
           (item.fact ? '<div class="le-fact"><b>History note:</b> ' + esc(item.fact) + '</div>' : "") +
           '<div class="le-actions">' +
@@ -143,6 +190,7 @@
           '<div class="le-top"><span class="le-badge">' + esc(badge) + '</span>' +
           '<button type="button" class="le-close" data-act="close" aria-label="Close">×</button></div>' +
           headHtml(item) +
+          visualHtml(item) +
           (item.guideNote ? '<div class="le-fact">' + esc(item.guideNote) + '</div>' : "") +
           '<div class="le-passage">' + esc(item.passage) + '</div>' +
           (item.fact ? '<div class="le-fact"><b>History fact:</b> ' + esc(item.fact) + '</div>' : "") +
@@ -210,6 +258,14 @@
     }
 
     function bind(card) {
+      var capEl = card.querySelector("[data-map-cap]");
+      if (capEl) {
+        card.querySelectorAll("[data-map-note]").forEach(function (pin) {
+          pin.onclick = function () {
+            capEl.textContent = pin.getAttribute("data-map-note") || "";
+          };
+        });
+      }
       card.querySelectorAll("[data-act]").forEach(function (el) {
         el.onclick = function () {
           var act = el.getAttribute("data-act");

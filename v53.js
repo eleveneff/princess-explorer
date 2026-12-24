@@ -38,6 +38,7 @@
   let clearHold = null;
   let clearSaved = false;
   let cloaked = [];
+  let hallExitPending = false;
   let panoAngle = -1;
 
   function pe() { return window.PrincessExplorer; }
@@ -1696,6 +1697,7 @@
       });
     }
     if (!c.inCastle) {
+      hallExitPending = false;
       const p = PE.princess.position;
       const cove = PE.v56 && PE.v56.world && PE.v56.world() === "cove";
       const atGate = Math.abs(p.x) < 3 && p.z > 11.55 && p.z < 13.2;
@@ -1726,10 +1728,16 @@
     const loc = localPos();
     const where = cell(loc.x, loc.z, anchor ? anchor.y : loc.y);
     if (where && where.id === "hall" && loc.z > 13.45 && Math.abs(loc.x) < 1.8 && loc.y < 0.4) {
-      c.exitCastle();
+      if (hallExitPending) return;
       anchor = null;
       applyRoom(null);
+      if (typeof PE.exitToFountain === "function" && PE.exitToFountain()) {
+        hallExitPending = true;
+        return;
+      }
       if (cloaked.length || nightBuried) cloakWorld(false);
+      c.exitCastle();
+      if (c.castleIn && c.castleIn.group) c.castleIn.group.visible = false;
       if (typeof PE.returnToFountain === "function") {
         PE.returnToFountain();
       } else {

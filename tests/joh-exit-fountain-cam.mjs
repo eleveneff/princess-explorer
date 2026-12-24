@@ -292,11 +292,11 @@ async function runTests() {
     // Button (#castle-exit-btn -> Rg() -> BT())
     assert.match(indexHtml, /function Rg\(n\)\{[\s\S]{0,200}Ie\.castle\.exitCastle\(\),BT\(\)/);
     // E / tap Castle Door (H2("exit") -> (e.exitCastle(),BT()))
-    assert.match(indexHtml, /n==="exit"\?\(e\.exitCastle\(\),BT\(\)\):/);
+    assert.match(indexHtml, /n==="exit"\?\(Rg\(\)\|\|\(e\.exitCastle\(\),BT\(\)\)\):/);
     // BT() uncloaks v53, shows T2, calls cleanupReturnState("castle"), Ip(), resetCourtyardCamera(PE, { snapNow: !0 })
     assert.match(
       indexHtml,
-      /function BT\(\)\{[\s\S]{0,700}v53\.uncloak\(\),typeof T2!="undefined"&&T2&&\(T2\.visible=!0\),[\s\S]{0,200}cleanupReturnState\("castle",\{scene:Vt,skipCameraReset:!0\}\),Ip\(\),[\s\S]{0,200}resetCourtyardCamera\(window\.PrincessExplorer,\{snapNow:!0\}\)\}function Rg\(/
+      /function BT\(\)\{[\s\S]{0,950}v53\.uncloak\(\),typeof T2!="undefined"&&T2&&\(T2\.visible=!0\),[\s\S]{0,200}cleanupReturnState\("castle",\{scene:Vt,skipCameraReset:!0\}\),Ip\(\),[\s\S]{0,200}resetCourtyardCamera\(window\.PrincessExplorer,\{snapNow:!0\}\)[\s\S]{0,250}\}function Rg\(/
     );
     // Window export for v53 hall door
     assert.match(indexHtml, /returnToFountain:BT,/);

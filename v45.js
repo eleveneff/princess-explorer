@@ -1,4 +1,4 @@
-/* Princess Explorer v4.6 — a mountain stream joins the moat. v4.5 quests and castle care stay.
+/* @deprecated UNUSED (0 runtime references; live v45 block is inlined in index.html). Princess Explorer v4.6 — a mountain stream joins the moat.
    Loaded after the game. Does not change coin prices. */
 (function () {
   const PE = window.PrincessExplorer;

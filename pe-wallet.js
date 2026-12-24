@@ -33,7 +33,7 @@
 
   function cue(name) {
     if (window.PESfx && typeof window.PESfx.play === "function") {
-      try { window.PESfx.play(name); } catch (_) {}
+      try { window.PESfx.play(name); } catch (_) { /* benign: optional audio playback may fail before user gesture */ }
     }
   }
 

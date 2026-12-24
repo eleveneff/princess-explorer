@@ -123,7 +123,7 @@
       try {
         window.GameKit.disposeGroup(root);
         return;
-      } catch (_) {}
+      } catch (_) { /* benign: fall back to manual geometry/material traverse below */ }
     }
     root.traverse(function (o) {
       if (o.geometry && typeof o.geometry.dispose === "function") {
@@ -205,7 +205,7 @@
       if (!c) return;
       var desc = Object.getOwnPropertyDescriptor(c, "inCastle") || (Object.getPrototypeOf(c) && Object.getOwnPropertyDescriptor(Object.getPrototypeOf(c), "inCastle"));
       if (desc && desc.get && !desc.set) return;
-      try { c.inCastle = false; } catch (_) {}
+      try { c.inCastle = false; } catch (_) { /* benign: read-only or proxied flag on mock/runtime */ }
     }
 
     function parkHome() {
@@ -290,7 +290,7 @@
     function clearListeners() {
       for (var i = 0; i < trackedListeners.length; i++) {
         var l = trackedListeners[i];
-        try { l.target.removeEventListener(l.type, l.fn, l.options); } catch (_) {}
+        try { l.target.removeEventListener(l.type, l.fn, l.options); } catch (_) { /* benign: target may already be torn down */ }
       }
       trackedListeners.length = 0;
     }

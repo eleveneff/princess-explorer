@@ -26,7 +26,7 @@
     try {
       const warm = new Audio();
       const pending = warm.play();
-      if (pending && pending.catch) pending.catch(function () {});
+      if (pending && pending.catch) pending.catch(function () { /* benign: browser autoplay policy */ });
     } catch (err) { /* a later tap can retry */ }
   }
   document.addEventListener("pointerdown", unlock, true);
@@ -44,7 +44,7 @@
       }
       clip.currentTime = 0;
       const pending = clip.play();
-      if (pending && pending.catch) pending.catch(function () {});
+      if (pending && pending.catch) pending.catch(function () { /* benign: browser autoplay policy */ });
       return true;
     } catch (err) {
       return false;

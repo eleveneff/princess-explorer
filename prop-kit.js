@@ -413,8 +413,17 @@
   }
 
   function addCBox(batch, w, h, d, bevel, x, y, z, hex, rx, ry, rz, opts) {
+    var col = hex;
+    if (typeof col === "string" && !/^#[0-9a-f]{3,8}$/i.test(col)) {
+      if (Object.prototype.hasOwnProperty.call(PALETTE, col)) {
+        col = PALETTE[col];
+      } else {
+        warn('propKit.addCBox: unknown color/palette key "' + col + '", falling back to PALETTE.stone');
+        col = PALETTE.stone;
+      }
+    }
     var geo = cBox(w, h, d, bevel, opts);
-    return pushGeo(batch, geo, hex, x, y, z, rx, ry, rz, 1, 1, 1, opts);
+    return pushGeo(batch, geo, col, x, y, z, rx, ry, rz, 1, 1, 1, opts);
   }
 
   /* Add a 5-wall #2c2219 recessed backing liner so hollowed openings (doorways, niches,

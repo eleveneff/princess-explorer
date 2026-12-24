@@ -2045,7 +2045,7 @@
     const name = o.name || "";
     const pn = o.parent ? (o.parent.name || "") : "";
     // Stream pool rocks, pool surface, and stream drops
-    if (name === "v52-pool-rocks" || name === "v52-pool" || pn === "stream-drops") return true;
+    if (name === "v52-pool-rocks" || name === "v52-pool" || name === "v52-pool-foam" || name === "v52-pool-sand" || pn === "stream-drops") return true;
     // Gatehouse heart/banner/flagpoles & tall tower windows
     if (pn === "v34-gatehouse") return true;
     const gtype = o.geometry && o.geometry.type;
