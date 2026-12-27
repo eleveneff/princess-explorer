@@ -68,6 +68,7 @@
   let savedBg = undefined;
   let valeBg = null;
   let valeClassBg = null;
+  let valeFog = null;
   let mode = "home";
   let interior = false;
   let lesson = null;
@@ -132,18 +133,27 @@
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
     }
   }
+  function motionPaused() {
+    if (typeof window !== "undefined" && window.__videoPause) return true;
+    if (PE && PE.reduceMotion) return true;
+    try {
+      if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    } catch (_e) {}
+    return false;
+  }
   function disposeTree(root) {
     if (!root) return;
-    if (window.GameKit && GameKit.disposeGroup) {
-      GameKit.disposeGroup(root);
-      return;
-    }
+    const TEX_SLOTS = ["map", "alphaMap", "emissiveMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "lightMap"];
     root.traverse((o) => {
-      if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+      if (o.userData && o.userData.shared) return;
+      if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared) && o.geometry.dispose) o.geometry.dispose();
       const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       mats.forEach((m) => {
-        if (!m || !m.dispose) return;
-        ["map", "alphaMap", "emissiveMap"].forEach((k) => { if (m[k] && m[k].dispose) m[k].dispose(); });
+        if (!m || (m.userData && m.userData.shared) || !m.dispose) return;
+        TEX_SLOTS.forEach((k) => {
+          const t = m[k];
+          if (t && !(t.userData && t.userData.shared) && t.dispose) t.dispose();
+        });
         m.dispose();
       });
     });
@@ -393,14 +403,22 @@
     [-1.7, 1.7].forEach((x) => {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 3.4, 10), trunk);
       post.position.set(x, 1.7, 0);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 12), bloom);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 6), bloom);
       head.position.set(x, 3.5, 0);
       g.add(post, head);
     });
-    const bow = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.22, 10, 24, Math.PI), bloom);
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.22, 6, 18, Math.PI), bloom);
     bow.position.y = 3.35;
     bow.rotation.z = Math.PI;
     g.add(bow);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const ab = PE.propKit.createBatch();
+      [-1.7, 1.7].forEach((px) => {
+        PE.propKit.addCBox(ab, 0.92, 0.32, 0.92, 0.06, px, 0.16, 0, "#d9c8b4", 0, 0, 0);
+        PE.propKit.addCBox(ab, 0.68, 0.18, 0.68, 0.04, px, 0.4, 0, "#efe3d4", 0, 0, 0);
+      });
+      g.add(PE.propKit.batchToMesh(ab, PE.propKit.lambertMaterial(), "v57-arch-plinths"));
+    }
     const petals = new Float32Array(70 * 3);
     for (let i = 0; i < 70; i++) {
       petals[i * 3] = (Math.random() - 0.5) * 4.2;
@@ -516,6 +534,16 @@
     soil.rotation.x = -Math.PI / 2;
     soil.position.set(BED.x, 0.14, BED.z);
     outdoor.add(soil);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const rb = PE.propKit.createBatch();
+      const segs = 12;
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const r = 3.22;
+        PE.propKit.addCBox(rb, 1.82, 0.26, 0.28, 0.04, BED.x + Math.cos(a) * r, 0.16, BED.z + Math.sin(a) * r, i % 2 ? "#a8734d" : "#8f5e3e", 0, -a + Math.PI / 2, 0);
+      }
+      outdoor.add(PE.propKit.batchToMesh(rb, PE.propKit.lambertMaterial(), "v57-bed-rim"));
+    }
     const flowers = [];
     [0.7, 1.25, 1.8, 2.35].forEach((rad, ring) => {
       const count = 8 + ring * 2;
@@ -589,7 +617,7 @@
       dummy.updateMatrix();
       wildMesh.setMatrixAt(i, dummy.matrix);
     });
-    const bushMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 14, 12), lambert("#4f9a52"), Math.max(1, bushes.length));
+    const bushMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.55, 0), lambert("#4f9a52"), Math.max(1, bushes.length));
     bushMesh.name = "v57-bushes";
     bushes.forEach((p, i) => {
       dummy.position.set(p[0], 0.32 * p[2], p[1]);
@@ -655,7 +683,7 @@
       dummy.updateMatrix();
       fence.setMatrixAt(i, dummy.matrix);
     });
-    const rim = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 10, 8), lambert("#d9d0c2"), border.length);
+    const rim = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.28, 0), lambert("#d9d0c2"), border.length);
     rim.name = "v57-border";
     border.forEach((p, i) => {
       dummy.position.set(p[0], 0.16, p[1]);
@@ -664,7 +692,7 @@
       dummy.updateMatrix();
       rim.setMatrixAt(i, dummy.matrix);
     });
-    const hedge = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 12, 10), lambert("#3f8a48"), posts.length);
+    const hedge = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.42, 0), lambert("#3f8a48"), posts.length);
     hedge.name = "v57-hedge";
     posts.forEach((p, i) => {
       dummy.position.set(p[0] * 0.96, 0.28, p[1] * 0.96);
@@ -677,7 +705,7 @@
     const orchard = [];
     for (let i = 0; i < 8; i++) orchard.push([22 + (i % 4) * 2.2, 14 + Math.floor(i / 4) * 2.4, 0.75]);
     const fruitTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.14, 1.2, 6), lambert("#8a5a32"), orchard.length);
-    const fruit = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 10, 8), lambert("#c45b8a"), orchard.length);
+    const fruit = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.55, 0), lambert("#c45b8a"), orchard.length);
     fruit.name = "v57-orchard";
     orchard.forEach((p, i) => {
       dummy.position.set(p[0], 0.6, p[1]);
@@ -699,7 +727,7 @@
         plums.push([base[0] + 0.5 + (col - 1) * 0.32, base[1] - 0.34]);
       }
     });
-    const plumMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 12, 10), lambert("#ff4d6a"), plums.length);
+    const plumMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.1, 1), lambert("#ff4d6a"), plums.length);
     plumMesh.name = "v57-plums";
     plums.forEach((p, i) => {
       const n = i < 6 ? i : i - 6;
@@ -716,10 +744,16 @@
     outdoor.add(orchardSign);
     const burrow = new THREE.Group();
     burrow.name = "v57-burrow";
-    const mound = add(burrow, new THREE.SphereGeometry(1.1, 14, 10), "#c4a574", 0, 0.35, 0);
+    const mound = add(burrow, new THREE.SphereGeometry(1.1, 10, 7), "#c4a574", 0, 0.35, 0);
     mound.scale.y = 0.45;
     const hole = add(burrow, new THREE.CircleGeometry(0.38, 16), "#5a4030", 0.15, 0.42, 0.72);
     hole.rotation.x = -0.8;
+    if (PE.propKit && PE.propKit.createBatch) {
+      const bb = PE.propKit.createBatch();
+      PE.propKit.addCBox(bb, 0.96, 0.16, 0.24, 0.04, 0.15, 0.68, 0.66, "#8a5a32", 0, 0, 0);
+      PE.propKit.addLiner(bb, 0.78, 0.56, 0.2, 0.15, 0.36, 0.62, "+z", 0.05, "#2c2219", 0.01);
+      burrow.add(PE.propKit.batchToMesh(bb, PE.propKit.lambertMaterial(), "v57-burrow-trim"));
+    }
     burrow.position.set(-16, 0, 10);
     outdoor.add(burrow);
     col(-16, 10, 1.1);
@@ -780,9 +814,21 @@
     col(HOUSE.x, HOUSE.z, 1.5);
     add(house, new THREE.CylinderGeometry(2.4, 2.6, 0.28, 16), "#e7c9a4", 0, 3.3, 0);
     add(house, new THREE.SphereGeometry(2.1, 16, 12), "#f4a0b8", 0, 5.1, 0);
-    const door = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16), lambert("#6b4632"));
+    const door = new THREE.Mesh(new THREE.CircleGeometry(0.55, 12), lambert("#6b4632"));
     door.position.set(0, 1.15, 1.45);
     house.add(door);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const hb = PE.propKit.createBatch();
+      PE.propKit.addCBox(hb, 1.24, 0.14, 0.26, 0.03, 0, 1.72, 1.46, "#a8734d", 0, 0, 0);
+      PE.propKit.addCBox(hb, 0.16, 1.22, 0.22, 0.03, -0.58, 1.12, 1.46, "#8a5a32", 0, 0, 0);
+      PE.propKit.addCBox(hb, 0.16, 1.22, 0.22, 0.03, 0.58, 1.12, 1.46, "#8a5a32", 0, 0, 0);
+      PE.propKit.addLiner(hb, 1.04, 1.18, 0.16, 0, 1.12, 1.41, "+z", 0.05, "#2c2219", 0.01);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        PE.propKit.addCBox(hb, 0.14, 0.62, 0.14, 0.02, Math.cos(a) * 2.25, 3.68, Math.sin(a) * 2.25, "#c49a6a", 0, 0, 0);
+      }
+      house.add(PE.propKit.batchToMesh(hb, PE.propKit.lambertMaterial(), "v57-house-trim"));
+    }
     const houseSign = sign("Treehouse", "Rosalind's class");
     houseSign.position.set(3.2, 0, 1.6);
     houseSign.rotation.y = Math.atan2(4 - (HOUSE.x + 3.2), 16 - (HOUSE.z + 1.6));
@@ -1339,7 +1385,7 @@
     const el = document.getElementById("v57-lesson");
     if (el) el.classList.remove("show");
     if (which === "wing") openPlay();
-    if (watcher) note("Master Gardener. 0 coins.");
+    if (watcher) note("Master Gardener! Your garden is complete.");
     return { ok: true, done: true, pay: lastPay, stamp: v.passport.vale || 0, gardener: watcher, score: coins() };
   }
   function wingMat(kind) {
@@ -1742,10 +1788,10 @@
   function poll() {
     if (PE.camera) PE.camera.userData.v51hold = mode === "blossomvale";
     const covered = document.getElementById("v57-lesson") && document.getElementById("v57-lesson").classList.contains("show");
-    if (playing) flapButterflies();
+    if (playing && !motionPaused()) flapButterflies();
     if (mode === "blossomvale" && !covered && !busy) {
       releaseCastle();
-      herdStep();
+      if (!motionPaused()) herdStep();
       fadeTrees();
       if (PE.princess && !interior) {
         const p = PE.princess.position;
@@ -1765,18 +1811,20 @@
       if (quest) {
         if (playing) quest.style.display = "none";
         else {
-          const next = QUEST_CHAIN.find((id) => !(bag() && bag().quest && bag().quest[id]));
+          const qState = (bag() && bag().quest) || {};
+          const next = QUEST_CHAIN.find((id) => !qState[id]);
+          const doneCount = QUEST_CHAIN.filter((id) => qState[id]).length;
+          const stepBar = QUEST_CHAIN.map((id) => (qState[id] ? "●" : id === next ? "◉" : "○")).join(" ");
           quest.style.display = "block";
-          quest.textContent = next ? (next === "read" ? "Read with Rosalind" : "Next: " + next) : "Master Gardener";
+          quest.textContent = (next ? (next === "read" ? "Visit the Treehouse to read with Rosalind" : "Next: " + next) : "Master Gardener! Garden complete.") + " (" + doneCount + "/6) " + stepBar;
         }
       }
     }
     const quest = document.getElementById("v57-quest");
     if (quest && mode !== "blossomvale") quest.style.display = "none";
-    if (mode === "blossomvale" && PE.scene && PE.scene.fog && PE.scene.fog.color) {
-      PE.scene.fog.color.set("#ffe9f2");
-      PE.scene.fog.near = 28;
-      PE.scene.fog.far = 90;
+    if (mode === "blossomvale" && PE.scene) {
+      if (!valeFog && THREE.Fog) valeFog = new THREE.Fog("#ffe9f2", 28, 90);
+      if (valeFog && PE.scene.fog !== valeFog) PE.scene.fog = valeFog;
     }
     refreshGateNote();
     const bar = document.getElementById("prompt");
@@ -1976,8 +2024,20 @@
       g.fillText("Flower bed", 250, 180);
       if (stamp) g.fillText("Master Gardener", 60, 90);
     }
+    const qMap = (bag() && bag().quest) || {};
+    const nxtKey = QUEST_CHAIN.find((id) => !qMap[id]);
+    const spotsMap = { read: HOUSE, bees: POND, cycle: BED, orchard: { x: 24, z: 16 }, chain: { x: 10, z: 12 }, burrow: { x: -16, z: 12 } };
+    const tgt = nxtKey ? spotsMap[nxtKey] : HOUSE;
+    let bearing = 0;
+    if (tgt && PE.princess) {
+      bearing = Math.round(Math.atan2(tgt.x - PE.princess.position.x, -(tgt.z - PE.princess.position.z)) * 180 / Math.PI);
+    }
+    const compass = document.createElement("div");
+    compass.style.cssText = "display:inline-flex;align-items:center;gap:8px;max-width:100%;flex-wrap:wrap;box-sizing:border-box;margin-top:6px;padding:4px 10px;border-radius:999px;background:#fff4f8;border:2px solid #e7a0b8;font:700 13px Trebuchet MS,sans-serif;color:#5a3040";
+    compass.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${bearing}deg);${motionPaused() ? "" : "transition:transform .35s ease;"}"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#e07a9a" stroke-width="2"/><polygon points="12,3 15,12 12,10 9,12" fill="#e04f7a"/><polygon points="12,21 15,12 12,14 9,12" fill="#f7c4d6"/></svg><span>${nxtKey ? "Heading: " + (nxtKey === "read" ? "Treehouse (Rosalind)" : nxtKey) : "Master Gardener!"}</span>`;
     body.innerHTML = "";
     body.appendChild(c);
+    body.appendChild(compass);
   }
   function openMap() {
     const map = document.getElementById("v57-map");

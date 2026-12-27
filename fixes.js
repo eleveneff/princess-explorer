@@ -549,8 +549,11 @@
       const riding = PE.v54 && PE.v54.riding && PE.v54.riding();
       const castle = PE.v3 && PE.v3.castle;
       if (riding || kingdom() || (castle && castle.inCastle)) {
-        homeHidden.forEach((o) => { if (o) o.visible = true; });
+        homeHidden.forEach((o) => { if (o && !(o.userData && (o.userData.v54culled || o.userData.v47batched))) o.visible = true; });
         homeHidden.length = 0;
+        homeCull.force = true;
+        homeCull.px = null;
+        homeCull.pz = null;
         return;
       }
       cacheHome();
@@ -560,13 +563,13 @@
       homeCull.force = false;
       homeCull.px = px;
       homeCull.pz = pz;
-      homeHidden.forEach((o) => { if (o) o.visible = true; });
+      homeHidden.forEach((o) => { if (o && !(o.userData && (o.userData.v54culled || o.userData.v47batched))) o.visible = true; });
       homeHidden.length = 0;
       const bag = homeCull.targets;
       if (!bag) return;
       const nearHome = px * px + pz * pz < 20 * 20;
       bag.meshes.forEach((o) => {
-        if (!o.visible || (nearHome && o.userData && (o.userData.v54shell || o.userData.v54homeOnly))) return;
+        if (!o.visible || (o.userData && (o.userData.v54culled || o.userData.v47batched)) || (nearHome && o.userData && (o.userData.v54shell || o.userData.v54homeOnly))) return;
         o.getWorldPosition(homeTmp);
         const dx = homeTmp.x - px;
         const dz = homeTmp.z - pz;

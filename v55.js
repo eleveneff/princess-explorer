@@ -63,6 +63,8 @@
   let savedFog = undefined;
   let savedBg = undefined;
   let frostBg = null;
+  let frostFog = null;
+  let frostShotFog = null;
   let mode = "home";
   let interior = false;
   let lesson = null;
@@ -126,18 +128,27 @@
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
     }
   }
+  function motionPaused() {
+    if (typeof window !== "undefined" && window.__videoPause) return true;
+    if (PE && PE.reduceMotion) return true;
+    try {
+      if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    } catch (_e) {}
+    return false;
+  }
   function disposeTree(root) {
     if (!root) return;
-    if (window.GameKit && GameKit.disposeGroup) {
-      GameKit.disposeGroup(root);
-      return;
-    }
+    const TEX_SLOTS = ["map", "alphaMap", "emissiveMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "lightMap"];
     root.traverse((o) => {
-      if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+      if (o.userData && o.userData.shared) return;
+      if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared) && o.geometry.dispose) o.geometry.dispose();
       const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       mats.forEach((m) => {
-        if (!m || !m.dispose) return;
-        ["map", "alphaMap", "emissiveMap"].forEach((k) => { if (m[k] && m[k].dispose) m[k].dispose(); });
+        if (!m || (m.userData && m.userData.shared) || !m.dispose) return;
+        TEX_SLOTS.forEach((k) => {
+          const t = m[k];
+          if (t && !(t.userData && t.userData.shared) && t.dispose) t.dispose();
+        });
         m.dispose();
       });
     });
@@ -498,7 +509,7 @@
       drifts.push([center[0] - 0.6, center[1] - 2.2, 1.1]);
     });
     [[20, -22, 4.4], [-20, -6, 5.2], [24, 10, 3.8], [-6, 30, 4.8], [16, 20, 3.6], [-28, 22, 4.2]].forEach((d) => drifts.push(d));
-    const rockMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 14, 12), mat("#d5e2ee"), rocks.length + 5);
+    const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.72, 0), mat("#d5e2ee"), rocks.length + 5);
     const caps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 8, 6), snowMat(), rocks.length + drifts.length + 10);
     rocks.forEach((r, i) => {
       dummy.position.set(r[0], r[2] * 0.45, r[1]);
@@ -634,8 +645,23 @@
     gate.position.set(0, 0, -46);
     gate.name = "v55-return-gate";
     root.add(gate);
-    const dock = add(root, new THREE.CylinderGeometry(1.1, 1.1, 3.6, 10), "#d9c4a4", 2.4, 0.3, -38, 0.7, 0.12, 1);
-    dock.name = "v55-dock";
+    let dock;
+    if (PE.propKit && PE.propKit.createBatch) {
+      const db = PE.propKit.createBatch();
+      PE.propKit.addCBox(db, 1.65, 0.24, 3.7, 0.05, 0, 0, 0, "#d9c4a4", 0, 0, 0);
+      PE.propKit.addCBox(db, 1.72, 0.1, 0.28, 0.03, 0, 0.08, -1.65, "#8d5a34", 0, 0, 0);
+      PE.propKit.addCBox(db, 1.72, 0.1, 0.28, 0.03, 0, 0.08, 1.65, "#8d5a34", 0, 0, 0);
+      PE.propKit.addCBox(db, 0.2, 0.78, 0.2, 0.04, -0.68, 0.28, -1.55, "#6b4632", 0, 0, 0);
+      PE.propKit.addCBox(db, 0.2, 0.78, 0.2, 0.04, 0.68, 0.28, -1.55, "#6b4632", 0, 0, 0);
+      PE.propKit.addLiner(db, 0.32, 0.14, 0.32, -0.68, 0.66, -1.55, "+y", 0.04, "#2c2219", 0.01);
+      PE.propKit.addLiner(db, 0.32, 0.14, 0.32, 0.68, 0.66, -1.55, "+y", 0.04, "#2c2219", 0.01);
+      dock = PE.propKit.batchToMesh(db, PE.propKit.lambertMaterial(), "v55-dock");
+      dock.position.set(2.4, 0.24, -38);
+      root.add(dock);
+    } else {
+      dock = add(root, new THREE.CylinderGeometry(1.1, 1.1, 3.6, 10), "#d9c4a4", 2.4, 0.3, -38, 0.7, 0.12, 1);
+      dock.name = "v55-dock";
+    }
     const parkedBoat = dockSwan();
     parkedBoat.position.set(0, 0.15, -38);
     parkedBoat.name = "v55-dock-swan";
@@ -839,6 +865,7 @@
     root.userData.herds = built;
   }
   function bobHerds(root) {
+    if (motionPaused()) return;
     const herds = root && root.userData.herds;
     if (!herds) return;
     const t = (typeof performance !== "undefined" ? performance.now() : Date.now()) * 0.001;
@@ -909,7 +936,7 @@
     left.position.set(-2.3, 2.2, 0);
     const right = left.clone();
     right.position.x = 2.3;
-    const crown = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.28, 10, 24, Math.PI), glow);
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.28, 6, 18, Math.PI), glow);
     crown.position.y = 4.15;
     crown.rotation.z = Math.PI;
     g.add(left, right, crown);
@@ -947,7 +974,7 @@
     {
       const d = new THREE.Object3D();
       const postInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.1, 1.8, 6), new THREE.MeshLambertMaterial({ color: "#6b4632" }), 2);
-      const lampInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: "#fff1b0" }), 2);
+      const lampInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: "#fff1b0" }), 2);
       [-3.6, 3.6].forEach((x, i) => {
         d.position.set(x, 0.9, 0.15);
         d.rotation.set(0, 0, 0);
@@ -967,6 +994,16 @@
     ring.position.y = 0.22;
     ring.name = "v55-gate-ring";
     g.add(ring);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const ab = PE.propKit.createBatch();
+      [-2.3, 2.3].forEach((px) => {
+        PE.propKit.addCBox(ab, 1.48, 0.42, 1.48, 0.08, px, 0.21, 0, "#d5e2ee", 0, 0, 0);
+        PE.propKit.addCBox(ab, 1.18, 0.26, 1.18, 0.06, px, 0.52, 0, "#eef6fc", 0, 0, 0);
+        PE.propKit.addLiner(ab, 1.24, 0.14, 1.24, px, 0.4, 0, "+y", 0.05, "#2c2219", 0.01);
+      });
+      const plinths = PE.propKit.batchToMesh(ab, PE.propKit.lambertMaterial(), "v55-arch-plinths");
+      g.add(plinths);
+    }
     const board = gateSign("Aurora Gate", "Frostmere");
     board.position.set(9.2, 0, 3.6);
     board.rotation.y = -0.7;
@@ -1005,33 +1042,60 @@
     g.name = "v55-cabin";
     const shell = new THREE.Group();
     shell.name = "v55-cabin-out";
-    const logs = woodMat();
-    for (let i = 0; i < 5; i++) {
-      const y = 0.35 + i * 0.42;
-      [[-2.3, 0, 1], [2.3, 0, 1], [0, -1.7, 0]].forEach(([x, z, along]) => {
-        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, along ? 3.6 : 4.4, 8), logs);
-        log.rotation.z = along ? Math.PI / 2 : 0;
-        log.rotation.x = along ? 0 : Math.PI / 2;
-        log.position.set(x, y, z);
-        shell.add(log);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const cb = PE.propKit.createBatch();
+      const logColors = ["#8f5e3e", "#9e6b48", "#8f5e3e", "#a8734d", "#946240"];
+      for (let i = 0; i < 5; i++) {
+        const y = 0.35 + i * 0.42;
+        const cHex = logColors[i];
+        PE.propKit.addCBox(cb, 0.38, 0.38, 3.65, 0.07, -2.3, y, 0, cHex, 0, 0, 0);
+        PE.propKit.addCBox(cb, 0.38, 0.38, 3.65, 0.07, 2.3, y, 0, cHex, 0, 0, 0);
+        PE.propKit.addCBox(cb, 4.5, 0.38, 0.38, 0.07, 0, y, -1.7, cHex, 0, 0, 0);
+      }
+      // Corner timber caps + chamfered gable roof eaves + snow caps
+      [[-2.3, -1.7], [2.3, -1.7], [-2.3, 1.7], [2.3, 1.7]].forEach(([cx, cz]) => {
+        PE.propKit.addCBox(cb, 0.48, 2.35, 0.48, 0.06, cx, 1.18, cz, "#6b4632", 0, 0, 0);
       });
+      PE.propKit.addCBox(cb, 5.25, 0.22, 2.65, 0.05, 0, 2.7, -0.7, "#8d5a3a", 0.45, 0, 0);
+      PE.propKit.addCBox(cb, 5.25, 0.22, 2.65, 0.05, 0, 2.7, 0.7, "#7d4f32", -0.45, 0, 0);
+      PE.propKit.addCBox(cb, 4.7, 0.16, 2.25, 0.05, 0, 2.88, -0.85, "#f0f7fc", 0.45, 0, 0);
+      PE.propKit.addCBox(cb, 4.7, 0.16, 2.25, 0.05, 0, 2.88, 0.85, "#e6f2fa", -0.45, 0, 0);
+      // Stone chimney + chamfered cap + recessed flue liner
+      PE.propKit.addCBox(cb, 0.74, 0.96, 0.74, 0.06, 1.4, 3.16, -0.2, "#8a94a0", 0, 0, 0);
+      PE.propKit.addCBox(cb, 0.88, 0.18, 0.88, 0.04, 1.4, 3.68, -0.2, "#dce8f2", 0, 0, 0);
+      PE.propKit.addLiner(cb, 0.46, 0.22, 0.46, 1.4, 3.62, -0.2, "+y", 0.05, "#2c2219", 0.01);
+      // Recessed front window frame backing
+      PE.propKit.addLiner(cb, 0.98, 0.86, 0.16, 0, 1.3, 1.66, "+z", 0.06, "#2c2219", 0.01);
+      shell.add(PE.propKit.batchToMesh(cb, PE.propKit.lambertMaterial(), "v55-cabin-shell"));
+    } else {
+      const logs = woodMat();
+      for (let i = 0; i < 5; i++) {
+        const y = 0.35 + i * 0.42;
+        [[-2.3, 0, 1], [2.3, 0, 1], [0, -1.7, 0]].forEach(([x, z, along]) => {
+          const log = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, along ? 3.6 : 4.4, 8), logs);
+          log.rotation.z = along ? Math.PI / 2 : 0;
+          log.rotation.x = along ? 0 : Math.PI / 2;
+          log.position.set(x, y, z);
+          shell.add(log);
+        });
+      }
+      const roofL = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 2.6), mat("#8d5a3a"));
+      roofL.position.set(0, 2.7, -0.7);
+      roofL.rotation.x = 0.45;
+      const roofR = roofL.clone();
+      roofR.position.z = 0.7;
+      roofR.rotation.x = -0.45;
+      shell.add(roofL, roofR);
+      const capMat = snowMat();
+      const capL = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.12, 2.2), capMat);
+      capL.position.set(0, 2.86, -0.85);
+      capL.rotation.x = 0.45;
+      const capR = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.12, 2.2), capMat);
+      capR.position.set(0, 2.86, 0.85);
+      capR.rotation.x = -0.45;
+      shell.add(capL, capR);
+      add(shell, new THREE.BoxGeometry(0.7, 0.9, 0.7), "#6b4632", 1.4, 3.15, -0.2);
     }
-    const roofL = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 2.6), mat("#8d5a3a"));
-    roofL.position.set(0, 2.7, -0.7);
-    roofL.rotation.x = 0.45;
-    const roofR = roofL.clone();
-    roofR.position.z = 0.7;
-    roofR.rotation.x = -0.45;
-    shell.add(roofL, roofR);
-    const capMat = snowMat();
-    const capL = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.12, 2.2), capMat);
-    capL.position.set(0, 2.86, -0.85);
-    capL.rotation.x = 0.45;
-    const capR = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.12, 2.2), capMat);
-    capR.position.set(0, 2.86, 0.85);
-    capR.rotation.x = -0.45;
-    shell.add(capL, capR);
-    add(shell, new THREE.BoxGeometry(0.7, 0.9, 0.7), "#6b4632", 1.4, 3.15, -0.2);
     const win = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.7), new THREE.MeshBasicMaterial({ color: "#d7f4ff", transparent: true, opacity: 0.8 }));
     win.position.set(0, 1.3, 1.72);
     shell.add(win);
@@ -1067,15 +1131,31 @@
       wall.position.set(x, y, z);
       inside.add(wall);
     });
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.28), boards);
-    shelf.position.set(1.45, 1.72, -1.55);
-    const book = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.14), mat("#2a4a6a"));
-    book.position.set(1.15, 1.88, -1.52);
-    inside.add(shelf, book);
     const ceil = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.1, 3.6), mat("#e7d3b0"));
     ceil.position.y = 2.45;
     inside.add(ceil);
-    add(inside, new THREE.BoxGeometry(1.3, 1.15, 0.4), "#5c4638", -1.4, 0.62, -1.5);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const fb = PE.propKit.createBatch();
+      PE.propKit.addCBox(fb, 1.18, 0.1, 0.3, 0.02, 1.45, 1.72, -1.55, "#b9895a", 0, 0, 0);
+      PE.propKit.addCBox(fb, 0.18, 0.24, 0.16, 0.02, 1.15, 1.88, -1.52, "#2a4a6a", 0, 0, 0);
+      PE.propKit.addCBox(fb, 1.38, 1.18, 0.44, 0.05, -1.4, 0.62, -1.5, "#6b5446", 0, 0, 0);
+      PE.propKit.addCBox(fb, 1.5, 0.12, 0.54, 0.03, -1.4, 1.24, -1.48, "#8c7566", 0, 0, 0);
+      PE.propKit.addLiner(fb, 0.86, 0.68, 0.24, -1.4, 0.84, -1.36, "+z", 0.05, "#2c2219", 0.01);
+      PE.propKit.addCBox(fb, 1.64, 0.14, 0.72, 0.03, 1.15, 0.85, -1.35, "#a67c52", 0, 0, 0);
+      PE.propKit.addCBox(fb, 0.14, 0.72, 0.14, 0.02, 0.55, 0.4, -1.35, "#8a603a", 0, 0, 0);
+      PE.propKit.addCBox(fb, 0.14, 0.72, 0.14, 0.02, 1.75, 0.4, -1.35, "#8a603a", 0, 0, 0);
+      inside.add(PE.propKit.batchToMesh(fb, PE.propKit.lambertMaterial(), "v55-cabin-furn"));
+    } else {
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.28), boards);
+      shelf.position.set(1.45, 1.72, -1.55);
+      const book = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.14), mat("#2a4a6a"));
+      book.position.set(1.15, 1.88, -1.52);
+      inside.add(shelf, book);
+      add(inside, new THREE.BoxGeometry(1.3, 1.15, 0.4), "#5c4638", -1.4, 0.62, -1.5);
+      add(inside, new THREE.BoxGeometry(1.6, 0.12, 0.7), "#a67c52", 1.15, 0.85, -1.35);
+      add(inside, new THREE.BoxGeometry(0.12, 0.7, 0.12), "#a67c52", 0.55, 0.4, -1.35);
+      add(inside, new THREE.BoxGeometry(0.12, 0.7, 0.12), "#a67c52", 1.75, 0.4, -1.35);
+    }
     const fireMat = new THREE.MeshLambertMaterial({ color: "#ffd27a", emissive: "#ff6a1a", emissiveIntensity: 1.4 });
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 8), fireMat);
     flame.position.set(-1.4, 1.15, -1.28);
@@ -1085,10 +1165,7 @@
     const fireLight = new THREE.PointLight("#ffb060", 2.4, 7, 2);
     fireLight.position.set(-1.4, 1.45, -1.05);
     inside.add(fireLight);
-    const desk = add(inside, new THREE.BoxGeometry(1.6, 0.12, 0.7), "#a67c52", 1.15, 0.85, -1.35);
-    desk.name = "v55-desk";
-    add(inside, new THREE.BoxGeometry(0.12, 0.7, 0.12), "#a67c52", 0.55, 0.4, -1.35);
-    add(inside, new THREE.BoxGeometry(0.12, 0.7, 0.12), "#a67c52", 1.75, 0.4, -1.35);
+
     const thermo = add(inside, new THREE.CylinderGeometry(0.05, 0.05, 0.55, 8), "#e23b3b", 0.7, 1.25, -1.45);
     thermo.name = "v55-thermometer";
     const baro = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 12), mat("#f7f1e4"));
@@ -1636,7 +1713,7 @@
       releaseCastle();
       tintFrost(true);
       const flakes = world && world.userData.flakes;
-      if (flakes) {
+      if (flakes && !motionPaused()) {
         const arr = flakes.geometry.attributes.position;
         for (let i = 0; i < arr.count; i++) {
           let y = arr.getY(i) - 0.045;
@@ -1693,7 +1770,18 @@
       bobHerds(world);
       const mark = world && world.getObjectByName("v55-next");
       const nxt = nextSpot();
-      if (mark && nxt) mark.position.set(nxt.x, 0.25, nxt.z);
+      if (mark && nxt) {
+        if (!motionPaused()) {
+          const mt = (typeof performance !== "undefined" ? performance.now() : Date.now()) * 0.0022;
+          const s = 1 + Math.sin(mt * 2.2) * 0.1;
+          mark.position.set(nxt.x, 0.25 + Math.sin(mt * 1.8) * 0.05, nxt.z);
+          mark.scale.set(s, s, 1);
+          mark.rotation.z = mt * 0.5;
+        } else {
+          mark.position.set(nxt.x, 0.25, nxt.z);
+          mark.scale.set(1, 1, 1);
+        }
+      }
       const quest = document.getElementById("v55-quest");
       if (quest) {
         quest.style.display = "block";
@@ -1993,11 +2081,12 @@
             o.shadow.autoUpdate = false;
           });
         }
-        if (PE.scene.fog && PE.scene.fog.color) {
-          PE.scene.fog.color.set("#c5e4fb");
+        if (PE.scene && THREE.Fog) {
           const high = camLock === "aerial" || camLock === "map" || PE.camera.position.y > 18;
-          PE.scene.fog.near = high ? 42 : 62;
-          PE.scene.fog.far = high ? 118 : 160;
+          if (!frostFog) frostFog = new THREE.Fog("#c5e4fb", high ? 42 : 62, high ? 118 : 160);
+          frostFog.near = high ? 42 : 62;
+          frostFog.far = high ? 118 : 160;
+          if (PE.scene.fog !== frostFog) PE.scene.fog = frostFog;
         }
         return raw(scene, camera);
       }
@@ -2023,10 +2112,9 @@
         if (!frostBg) frostBg = new THREE.Color("#5aa6ea");
         if (PE.scene.background !== frostBg) PE.scene.background = frostBg;
         if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
-        if (PE.scene.fog && PE.scene.fog.color) {
-          PE.scene.fog.color.set("#9ec8f5");
-          PE.scene.fog.near = 70;
-          PE.scene.fog.far = 220;
+        if (PE.scene && THREE.Fog) {
+          if (!frostShotFog) frostShotFog = new THREE.Fog("#9ec8f5", 70, 220);
+          if (PE.scene.fog !== frostShotFog) PE.scene.fog = frostShotFog;
         }
         PE.camera.userData.v51hold = true;
         PE.camera.position.set(shot[0], shot[1], shot[2]);
@@ -2047,7 +2135,7 @@
   function cue(name) { if (window.PESfx) PESfx.play(name); }
   function nextProof() {
     const q = (bag() && bag().quest) || {};
-    if (!q.read) return { id: "read", name: "Read the sky with Aurora" };
+    if (!q.read) return { id: "read", name: "Go to Weather Watch to read the sky with Aurora" };
     return PROOF_SPOTS.find((spot) => !q[spot.id]) || null;
   }
   function nearProof() {
@@ -2351,8 +2439,17 @@
       g.font = "800 28px Trebuchet MS, sans-serif";
       g.fillText("Master Weather Watcher", 430, 520);
     }
+    const compass = document.createElement("div");
+    const nxtMap = nextSpot();
+    let bearing = 0;
+    if (nxtMap && PE.princess) {
+      bearing = Math.round(Math.atan2(nxtMap.x - PE.princess.position.x, -(nxtMap.z - PE.princess.position.z)) * 180 / Math.PI);
+    }
+    compass.style.cssText = "position:relative;display:inline-flex;align-items:center;gap:8px;max-width:100%;flex-wrap:wrap;box-sizing:border-box;margin-top:4px;padding:4px 10px;border-radius:999px;background:#eef6fc;border:2px solid #7eb6e8;font:700 13px Trebuchet MS,sans-serif;color:#1d4e89";
+    compass.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${bearing}deg);${motionPaused() ? "" : "transition:transform .35s ease;"}"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#1d6ea8" stroke-width="2"/><polygon points="12,3 15,12 12,10 9,12" fill="#e23b3b"/><polygon points="12,21 15,12 12,14 9,12" fill="#7eb6e8"/></svg><span>${nxtMap ? "Heading: " + nxtMap.name : "All Frostmere stops visited"}</span>`;
     const note = document.createElement("p");
     note.textContent = (mapMark ? mapMark + " is marked." : "Tap the painted map to mark a place.") + (stamp ? " Frostmere stamp." : "") + (watcher ? " Passport: Master Weather Watcher." : "") + (lilyLine ? " Passport line: swan lilies." : "");
+    body.appendChild(compass);
     body.appendChild(note);
     canvas.addEventListener("click", (ev) => {
       const rect = canvas.getBoundingClientRect();

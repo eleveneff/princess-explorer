@@ -72,6 +72,7 @@
     coveTexCache.clear();
     coveTexSet.clear();
   }
+  const TEX_SLOTS = ["map", "alphaMap", "emissiveMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "lightMap"];
   function detachCachedMaps(root) {
     if (!root || !root.traverse) return;
     root.traverse((o) => {
@@ -79,11 +80,40 @@
       for (let i = 0; i < mats.length; i++) {
         const m = mats[i];
         if (!m) continue;
-        ["map", "alphaMap", "emissiveMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"].forEach((k) => {
+        for (let s = 0; s < TEX_SLOTS.length; s++) {
+          const k = TEX_SLOTS[s];
           if (m[k] && (coveTexSet.has(m[k]) || (m[k].userData && m[k].userData.shared))) m[k] = null;
-        });
+        }
       }
     });
+  }
+  function disposeTree(root) {
+    if (!root || !root.traverse) return;
+    root.traverse((o) => {
+      if (o.userData && o.userData.shared) return;
+      if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared) && typeof o.geometry.dispose === "function") {
+        o.geometry.dispose();
+      }
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i];
+        if (!m || (m.userData && m.userData.shared) || typeof m.dispose !== "function") continue;
+        for (let s = 0; s < TEX_SLOTS.length; s++) {
+          const t = m[TEX_SLOTS[s]];
+          if (t && !(t.userData && t.userData.shared) && !coveTexSet.has(t) && typeof t.dispose === "function") t.dispose();
+        }
+        m.dispose();
+      }
+    });
+  }
+  function covePropMat() {
+    const pk = PE.propKit;
+    const m = pk && pk.lambertMaterial ? pk.lambertMaterial() : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    if (m) {
+      m.userData = m.userData || {};
+      m.userData.shared = true;
+    }
+    return m;
   }
   function tex(url, rx, ry, kind) {
     const k = "url:" + url + "|" + (rx || 1) + "|" + (ry || 1) + "|" + (kind || "color");
@@ -112,6 +142,15 @@
   let savedFog = undefined;
   let savedBg = undefined;
   let coveBg = null;
+  let coveFog = null;
+  function motionPaused() {
+    if (typeof window !== "undefined" && window.__videoPause) return true;
+    if (PE && PE.reduceMotion) return true;
+    try {
+      if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    } catch (_e) { /* matchMedia optional in Node */ }
+    return false;
+  }
   let trackedTextures = new Set();
   function trackTex(t) {
     if (t && typeof t.dispose === "function") trackedTextures.add(t);
@@ -252,6 +291,12 @@
         const mats = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
           if (!m || !m.color) return m;
           const c = m.clone();
+          TEX_SLOTS.forEach((k) => {
+            if (c[k]) {
+              c[k].userData = c[k].userData || {};
+              c[k].userData.shared = true;
+            }
+          });
           const r = c.color.r, gv = c.color.g, b = c.color.b;
           if (r > 0.7 && gv > 0.45 && b < 0.55) c.color.set("#4a3428");
           else if (r > 0.75 && b > 0.4 && r - gv > 0.12) c.color.set("#2f9a8a");
@@ -270,12 +315,12 @@
       meshes.forEach((o) => {
         rel.multiplyMatrices(inv, o.matrixWorld);
         const baked = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-        const geo = baked.clone();
-        geo.applyMatrix4(rel);
+        baked.applyMatrix4(rel);
         const mapId = o.material.map ? o.material.map.uuid : "";
         const key = (o.material.color ? o.material.color.getHexString() : "x") + "|" + mapId;
         if (!buckets.has(key)) buckets.set(key, { material: o.material, geos: [] });
-        buckets.get(key).geos.push(geo);
+        else if (o.material !== buckets.get(key).material && typeof o.material.dispose === "function") o.material.dispose();
+        buckets.get(key).geos.push(baked);
       });
       buckets.forEach((bucket) => {
         const positions = [];
@@ -294,6 +339,7 @@
           });
           if (uvs.length === positions.length / 3 * 2) merged.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
         }
+        bucket.geos.forEach((geo) => { if (geo && typeof geo.dispose === "function") geo.dispose(); });
         merged.computeVertexNormals();
         const mesh = new THREE.Mesh(merged, bucket.material);
         mesh.castShadow = false;
@@ -411,6 +457,7 @@
     });
   }
   function swim() {
+    if (motionPaused()) return;
     const t = performance.now() / 1000;
     const fish = world && world.getObjectByName("v56-fish");
     if (fish && fish.userData.v56places) {
@@ -708,30 +755,51 @@
     outdoor.add(sail);
     const dock = new THREE.Group();
     dock.name = "v56-dock";
-    const plankPos = [];
-    const plankUv = [];
-    for (let i = 0; i < 6; i++) {
-      const geo = new THREE.BoxGeometry(0.2, 0.045, 6.5).toNonIndexed();
-      geo.translate((i - 2.5) * 0.24, 0.34, 3.35);
-      const pos = geo.attributes.position;
-      const uv = geo.attributes.uv;
-      for (let v = 0; v < pos.count; v++) {
-        plankPos.push(pos.getX(v), pos.getY(v), pos.getZ(v));
-        plankUv.push(uv.getX(v), (i + uv.getY(v)) / 6);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const pk = PE.propKit;
+      const db = pk.createBatch();
+      for (let i = 0; i < 6; i++) {
+        pk.addCBox(db, 0.22, 0.06, 6.52, 0.014, (i - 2.5) * 0.24, 0.34, 3.35, i % 2 ? "#e0b27a" : "#b97f47", 0, 0, 0);
       }
+      pk.addCBox(db, 1.66, 0.08, 0.22, 0.018, 0, 0.36, 0.16, "#8d5a32", 0, 0, 0);
+      pk.addCBox(db, 1.66, 0.08, 0.22, 0.018, 0, 0.36, 6.54, "#8d5a32", 0, 0, 0);
+      for (let i = 0; i < 5; i++) {
+        const pz = 0.5 + i * 1.45;
+        pk.addCBox(db, 1.56, 0.08, 0.14, 0.014, 0, 0.28, pz, "#7a4d2c", 0, 0, 0);
+        [-0.78, 0.78].forEach((px) => {
+          pk.addCBox(db, 0.18, 1.02, 0.18, 0.028, px, 0.08, pz, "#6b4632", 0, 0, 0);
+          pk.addCBox(db, 0.23, 0.07, 0.23, 0.018, px, 0.60, pz, "#a9764a", 0, 0, 0);
+          pk.addLiner(db, 0.16, 0.07, 0.16, px, 0.60, pz, "+y", 0.022, "#2c2219", 0.008);
+        });
+      }
+      const pier = pk.batchToMesh(db, covePropMat(), "v56-pier");
+      dock.add(pier);
+    } else {
+      const plankPos = [];
+      const plankUv = [];
+      for (let i = 0; i < 6; i++) {
+        const geo = new THREE.BoxGeometry(0.2, 0.045, 6.5).toNonIndexed();
+        geo.translate((i - 2.5) * 0.24, 0.34, 3.35);
+        const pos = geo.attributes.position;
+        const uv = geo.attributes.uv;
+        for (let v = 0; v < pos.count; v++) {
+          plankPos.push(pos.getX(v), pos.getY(v), pos.getZ(v));
+          plankUv.push(uv.getX(v), (i + uv.getY(v)) / 6);
+        }
+      }
+      const plankGeo = new THREE.BufferGeometry();
+      plankGeo.setAttribute("position", new THREE.Float32BufferAttribute(plankPos, 3));
+      plankGeo.setAttribute("uv", new THREE.Float32BufferAttribute(plankUv, 2));
+      const pier = new THREE.Mesh(plankGeo, deck);
+      pier.name = "v56-pier";
+      dock.add(pier);
+      const posts = [];
+      for (let i = 0; i < 5; i++) {
+        posts.push([-0.78, 0.05, 0.5 + i * 1.45, 0, 0, 0, 1, 1, 1]);
+        posts.push([0.78, 0.05, 0.5 + i * 1.45, 0, 0, 0, 1, 1, 1]);
+      }
+      scatter(dock, new THREE.CylinderGeometry(0.07, 0.09, 1.05, 6), wood, posts, "v56-posts");
     }
-    const plankGeo = new THREE.BufferGeometry();
-    plankGeo.setAttribute("position", new THREE.Float32BufferAttribute(plankPos, 3));
-    plankGeo.setAttribute("uv", new THREE.Float32BufferAttribute(plankUv, 2));
-    const pier = new THREE.Mesh(plankGeo, deck);
-    pier.name = "v56-pier";
-    dock.add(pier);
-    const posts = [];
-    for (let i = 0; i < 5; i++) {
-      posts.push([-0.78, 0.05, 0.5 + i * 1.45, 0, 0, 0, 1, 1, 1]);
-      posts.push([0.78, 0.05, 0.5 + i * 1.45, 0, 0, 0, 1, 1, 1]);
-    }
-    scatter(dock, new THREE.CylinderGeometry(0.07, 0.09, 1.05, 6), wood, posts, "v56-posts");
     outdoor.add(dock);
     const sign = board("Coral Cove", Math.PI);
     sign.position.set(2.15, 1.7, 0.15);
@@ -750,6 +818,27 @@
     chart.position.set(POOLS.x + 1.5, 1.45, POOLS.z + 1.4);
     chart.name = "v56-tide-board";
     outdoor.add(chart);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const pk = PE.propKit;
+      const pb = pk.createBatch();
+      // Main coral-stone tide pool basin with recessed #2c2219 "+y" liner
+      pk.addCBox(pb, 3.2, 0.28, 2.2, 0.05, 0, 0.14, 0, "#d8c4a0", 0, 0, 0);
+      pk.addLiner(pb, 2.72, 0.20, 1.72, 0, 0.18, 0, "+y", 0.05, "#2c2219", 0.01);
+      pk.addCBox(pb, 2.52, 0.06, 1.52, 0.015, 0, 0.20, 0, "#49c8da", 0, 0, 0);
+      // Coping stones around the rim
+      pk.addCBox(pb, 0.72, 0.14, 0.38, 0.035, -0.95, 0.30, -0.98, "#e8d8bc", 0, 0.08, 0);
+      pk.addCBox(pb, 0.84, 0.16, 0.40, 0.035, 0.85, 0.31, -0.96, "#cbb490", 0, -0.06, 0);
+      pk.addCBox(pb, 0.68, 0.14, 0.38, 0.035, -0.82, 0.30, 0.98, "#cbb490", 0, -0.05, 0);
+      pk.addCBox(pb, 0.78, 0.16, 0.40, 0.035, 0.62, 0.31, 0.98, "#e8d8bc", 0, 0.04, 0);
+      // Secondary tidal pocket & boardwalk step toward the chart sign
+      pk.addCBox(pb, 1.45, 0.22, 1.15, 0.04, -2.05, 0.11, 0.85, "#d8c4a0", 0, 0.24, 0);
+      pk.addCBox(pb, 1.05, 0.05, 0.78, 0.015, -2.05, 0.17, 0.85, "#6ad6d8", 0, 0.24, 0);
+      pk.addCBox(pb, 0.92, 0.08, 0.34, 0.018, 1.25, 0.12, 1.22, "#c4894f", 0, 0.25, 0);
+      pk.addCBox(pb, 0.92, 0.08, 0.34, 0.018, 1.52, 0.12, 0.82, "#d6a168", 0, 0.25, 0);
+      const poolsMesh = pk.batchToMesh(pb, covePropMat(), "v56-pools-kit");
+      poolsMesh.position.set(POOLS.x, 0, POOLS.z);
+      outdoor.add(poolsMesh);
+    }
     const turtleG = turtle();
     turtleG.name = "v56-turtle";
     turtleG.position.set(5.2, 0, 8.4);
@@ -784,13 +873,28 @@
     const door = new THREE.Group();
     door.name = "v56-door";
     door.position.set(HOUSE.x - 0.2, 0, doorZ);
-    add(door, new THREE.BoxGeometry(0.7, 1.12, 0.06), flat("#8d5a34"), 0, 0.56, 0);
-    add(door, new THREE.BoxGeometry(0.08, 1.2, 0.08), flat("#6a432c"), -0.39, 0.6, 0.02);
-    add(door, new THREE.BoxGeometry(0.08, 1.2, 0.08), flat("#6a432c"), 0.39, 0.6, 0.02);
-    add(door, new THREE.BoxGeometry(0.86, 0.08, 0.08), flat("#6a432c"), 0, 1.16, 0.02);
-    add(door, new THREE.SphereGeometry(0.045, 8, 6), flat("#f0d078"), 0.2, 0.54, 0.05);
-    const doormat = add(door, new THREE.BoxGeometry(0.92, 0.04, 0.48), flat("#c4894f"), 0, 0.06, -0.42);
-    doormat.name = "v56-doormat";
+    if (PE.propKit && PE.propKit.createBatch) {
+      const pk = PE.propKit;
+      const dorb = pk.createBatch();
+      // Recessed #2c2219 "+z" doorframe backing + chamfered jambs, lintel, panel, brass knob & mat
+      pk.addLiner(dorb, 0.80, 1.18, 0.14, 0, 0.60, 0.01, "+z", 0.022, "#2c2219", 0.008);
+      pk.addCBox(dorb, 0.70, 1.12, 0.07, 0.016, 0, 0.56, 0.0, "#8d5a34", 0, 0, 0);
+      pk.addCBox(dorb, 0.11, 1.22, 0.10, 0.020, -0.39, 0.61, 0.02, "#6a432c", 0, 0, 0);
+      pk.addCBox(dorb, 0.11, 1.22, 0.10, 0.020, 0.39, 0.61, 0.02, "#6a432c", 0, 0, 0);
+      pk.addCBox(dorb, 0.92, 0.11, 0.11, 0.020, 0, 1.18, 0.02, "#6a432c", 0, 0, 0);
+      pk.addCBox(dorb, 0.09, 0.09, 0.08, 0.018, 0.20, 0.54, 0.06, "#f0d078", 0, 0, 0);
+      pk.addCBox(dorb, 0.96, 0.06, 0.50, 0.015, 0, 0.06, -0.42, "#c4894f", 0, 0, 0);
+      const doorMesh = pk.batchToMesh(dorb, covePropMat(), "v56-doormat");
+      door.add(doorMesh);
+    } else {
+      add(door, new THREE.BoxGeometry(0.7, 1.12, 0.06), flat("#8d5a34"), 0, 0.56, 0);
+      add(door, new THREE.BoxGeometry(0.08, 1.2, 0.08), flat("#6a432c"), -0.39, 0.6, 0.02);
+      add(door, new THREE.BoxGeometry(0.08, 1.2, 0.08), flat("#6a432c"), 0.39, 0.6, 0.02);
+      add(door, new THREE.BoxGeometry(0.86, 0.08, 0.08), flat("#6a432c"), 0, 1.16, 0.02);
+      add(door, new THREE.SphereGeometry(0.045, 8, 6), flat("#f0d078"), 0.2, 0.54, 0.05);
+      const doormat = add(door, new THREE.BoxGeometry(0.92, 0.04, 0.48), flat("#c4894f"), 0, 0.06, -0.42);
+      doormat.name = "v56-doormat";
+    }
     outdoor.add(door);
     const houseSign = board("Map house", Math.PI);
     houseSign.position.set(HOUSE.x + 2.6, 1.55, HOUSE.z - 4.9);
@@ -818,9 +922,22 @@
     const shrine = new THREE.Group();
     shrine.name = "v56-shrine";
     shrine.visible = false;
-    add(shrine, new THREE.CylinderGeometry(1.15, 1.25, 0.12, 16), flat("#f6e4c4"), 0, 0.06, 0);
-    add(shrine, new THREE.CylinderGeometry(0.22, 0.28, 0.32, 10), flat("#e7d3b0"), 0, 0.24, 0);
-    add(shrine, new THREE.SphereGeometry(0.16, 12, 10), flat("#fffdf8"), 0, 0.5, 0);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const pk = PE.propKit;
+      const sb = pk.createBatch();
+      pk.addCBox(sb, 2.30, 0.12, 2.30, 0.045, 0, 0.06, 0, "#f6e4c4", 0, 0, 0);
+      pk.addCBox(sb, 1.65, 0.08, 1.65, 0.030, 0, 0.15, 0, "#edd6ae", 0, Math.PI / 4, 0);
+      pk.addCBox(sb, 0.52, 0.32, 0.52, 0.050, 0, 0.28, 0, "#e7d3b0", 0, 0, 0);
+      pk.addCBox(sb, 0.64, 0.08, 0.64, 0.025, 0, 0.44, 0, "#f4e3c5", 0, 0, 0);
+      pk.addLiner(sb, 0.44, 0.08, 0.44, 0, 0.46, 0, "+y", 0.024, "#2c2219", 0.008);
+      pk.addCBox(sb, 0.28, 0.28, 0.28, 0.075, 0, 0.56, 0, "#fffdf8", 0, Math.PI / 4, 0);
+      const shrineBase = pk.batchToMesh(sb, covePropMat(), "v56-shrine-plinth");
+      shrine.add(shrineBase);
+    } else {
+      add(shrine, new THREE.CylinderGeometry(1.15, 1.25, 0.12, 16), flat("#f6e4c4"), 0, 0.06, 0);
+      add(shrine, new THREE.CylinderGeometry(0.22, 0.28, 0.32, 10), flat("#e7d3b0"), 0, 0.24, 0);
+      add(shrine, new THREE.SphereGeometry(0.16, 12, 10), flat("#fffdf8"), 0, 0.5, 0);
+    }
     const spirals = [];
     const scallops = [];
     const shellMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -854,8 +971,23 @@
     add(room, new THREE.CircleGeometry(1.6, 20), flat("#e7f4ea"), 0, 0.12, -0.2).rotation.x = -Math.PI / 2;
     [[-4, 0], [4, 0]].forEach((p) => add(room, new THREE.BoxGeometry(0.3, 3.4, 8), flat("#f7f1e4"), p[0], 1.7, 0));
     add(room, new THREE.BoxGeometry(8, 3.4, 0.3), flat("#f7f1e4"), 0, 1.7, -4);
-    const table = add(room, new THREE.BoxGeometry(1.8, 0.7, 1.1), wood, 0, 0.45, -0.6);
-    table.name = "v56-table";
+    let table;
+    if (PE.propKit && PE.propKit.createBatch) {
+      const pk = PE.propKit;
+      const tb = pk.createBatch();
+      pk.addCBox(tb, 1.84, 0.10, 1.14, 0.024, 0, 0.75, 0, "#c8965d", 0, 0, 0);
+      pk.addCBox(tb, 1.62, 0.12, 0.94, 0.018, 0, 0.65, 0, "#8d5a34", 0, 0, 0);
+      [[-0.72, -0.38], [0.72, -0.38], [-0.72, 0.38], [0.72, 0.38]].forEach(([lx, lz]) => {
+        pk.addCBox(tb, 0.13, 0.62, 0.13, 0.022, lx, 0.39, lz, "#6b4632", 0, 0, 0);
+      });
+      pk.addLiner(tb, 1.56, 0.06, 0.92, 0, 0.79, 0, "+y", 0.018, "#2c2219", 0.008);
+      table = pk.batchToMesh(tb, covePropMat(), "v56-table");
+      table.position.set(0, 0.02, -0.6);
+      room.add(table);
+    } else {
+      table = add(room, new THREE.BoxGeometry(1.8, 0.7, 1.1), wood, 0, 0.45, -0.6);
+      table.name = "v56-table";
+    }
     const cloth = add(room, new THREE.PlaneGeometry(1.5, 0.9), flat("#ffffff", mapTexture()), 0, 0.82, -0.6);
     cloth.rotation.x = -Math.PI / 2;
     const wallMap = add(room, new THREE.PlaneGeometry(3.2, 2.1), flat("#ffffff", chartTex()), 0, 2.05, -3.72);
@@ -985,14 +1117,19 @@
     list._v56home.forEach((c) => list.push(c));
     delete list._v56home;
   }
+  function prefersReducedMotion() {
+    return motionPaused();
+  }
   function fade(on, done) {
     let el = document.getElementById("v56-fade");
     if (!el) {
       el = document.createElement("div");
       el.id = "v56-fade";
-      el.style.cssText = "position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .32s ease;background:#0e6a86";
+      const rm = motionPaused();
+      el.style.cssText = "position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:" + (rm ? "none" : "opacity .32s ease") + ";background:radial-gradient(circle at 50% 45%, rgba(255,244,196,0.28) 0%, rgba(14,106,134,0.96) 58%, #0e6a86 100%)";
       document.body.appendChild(el);
     }
+    el.style.transition = motionPaused() ? "none" : "opacity .32s ease";
     el.style.opacity = on ? "1" : "0";
     if (!on) {
       setTimeout(done, 340);
@@ -1058,10 +1195,8 @@
         if (oldSky && oldSky.parent) oldSky.parent.remove(oldSky);
         detachCachedMaps(world);
         detachCachedMaps(oldSky);
-        if (window.PEZoneKit && window.PEZoneKit.disposeTree) {
-          window.PEZoneKit.disposeTree(world);
-          if (oldSky) window.PEZoneKit.disposeTree(oldSky);
-        }
+        disposeTree(world);
+        if (oldSky) disposeTree(oldSky);
         disposeTrackedTextures();
         world = null;
       }
@@ -1072,6 +1207,16 @@
       if (PE.fixes && PE.fixes.softenParticles) {
         PE.fixes.softenParticles(world);
         PE.fixes.softenParticles(built.sky);
+        [world, built.sky].forEach((r) => {
+          if (!r || !r.traverse) return;
+          r.traverse((o) => {
+            const m = o && o.material;
+            if (o && o.isPoints && m && m.map && !coveTexSet.has(m.map)) {
+              m.map.userData = m.map.userData || {};
+              m.map.userData.shared = true;
+            }
+          });
+        });
       }
       adoptObstacles();
       if (savedFog === undefined && PE.scene) {
@@ -1111,26 +1256,26 @@
       if (sky && sky.parent) sky.parent.remove(sky);
       detachCachedMaps(world);
       detachCachedMaps(sky);
-      if (window.PEZoneKit && window.PEZoneKit.disposeTree) {
-        if (world) window.PEZoneKit.disposeTree(world);
-        if (sky) window.PEZoneKit.disposeTree(sky);
-      }
+      if (world) disposeTree(world);
+      if (sky) disposeTree(sky);
       disposeTrackedTextures();
       world = null;
       releaseObstacles();
       restoreHome();
       mode = "home";
       if (PE.v54 && PE.v54.restoreShellHidden) PE.v54.restoreShellHidden();
-      if (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.cleanupReturnState) window.PEZoneKit.guards.cleanupReturnState("cove");
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("cove", false);
       const v = ensure();
       v.world = "home";
       const retSpawn = (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.RETURN_SPAWN) || { x: 8.08, z: 8.14 };
       const spot = fountain ? { x: retSpawn.x, z: retSpawn.z } : { x: dockPoint().x + 2, z: dockPoint().z - 3 };
-    if (fountain && PE.v54 && PE.v54.triggerReturnRipple) PE.v54.triggerReturnRipple(spot.x, spot.z);
+      if (fountain && PE.v54 && PE.v54.triggerReturnRipple) PE.v54.triggerReturnRipple(spot.x, spot.z);
       const y = PE.groundH ? +PE.groundH(spot.x, spot.z) || 0 : 0;
       placeHero(spot.x, y, spot.z, 0);
       v.pos = { x: spot.x, y, z: spot.z };
+      if (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.cleanupReturnState) window.PEZoneKit.guards.cleanupReturnState("cove");
+      else if (PE.fixes && typeof PE.fixes.prepHome === "function") PE.fixes.prepHome();
+      hideCompass();
       const exit = document.getElementById("castle-exit-btn");
       if (exit) exit.classList.remove("show");
       persist();
@@ -1190,8 +1335,24 @@
     const q = card.q;
     showCard(`<h2>Measure the voyage</h2><p>${card.i + 1} of 3. This proof pays 0 coins.</p><p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-measure="${i}" type="button">${c}</button>`).join("") + (card.note ? `<p>${card.note}</p>` : ""));
   }
+  function settleBoardHint() {
+    if (!world) return;
+    const rose = world.getObjectByName("v56-rose");
+    if (rose && rose.material && rose.material.color) rose.material.color.setRGB(1, 1, 1);
+    const tb = world.getObjectByName("v56-tide-board");
+    if (tb && tb.children) {
+      for (let i = 0; i < tb.children.length; i++) {
+        const ch = tb.children[i];
+        if (ch && ch.isMesh && ch.material && ch.material.map && ch.material.color) ch.material.color.setRGB(1, 1, 1);
+      }
+    }
+    if (world.userData) world.userData.v56BoardsSettled = 1;
+  }
   function openTide() {
-    card = { kind: "tide", i: 0, phase: "ask", q: mix(TIDE[0]), practice: mix(TIDE_PRACTICE) };
+    const v = bag();
+    if (v && !v.seenBoards) { v.seenBoards = 1; persist(); }
+    settleBoardHint();
+    card = { kind: "tide", i: 0, phase: "ask", q: mix(TIDE[0]), practice: mix(TIDE_PRACTICE), note: "" };
     paintTide();
   }
   function paintTide() {
@@ -1200,7 +1361,7 @@
       return;
     }
     const q = card.phase === "practice" ? card.practice : card.q;
-    showCard(`<h2>Read the tide chart</h2><p>${card.phase === "practice" ? "This practice does not change your coins." : (card.i + 1) + " of 3. This proof pays 0 coins."}</p><p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-tide="${i}" type="button">${c}</button>`).join(""));
+    showCard(`<h2>Read the tide chart</h2><p>${card.phase === "practice" ? "This practice does not change your coins." : (card.i + 1) + " of 3. This proof pays 0 coins."}</p><p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-tide="${i}" type="button">${c}</button>`).join("") + (card.note ? `<p class="v56-why">${card.note}</p>` : ""));
   }
   function openMenu() {
     card = { kind: "menu" };
@@ -1225,7 +1386,7 @@
       el.innerHTML = `<h2>Let's learn it</h2><p>${lesson.bank[lesson.i].teach}</p><p>Practice next. It pays 0 coins.</p><button id="v56-next" type="button">Next</button>`;
     } else if (lesson.phase === "practice") {
       const q = lesson.practice;
-      el.innerHTML = `<h2>Try one like it</h2><p>This practice does not change your coins.</p><p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-p="${i}" type="button">${c}</button>`).join("");
+      el.innerHTML = `<h2>Try one like it</h2><p>This practice does not change your coins.</p><p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-p="${i}" type="button">${c}</button>`).join("") + (lesson.note ? `<p class="v56-why">${lesson.note}</p>` : "");
     } else {
       const q = lesson.shown;
       el.innerHTML = `<h2>${title}</h2><p>${lesson.i + 1} of 3. Nia reads it with you.</p><p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-q="${i}" type="button">${c}</button>`).join("");
@@ -1235,7 +1396,8 @@
     if (!lesson) return { ok: false };
     if (practice || lesson.phase === "practice") {
       const right = choice === lesson.practice.answer;
-      if (right) lesson.phase = "ask";
+      if (right) { lesson.note = ""; lesson.phase = "ask"; }
+      else lesson.note = "Why: " + (lesson.practice.teach || (lesson.bank[lesson.i] && lesson.bank[lesson.i].teach) || "Re-read the clue and try again.");
       paintLesson();
       return { ok: true, practice: true, pay: 0, right, score: coins() };
     }
@@ -1391,6 +1553,12 @@
       "#v56-map.show{display:flex}",
       "#v56-map .sheet{width:min(980px,94vw);max-height:calc(100vh - 24px);overflow:auto;background:#f3e0b8;border:8px solid #8d5a34;border-radius:18px;padding:12px}",
       "@media (max-width:1100px) and (min-height:500px){#castle-exit-btn.show{top:auto !important;bottom:16px !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;height:56px !important;width:max-content !important}}",
+      "#v56-compass{position:fixed;top:86px;left:50%;transform:translateX(-50%);z-index:35;display:none;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 24px);padding:6px 12px;background:rgba(16,60,82,.86);color:#fffaf2;border:2px solid #7fe1ef;border-radius:999px;font:700 13px/1.2 Trebuchet MS,sans-serif;pointer-events:none;box-sizing:border-box;text-align:center}",
+      "#v56-compass.show{display:inline-flex}",
+      "#v56-compass svg{width:22px;height:22px;flex:0 0 22px;display:block}",
+      "#v56-compass span{overflow-wrap:anywhere}",
+      "@media (max-width:480px){#v56-compass{top:56px;max-width:calc(100vw - 16px);padding:5px 10px;font-size:12px;border-radius:16px}}",
+      "@media (max-width:1100px) and (min-height:500px){#castle-exit-btn.show{top:auto !important;bottom:16px !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;height:56px !important;width:max-content !important}}",
       "@media (max-height:450px){#castle-exit-btn.show{top:auto !important;bottom:8px !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;height:40px !important;width:max-content !important;max-width:240px !important;margin:0 !important}}"
     ].join("");
     document.head.appendChild(s);
@@ -1399,6 +1567,11 @@
       el.id = id;
       document.body.appendChild(el);
     });
+    const compass = document.createElement("div");
+    compass.id = "v56-compass";
+    compass.setAttribute("aria-live", "polite");
+    compass.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#0d4158" stroke="#7fe1ef" stroke-width="1.8"/><g id="v56-compass-needle" transform="rotate(0 12 12)"><polygon points="12,3 15.2,12 12,10.2 8.8,12" fill="#ffd970"/><polygon points="12,21 14.5,12 12,13.6 9.5,12" fill="#7fe1ef" opacity="0.72"/></g><circle cx="12" cy="12" r="1.5" fill="#fffaf2"/></svg><span id="v56-compass-txt"></span>`;
+    document.body.appendChild(compass);
     const map = document.createElement("div");
     map.id = "v56-map";
     map.innerHTML = `<div class="sheet"><canvas id="v56-map-canvas" width="960" height="560" style="width:100%;height:auto;touch-action:none"></canvas><button id="v56-log-btn" type="button">Quest log</button><button id="v56-map-x" type="button">Close</button></div>`;
@@ -1458,9 +1631,11 @@
       if (t.dataset.tide == null) return;
       const q = card.phase === "practice" ? card.practice : card.q;
       if (+t.dataset.tide !== q.answer) {
-        if (card.phase !== "practice") { card.phase = "teach"; paintTide(); }
+        if (card.phase !== "practice") { card.note = ""; card.phase = "teach"; paintTide(); }
+        else { card.note = "Why: " + (q.teach || (TIDE[card.i] && TIDE[card.i].teach) || "Check the tide chart times."); paintTide(); }
         return;
       }
+      card.note = "";
       if (card.phase === "practice") { card.phase = "ask"; paintTide(); return; }
       card.i += 1;
       if (card.i >= 3) { questDone("tide"); hideCard(); note("Low tide is 12 pm. 0 coins."); return; }
@@ -1585,13 +1760,28 @@
           hostShadows(false);
           renderer._v56shadowsOff = true;
         }
-        if (PE.scene.fog) {
-          PE.scene.fog.color.set("#c5eef8");
-          PE.scene.fog.near = 48;
-          PE.scene.fog.far = 170;
-        }
+        if (!coveFog) coveFog = new THREE.Fog("#c5eef8", 48, 170);
+        if (PE.scene.fog !== coveFog) PE.scene.fog = coveFog;
         cullFar(camera);
         swim();
+        if (world) {
+          if (bag()?.seenBoards) {
+            if (!(world.userData && world.userData.v56BoardsSettled)) settleBoardHint();
+          } else {
+            const paused = prefersReducedMotion() || !!window.__videoPause;
+            const k = paused ? 1 : (0.93 + 0.07 * (0.5 + 0.5 * Math.sin((performance.now ? performance.now() : Date.now()) * 0.0032)));
+            const rose = world.getObjectByName("v56-rose");
+            if (rose && rose.material && rose.material.color) rose.material.color.setRGB(k, k, k);
+            const tb = world.getObjectByName("v56-tide-board");
+            if (tb && tb.children) {
+              for (let i = 0; i < tb.children.length; i++) {
+                const ch = tb.children[i];
+                if (ch && ch.isMesh && ch.material && ch.material.map && ch.material.color) ch.material.color.setRGB(k, k, k);
+              }
+            }
+            if (world.userData) world.userData.v56BoardsSettled = 0;
+          }
+        }
         // JOH-84 last-mile: never recolor the shared home background (userData.v54bg) in place
         if (!coveBg) coveBg = new THREE.Color("#8fd4f6");
         if (PE.scene.background !== coveBg) PE.scene.background = coveBg;
@@ -1627,6 +1817,42 @@
     if (PE.princess && Math.hypot(PE.princess.position.x, PE.princess.position.z + 6) < 3) return act + " to go home";
     return "";
   }
+  function nextWaypoint() {
+    const v = bag();
+    const q = (v && v.quest) || {};
+    if (!q.chart) return { label: "Map house", x: HOUSE.x, z: HOUSE.z - 2.4 };
+    if (!q.measure) return { label: "Lookout", x: LOOK.x, z: LOOK.z };
+    if (!q.tide) return { label: "Tide pools", x: POOLS.x, z: POOLS.z };
+    if (!q.shell) return { label: "Shell garden", x: SHELLS.x, z: SHELLS.z };
+    if (!q.compass) return { label: "Compass rose", x: 2.3, z: 1.5 };
+    return { label: "Shell shrine", x: SHRINE.x, z: SHRINE.z };
+  }
+  function updateCompass() {
+    const el = document.getElementById("v56-compass");
+    if (!el) return;
+    const mapEl = document.getElementById("v56-map");
+    const blocked = !!(lesson || card || interior || (mapEl && mapEl.classList.contains("show")));
+    if (mode !== "cove" || blocked || !PE.princess) {
+      el.classList.remove("show");
+      return;
+    }
+    const wp = nextWaypoint();
+    const px = PE.princess.position.x;
+    const pz = PE.princess.position.z;
+    const dx = wp.x - px;
+    const dz = wp.z - pz;
+    const dist = Math.max(0, Math.round(Math.hypot(dx, dz)));
+    const deg = Math.round((Math.atan2(dx, -dz) * 180) / Math.PI);
+    const needle = document.getElementById("v56-compass-needle");
+    if (needle) needle.setAttribute("transform", `rotate(${deg} 12 12)`);
+    const txt = document.getElementById("v56-compass-txt");
+    if (txt) txt.textContent = dist <= 3 ? `At ${wp.label}` : `${wp.label} · ${dist}m`;
+    el.classList.add("show");
+  }
+  function hideCompass() {
+    const el = document.getElementById("v56-compass");
+    if (el) el.classList.remove("show");
+  }
   function poll() {
     if (mode === "home" && nearDock() && !gateOpen()) {
       note(coins() < GATE_PRICE ? "Unlock Coral Cove: 40 coins. Not enough coins." : "Unlock Coral Cove: 40 coins");
@@ -1645,6 +1871,7 @@
     }
     const bar = document.getElementById("prompt");
     if (mode === "cove" && bar && bar.dataset.play !== "1") bar.classList.add("hidden");
+    updateCompass();
   }
 
   css();
@@ -1707,16 +1934,15 @@
         if (sky && sky.parent) sky.parent.remove(sky);
         detachCachedMaps(world);
         detachCachedMaps(sky);
-        if (window.PEZoneKit && window.PEZoneKit.disposeTree) {
-          window.PEZoneKit.disposeTree(world);
-          if (sky) window.PEZoneKit.disposeTree(sky);
-        }
+        disposeTree(world);
+        if (sky) disposeTree(sky);
         disposeTrackedTextures();
         disposeCachedTextures();
         world = null;
       } else {
         disposeCachedTextures();
       }
+      hideCompass();
       const note = document.getElementById("v56-note");
       if (note) note.style.display = "none";
       if (window.PEZoneKit && window.PEZoneKit.setZoneUiIsolated) window.PEZoneKit.setZoneUiIsolated("cove", false);

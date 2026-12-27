@@ -119,12 +119,6 @@
 
   function disposeTree(root) {
     if (!root) return;
-    if (window.GameKit && typeof window.GameKit.disposeGroup === "function") {
-      try {
-        window.GameKit.disposeGroup(root);
-        return;
-      } catch (_) { /* benign: fall back to manual geometry/material traverse below */ }
-    }
     root.traverse(function (o) {
       if (o.geometry && typeof o.geometry.dispose === "function") {
         o.geometry.dispose();
@@ -133,8 +127,9 @@
       for (var i = 0; i < mats.length; i++) {
         var m = mats[i];
         if (!m || typeof m.dispose !== "function") continue;
-        ["map", "alphaMap", "emissiveMap", "bumpMap", "normalMap"].forEach(function (k) {
-          if (m[k] && typeof m[k].dispose === "function") m[k].dispose();
+        ["map", "alphaMap", "emissiveMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "lightMap"].forEach(function (k) {
+          var t = m[k];
+          if (t && !(t.userData && t.userData.shared) && typeof t.dispose === "function") t.dispose();
         });
         m.dispose();
       }
@@ -743,6 +738,9 @@
     report.missingData = verifyAllKingdomData();
     if (!opts || !opts.skipCameraReset) {
       report.cameraReset = resetCourtyardCamera(api, { deferSnap: !(opts && opts.skipDeferSnap) });
+    }
+    if (api && api.fixes && typeof api.fixes.prepHome === "function") {
+      try { api.fixes.prepHome(); } catch (_) { /* optional home recull */ }
     }
     for (var i = 0; i < _customGuards.length; i++) {
       _customGuards[i].fn({ zoneId: report.zoneId, scene: scene, report: report });
