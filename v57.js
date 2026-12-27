@@ -22,6 +22,17 @@
     PROOF_PACKS, PROOF_SPOTS, QUEST_CHAIN,
     NEIGHBORS, WING_PAY, GATE_PRICE
   } = PE.blossomvaleData;
+  const QUEST_LABELS = {
+    read: "Visit the Treehouse to read with Rosalind",
+    bees: "Count the bees at the pond",
+    cycle: "Follow the flower life cycle",
+    orchard: "Count the orchard trees",
+    chain: "Follow the food chain",
+    burrow: "Count the bunnies at the burrow"
+  };
+  function questLabel(id) {
+    return QUEST_LABELS[id] || id;
+  }
 
   function coins() {
     const n = Math.max(0, Math.floor(+PE.state().score || 0));
@@ -1816,7 +1827,7 @@
           const doneCount = QUEST_CHAIN.filter((id) => qState[id]).length;
           const stepBar = QUEST_CHAIN.map((id) => (qState[id] ? "●" : id === next ? "◉" : "○")).join(" ");
           quest.style.display = "block";
-          quest.textContent = (next ? (next === "read" ? "Visit the Treehouse to read with Rosalind" : "Next: " + next) : "Master Gardener! Garden complete.") + " (" + doneCount + "/6) " + stepBar;
+          quest.textContent = (next ? (next === "read" ? questLabel(next) : "Next: " + questLabel(next)) : "Master Gardener! Garden complete.") + " (" + doneCount + "/6) " + stepBar;
         }
       }
     }
@@ -2005,24 +2016,49 @@
     } else {
       g.fillStyle = "#b7e39a";
       g.fillRect(48, 48, 544, 324);
+      g.fillStyle = "#d9f0ba";
+      g.beginPath();
+      g.arc(470, 290, 44, 0, 7);
+      g.fill();
+      g.fillStyle = "#c49a6c";
+      g.beginPath();
+      g.ellipse(150, 315, 32, 20, 0, 0, 7);
+      g.fill();
       g.fillStyle = "#7ec8ea";
       g.beginPath();
-      g.ellipse(180, 250, 50, 34, 0, 0, 7);
+      g.ellipse(180, 225, 50, 34, 0, 0, 7);
       g.fill();
       g.fillStyle = "#f4a0b8";
       g.beginPath();
-      g.arc(420, 160, 36, 0, 7);
+      g.arc(420, 145, 36, 0, 7);
       g.fill();
       g.fillStyle = "#ff8eb4";
       g.beginPath();
-      g.arc(300, 200, 22, 0, 7);
+      g.arc(310, 195, 22, 0, 7);
       g.fill();
       g.fillStyle = "#3a2430";
-      g.font = "700 24px Trebuchet MS, sans-serif";
-      g.fillText("Treehouse", 390, 140);
-      g.fillText("Pond", 150, 240);
-      g.fillText("Flower bed", 250, 180);
-      if (stamp) g.fillText("Master Gardener", 60, 90);
+      g.font = "700 22px Trebuchet MS, sans-serif";
+      g.fillText("Treehouse", 368, 102);
+      g.fillText("Pond", 152, 184);
+      g.fillText("Flower bed", 252, 164);
+      g.fillText("Orchard", 430, 348);
+      g.fillText("Burrow", 114, 352);
+      const qPin = (bag() && bag().quest) || {};
+      const pinOrder = QUEST_CHAIN.find((id) => !qPin[id]);
+      const mapPins = { read: [420, 145], bees: [180, 225], cycle: [310, 195], orchard: [470, 290], chain: [310, 265], burrow: [150, 315] };
+      if (pinOrder && mapPins[pinOrder]) {
+        const [mx, my] = mapPins[pinOrder];
+        g.strokeStyle = "#e04f7a";
+        g.lineWidth = 4;
+        g.beginPath();
+        g.arc(mx, my, 20, 0, 7);
+        g.stroke();
+        g.fillStyle = "#fff8ec";
+        g.beginPath();
+        g.arc(mx, my, 7, 0, 7);
+        g.fill();
+      }
+      if (stamp) g.fillText("Master Gardener", 64, 86);
     }
     const qMap = (bag() && bag().quest) || {};
     const nxtKey = QUEST_CHAIN.find((id) => !qMap[id]);
@@ -2034,7 +2070,7 @@
     }
     const compass = document.createElement("div");
     compass.style.cssText = "display:inline-flex;align-items:center;gap:8px;max-width:100%;flex-wrap:wrap;box-sizing:border-box;margin-top:6px;padding:4px 10px;border-radius:999px;background:#fff4f8;border:2px solid #e7a0b8;font:700 13px Trebuchet MS,sans-serif;color:#5a3040";
-    compass.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${bearing}deg);${motionPaused() ? "" : "transition:transform .35s ease;"}"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#e07a9a" stroke-width="2"/><polygon points="12,3 15,12 12,10 9,12" fill="#e04f7a"/><polygon points="12,21 15,12 12,14 9,12" fill="#f7c4d6"/></svg><span>${nxtKey ? "Heading: " + (nxtKey === "read" ? "Treehouse (Rosalind)" : nxtKey) : "Master Gardener!"}</span>`;
+    compass.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${bearing}deg);${motionPaused() ? "" : "transition:transform .35s ease;"}"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#e07a9a" stroke-width="2"/><polygon points="12,3 15,12 12,10 9,12" fill="#e04f7a"/><polygon points="12,21 15,12 12,14 9,12" fill="#f7c4d6"/></svg><span>${nxtKey ? "Heading: " + questLabel(nxtKey) : "Master Gardener!"}</span>`;
     body.innerHTML = "";
     body.appendChild(c);
     body.appendChild(compass);

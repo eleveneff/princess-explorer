@@ -1937,8 +1937,8 @@
       return;
     }
     if (camLock === "gate") {
-      PE.camera.position.set(0, 2.15, -36);
-      PE.camera.lookAt(0, 1.7, -46);
+      PE.camera.position.set(0.8, 2.8, -28.0);
+      PE.camera.lookAt(1.6, 1.85, -46);
       if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
       return;
     }

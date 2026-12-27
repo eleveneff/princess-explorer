@@ -988,7 +988,7 @@
       table = add(room, new THREE.BoxGeometry(1.8, 0.7, 1.1), wood, 0, 0.45, -0.6);
       table.name = "v56-table";
     }
-    const cloth = add(room, new THREE.PlaneGeometry(1.5, 0.9), flat("#ffffff", mapTexture()), 0, 0.82, -0.6);
+    const cloth = add(room, new THREE.PlaneGeometry(1.5, 0.9), flat("#ffffff", mapTexture()), 0, 0.845, -0.6);
     cloth.rotation.x = -Math.PI / 2;
     const wallMap = add(room, new THREE.PlaneGeometry(3.2, 2.1), flat("#ffffff", chartTex()), 0, 2.05, -3.72);
     wallMap.name = "v56-wall-map";
@@ -1132,6 +1132,10 @@
     el.style.transition = motionPaused() ? "none" : "opacity .32s ease";
     el.style.opacity = on ? "1" : "0";
     if (!on) {
+      if (motionPaused()) {
+        done();
+        return;
+      }
       setTimeout(done, 340);
       return;
     }
@@ -1335,11 +1339,17 @@
     const q = card.q;
     showCard(`<h2>Measure the voyage</h2><p>${card.i + 1} of 3. This proof pays 0 coins.</p><p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-measure="${i}" type="button">${c}</button>`).join("") + (card.note ? `<p>${card.note}</p>` : ""));
   }
+  function boardRefs() {
+    if (!world) return { rose: null, tb: null };
+    const ud = world.userData || (world.userData = {});
+    if (!ud.v56Rose) ud.v56Rose = world.getObjectByName("v56-rose") || null;
+    if (!ud.v56TideBoard) ud.v56TideBoard = world.getObjectByName("v56-tide-board") || null;
+    return { rose: ud.v56Rose, tb: ud.v56TideBoard };
+  }
   function settleBoardHint() {
     if (!world) return;
-    const rose = world.getObjectByName("v56-rose");
+    const { rose, tb } = boardRefs();
     if (rose && rose.material && rose.material.color) rose.material.color.setRGB(1, 1, 1);
-    const tb = world.getObjectByName("v56-tide-board");
     if (tb && tb.children) {
       for (let i = 0; i < tb.children.length; i++) {
         const ch = tb.children[i];
@@ -1500,9 +1510,14 @@
         boat.userData.v56baseY = boat.position.y;
         boat.userData.v56baseYaw = boat.rotation.y;
       }
-      const t = performance.now() / 1000;
-      boat.position.y = boat.userData.v56baseY + Math.sin(t * 1.5 + boat.position.x) * 0.035;
-      boat.rotation.y = boat.userData.v56baseYaw + Math.sin(t * 0.85) * 0.04;
+      if (motionPaused()) {
+        boat.position.y = boat.userData.v56baseY;
+        boat.rotation.y = boat.userData.v56baseYaw;
+      } else {
+        const t = performance.now() / 1000;
+        boat.position.y = boat.userData.v56baseY + Math.sin(t * 1.5 + boat.position.x) * 0.035;
+        boat.rotation.y = boat.userData.v56baseYaw + Math.sin(t * 0.85) * 0.04;
+      }
     });
     const p = PE.princess.position;
     function aim(x, y, z, lx, ly, lz) {
@@ -1557,7 +1572,7 @@
       "#v56-compass.show{display:inline-flex}",
       "#v56-compass svg{width:22px;height:22px;flex:0 0 22px;display:block}",
       "#v56-compass span{overflow-wrap:anywhere}",
-      "@media (max-width:480px){#v56-compass{top:56px;max-width:calc(100vw - 16px);padding:5px 10px;font-size:12px;border-radius:16px}}",
+      "@media (max-width:480px){#v56-compass{top:74px;max-width:calc(100vw - 16px);padding:5px 10px;font-size:12px;border-radius:16px}}",
       "@media (max-width:1100px) and (min-height:500px){#castle-exit-btn.show{top:auto !important;bottom:16px !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;height:56px !important;width:max-content !important}}",
       "@media (max-height:450px){#castle-exit-btn.show{top:auto !important;bottom:8px !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;height:40px !important;width:max-content !important;max-width:240px !important;margin:0 !important}}"
     ].join("");
@@ -1770,9 +1785,8 @@
           } else {
             const paused = prefersReducedMotion() || !!window.__videoPause;
             const k = paused ? 1 : (0.93 + 0.07 * (0.5 + 0.5 * Math.sin((performance.now ? performance.now() : Date.now()) * 0.0032)));
-            const rose = world.getObjectByName("v56-rose");
+            const { rose, tb } = boardRefs();
             if (rose && rose.material && rose.material.color) rose.material.color.setRGB(k, k, k);
-            const tb = world.getObjectByName("v56-tide-board");
             if (tb && tb.children) {
               for (let i = 0; i < tb.children.length; i++) {
                 const ch = tb.children[i];
