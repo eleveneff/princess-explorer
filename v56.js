@@ -78,6 +78,17 @@
   let savedFog = undefined;
   let savedBg = undefined;
   let coveBg = null;
+  let trackedTextures = new Set();
+  function trackTex(t) {
+    if (t && typeof t.dispose === "function") trackedTextures.add(t);
+    return t;
+  }
+  function disposeTrackedTextures() {
+    trackedTextures.forEach((t) => {
+      if (t && typeof t.dispose === "function") t.dispose();
+    });
+    trackedTextures.clear();
+  }
   let mode = "home";
   let interior = false;
   let boating = false;
@@ -274,7 +285,7 @@
     g.font = "700 22px Trebuchet MS, sans-serif";
     g.fillText("Ocean", 158, 80);
     g.fillText("Cove", 96, 156);
-    const t = new THREE.CanvasTexture(c);
+    const t = trackTex(new THREE.CanvasTexture(c));
     if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
@@ -284,7 +295,7 @@
     c.width = w;
     c.height = h;
     draw(c.getContext("2d"), w, h);
-    const t = new THREE.CanvasTexture(c);
+    const t = trackTex(new THREE.CanvasTexture(c));
     setSpace(t, "color");
     t.needsUpdate = true;
     return t;
@@ -846,7 +857,7 @@
     skyG.fillRect(0, 0, 64, 48);
     skyG.fillStyle = "rgba(255,255,255,0.8)";
     [[10, 14, 8], [28, 10, 6], [46, 16, 7]].forEach(([x, y, r]) => { skyG.beginPath(); skyG.ellipse(x, y, r, r * 0.4, 0, 0, 7); skyG.fill(); });
-    const skyTex = new THREE.CanvasTexture(skyPaint);
+    const skyTex = trackTex(new THREE.CanvasTexture(skyPaint));
     if (THREE.SRGBColorSpace) skyTex.colorSpace = THREE.SRGBColorSpace;
     const sky = new THREE.Mesh(new THREE.SphereGeometry(160, 64, 48), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
     sky.renderOrder = -1;
@@ -876,7 +887,7 @@
     g.font = big ? "700 150px Trebuchet MS, sans-serif" : title ? "700 78px Trebuchet MS, sans-serif" : "700 40px Trebuchet MS, sans-serif";
     g.textAlign = "center";
     String(text).split("\n").forEach((line, i) => g.fillText(line, 256, (title ? 155 : 70) + i * 48));
-    const t = new THREE.CanvasTexture(c);
+    const t = trackTex(new THREE.CanvasTexture(c));
     if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.8), new THREE.MeshBasicMaterial({ map: t, side: THREE.FrontSide }));
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.2, 8), lambert("#6b4632"));
@@ -927,8 +938,9 @@
         PE.scene.background = new THREE.Color("#5aa6ea");
       }
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
-      const homeBg = PE.scene.userData && PE.scene.userData.v54bg;
-      if (homeBg && homeBg.set) homeBg.set("#5aa6ea");
+      if (PE.scene.userData && PE.scene.userData.v54bg) {
+        PE.scene.userData.v54bg = new THREE.Color("#5aa6ea");
+      }
     }
   }
   function endBoats() {
@@ -1065,6 +1077,7 @@
         if (world) window.PEZoneKit.disposeTree(world);
         if (sky) window.PEZoneKit.disposeTree(sky);
       }
+      disposeTrackedTextures();
       world = null;
       releaseObstacles();
       restoreHome();
@@ -1658,6 +1671,7 @@
           window.PEZoneKit.disposeTree(world);
           if (sky) window.PEZoneKit.disposeTree(sky);
         }
+        disposeTrackedTextures();
         world = null;
       }
       const note = document.getElementById("v56-note");

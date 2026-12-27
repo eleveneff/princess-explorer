@@ -62,6 +62,7 @@
   let parked = null;
   let savedFog = undefined;
   let savedBg = undefined;
+  let frostBg = null;
   let mode = "home";
   let interior = false;
   let lesson = null;
@@ -1828,7 +1829,8 @@
       }
     }
     releaseCastle();
-    if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#5aa6ea");
+    if (!frostBg) frostBg = new THREE.Color("#5aa6ea");
+    if (PE.scene.background !== frostBg) PE.scene.background = frostBg;
     if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
     if (camLock === "hold") {
       if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
@@ -2018,7 +2020,8 @@
         const arch = PE.scene.getObjectByName("v55-home-gate");
         if (lawn) lawn.visible = true;
         if (arch) arch.visible = true;
-        if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#5aa6ea");
+        if (!frostBg) frostBg = new THREE.Color("#5aa6ea");
+        if (PE.scene.background !== frostBg) PE.scene.background = frostBg;
         if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
         if (PE.scene.fog && PE.scene.fog.color) {
           PE.scene.fog.color.set("#9ec8f5");

@@ -66,6 +66,8 @@
   let parked = null;
   let savedFog = undefined;
   let savedBg = undefined;
+  let valeBg = null;
+  let valeClassBg = null;
   let mode = "home";
   let interior = false;
   let lesson = null;
@@ -1604,7 +1606,8 @@
     const sky = world && world.userData.sky;
     if (sky) sky.position.copy(PE.camera.position);
     if (mode === "blossomvale" && camLock !== "class" && !interior && PE.scene.background && PE.scene.background.getHexString && PE.scene.background.getHexString() === "c4a06a") {
-      PE.scene.background.set("#8fd4f8");
+      if (!valeBg) valeBg = new THREE.Color("#8fd4f8");
+      if (PE.scene.background !== valeBg) PE.scene.background = valeBg;
     }
     if (camLock === "close") {
       const p = PE.princess.position;
@@ -1638,7 +1641,8 @@
           delete grass.userData.v51fade;
         }
       }
-      if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#8fd4f8");
+      if (!valeBg) valeBg = new THREE.Color("#8fd4f8");
+      if (PE.scene.background !== valeBg) PE.scene.background = valeBg;
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#8fd4f8");
       const y = groundAt(GATE.x, GATE.z);
       const span = Math.hypot(GATE.x, GATE.z) || 1;
@@ -1666,7 +1670,8 @@
       return;
     }
     if (interior || camLock === "class") {
-      if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#c4a06a");
+      if (!valeClassBg) valeClassBg = new THREE.Color("#c4a06a");
+      if (PE.scene.background !== valeClassBg) PE.scene.background = valeClassBg;
       PE.camera.position.set(ROOM.x + 0.55, 1.38, ROOM.z + 2.55);
       PE.camera.lookAt(ROOM.x - 0.15, 1.5, ROOM.z - 2.5);
       return;
