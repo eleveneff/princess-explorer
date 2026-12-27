@@ -33,7 +33,7 @@
     },
     {
       prompt: "Why does Aurora look at the thermometer before she talks about the cloud?",
-      choices: ["The passage says she looks at the thermometer first", "A thermometer measures the cloud", "She studies the weather", "She looks at the thermometer because the cloud is already gray"],
+      choices: ["The passage says she looks at the thermometer first", "A thermometer measures how thick a cloud is", "She likes to study the weather every day", "She looks at the thermometer because the cloud is already gray"],
       answer: 0,
       teach: "The second sentence says she looks at the thermometer first. The thermometer does not measure the cloud."
     }

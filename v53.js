@@ -1307,9 +1307,34 @@
     });
   }
 
+  function audioCtx() {
+    try {
+      const PE = pe();
+      if (PE && PE.audio && PE.audio.ctx) {
+        const existing = PE.audio.ctx;
+        if (existing.state === "suspended" && typeof existing.resume === "function") existing.resume().catch(() => {});
+        return existing;
+      }
+      if (window.__peAudio) {
+        const shared = window.__peAudio;
+        if (shared.state === "suspended" && typeof shared.resume === "function") shared.resume().catch(() => {});
+        return shared;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      const ctx = new AC();
+      window.__peAudio = ctx;
+      if (ctx.state === "suspended" && typeof ctx.resume === "function") ctx.resume().catch(() => {});
+      return ctx;
+    } catch (err) {
+      return null;
+    }
+  }
+
   function stepSound() {
-    const ctx = pe().audio && pe().audio.ctx;
-    if (!ctx || quiet()) return;
+    if (quiet()) return;
+    const ctx = audioCtx();
+    if (!ctx) return;
     try {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -1327,8 +1352,9 @@
   }
 
   function exitChime() {
-    const ctx = pe().audio && pe().audio.ctx;
-    if (!ctx || quiet()) return;
+    if (quiet()) return;
+    const ctx = audioCtx();
+    if (!ctx) return;
     try {
       const notes = [587.33, 783.99];
       const base = ctx.currentTime;
@@ -1476,13 +1502,36 @@
     }
     return false;
   }
+  function inOtherZone(PE) {
+    if (!PE) return false;
+    return !!(
+      (PE.v55 && PE.v55.world && PE.v55.world() === "frostmere") ||
+      (PE.v56 && PE.v56.world && PE.v56.world() === "cove") ||
+      (PE.v57 && PE.v57.world && PE.v57.world() === "blossomvale") ||
+      (PE.sunridge && PE.sunridge.world && PE.sunridge.world() === "sunridge")
+    );
+  }
+  function isCulledOrBatched(o) {
+    let p = o;
+    while (p) {
+      if (p.userData && (p.userData.v54culled || p.userData.v47batched)) return true;
+      p = p.parent;
+    }
+    return false;
+  }
   function cloakWorld(on) {
     const PE = pe();
     if (!PE || !PE.scene) return;
     if (!on) {
       unburyNight();
-      cloaked.forEach((o) => { o.visible = true; });
+      cloaked.forEach((o) => {
+        if (!o || isCulledOrBatched(o)) return;
+        o.visible = true;
+      });
       cloaked = [];
+      if (!inOtherZone(PE) && PE.v54 && typeof PE.v54.restoreShellHidden === "function") {
+        PE.v54.restoreShellHidden();
+      }
       return;
     }
     const inside = PE.scene.getObjectByName("v53-inside");
@@ -1844,7 +1893,7 @@
     if (!nightBuried || !nightBits) return;
     nightBits.forEach((o) => {
       if (o.userData && o.userData.v53night != null) {
-        o.visible = o.userData.v53night;
+        if (!isCulledOrBatched(o)) o.visible = o.userData.v53night;
         delete o.userData.v53night;
       }
     });

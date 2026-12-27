@@ -1310,11 +1310,19 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
       const pole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.4, 0.08), new THREE.MeshLambertMaterial({ color: "#f4efe4" }));
       pole.position.set(0.7, 1.2, 0);
       group.add(pole);
+      const tickGeo = new THREE.BoxGeometry(1, 0.03, 0.03);
+      const tickMat = new THREE.MeshLambertMaterial({ color: "#4a2c6f" });
+      const ticks = new THREE.InstancedMesh(tickGeo, tickMat, 17);
+      ticks.name = "v47-ruler-ticks";
+      const tickDummy = new THREE.Object3D();
       for (let n = 0; n <= 16; n++) {
-        const tick = new THREE.Mesh(new THREE.BoxGeometry(n % 2 ? 0.16 : 0.28, 0.03, 0.03), new THREE.MeshLambertMaterial({ color: "#4a2c6f" }));
-        tick.position.set(0.55, n * 0.15, 0);
-        group.add(tick);
+        tickDummy.position.set(0.55, n * 0.15, 0);
+        tickDummy.scale.set(n % 2 ? 0.16 : 0.28, 1, 1);
+        tickDummy.updateMatrix();
+        ticks.setMatrixAt(n, tickDummy.matrix);
       }
+      ticks.instanceMatrix.needsUpdate = true;
+      group.add(ticks);
       group.position.set(11.5, 0, 7.5);
       PE.scene.add(group);
       plant = group;
@@ -1484,19 +1492,35 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     frost.position.set(0, 0.7, -1);
     frost.name = "v47-frost";
     PE.scene.add(frost);
+    const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 1.1, 6), new THREE.MeshLambertMaterial({ color: "#6b4a2a" }), 12);
+    posts.name = "v47-light";
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshLambertMaterial({ color: "#ffffff", emissive: "#fff1a8", emissiveIntensity: 0.9 }), 12);
+    bulbs.name = "v47-light-bulbs";
+    const lampDummy = new THREE.Object3D();
+    const bulbColor = new THREE.Color();
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       const x = Math.cos(a) * 15.2;
       const z = -1 + Math.sin(a) * 15.2;
       const gy = PE.groundH ? PE.groundH(x, z) : 0;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.1, 6), new THREE.MeshLambertMaterial({ color: "#6b4a2a" }));
-      post.position.set(x, gy + 0.55, z);
-      post.name = "v47-light";
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshLambertMaterial({ color: i % 2 ? "#ffd36b" : "#ff5fa2", emissive: "#fff1a8", emissiveIntensity: 0.9 }));
-      bulb.position.y = 0.62;
-      post.add(bulb);
-      PE.scene.add(post);
+      lampDummy.position.set(x, gy + 0.55, z);
+      lampDummy.rotation.set(0, 0, 0);
+      lampDummy.scale.set(1, 1, 1);
+      lampDummy.updateMatrix();
+      posts.setMatrixAt(i, lampDummy.matrix);
+      lampDummy.position.set(x, gy + 1.17, z);
+      lampDummy.updateMatrix();
+      bulbs.setMatrixAt(i, lampDummy.matrix);
+      bulbColor.set(i % 2 ? "#ffd36b" : "#ff5fa2");
+      bulbs.setColorAt(i, bulbColor);
     }
+    posts.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
+    posts.userData.fxJitter = 1;
+    bulbs.userData.fxJitter = 1;
+    PE.scene.add(posts);
+    PE.scene.add(bulbs);
     try { snowRoofs(); } catch (err) { /* a mesh without bounds is skipped */ }
     snowFall();
   }
@@ -1849,11 +1873,16 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     root.add(walk);
     if (bridge) {
       const iron = new THREE.MeshLambertMaterial({ color: "#3e4650" });
+      const bands = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 0.08, 0.16), iron, 4);
+      bands.name = "v47-bridge-bands";
+      const bandDummy = new THREE.Object3D();
       for (let i = 0; i < 4; i++) {
-        const band = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 0.16), iron);
-        band.position.set(0, 0.28, -1.1 + i * 0.7);
-        bridge.add(band);
+        bandDummy.position.set(0, 0.28, -1.1 + i * 0.7);
+        bandDummy.updateMatrix();
+        bands.setMatrixAt(i, bandDummy.matrix);
       }
+      bands.instanceMatrix.needsUpdate = true;
+      bridge.add(bands);
     }
     function ao(x, z, r) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(1, 14), new THREE.MeshBasicMaterial({ color: "#243018", transparent: true, opacity: 0.16, depthWrite: false }));
@@ -1882,18 +1911,35 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
       if (o.name === "stream-fall" && o.material && o.material.map) gfx.scrolls.push({ map: o.material.map, speed: 0.35 });
     });
     const padMat = new THREE.MeshLambertMaterial({ color: "#2f9a45" });
-    const bloomMat = new THREE.MeshLambertMaterial({ color: "#ff7ab8" });
+    const bloomMat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
+    const pads = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 8), padMat, 5);
+    pads.name = "v47-lily-pads";
+    const blooms = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), bloomMat, 5);
+    blooms.name = "v47-lily-blooms";
+    const lilyDummy = new THREE.Object3D();
+    const bloomColor = new THREE.Color();
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + 0.4;
       const x = Math.cos(a) * 6.4;
       const z = -1 + Math.sin(a) * 6.4;
-      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8), padMat);
-      pad.rotation.x = -Math.PI / 2;
-      pad.position.set(x, 0.36, z);
-      const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), i % 2 ? bloomMat : new THREE.MeshLambertMaterial({ color: "#ffe27a" }));
-      bloom.position.set(x, 0.48, z);
-      root.add(pad); root.add(bloom);
+      lilyDummy.position.set(x, 0.36, z);
+      lilyDummy.rotation.set(-Math.PI / 2, 0, 0);
+      lilyDummy.scale.set(1, 1, 1);
+      lilyDummy.updateMatrix();
+      pads.setMatrixAt(i, lilyDummy.matrix);
+      lilyDummy.position.set(x, 0.48, z);
+      lilyDummy.rotation.set(0, 0, 0);
+      lilyDummy.updateMatrix();
+      blooms.setMatrixAt(i, lilyDummy.matrix);
+      bloomColor.set(i % 2 ? "#ff7ab8" : "#ffe27a");
+      blooms.setColorAt(i, bloomColor);
     }
+    pads.instanceMatrix.needsUpdate = true;
+    blooms.instanceMatrix.needsUpdate = true;
+    if (blooms.instanceColor) blooms.instanceColor.needsUpdate = true;
+    pads.userData.fxJitter = 1;
+    blooms.userData.fxJitter = 1;
+    root.add(pads); root.add(blooms);
     const foamCount = 48;
     const foamPos = new Float32Array(foamCount * 3);
     const fall = PE.scene.getObjectByName("stream-fall");
@@ -1972,16 +2018,21 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
       }
       root.add(flowers);
     });
+    const clouds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: "#f7fbff", transparent: true, opacity: 0.85, depthWrite: false, fog: false }), 4);
+    clouds.name = "v47-cloud";
+    clouds.visible = false;
+    const cloudDummy = new THREE.Object3D();
     for (let i = 0; i < 4; i++) {
       const a = i / 4 * Math.PI * 2;
-      const cloud = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: "#f7fbff", transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
-      cloud.name = "v47-cloud";
-      cloud.visible = false;
-      cloud.scale.set(5.5, 1.3, 2.6);
-      cloud.position.set(Math.cos(a) * 26, 15 + (i % 3), -1 + Math.sin(a) * 22);
-      root.add(cloud);
-      gfx.clouds.push(cloud);
+      cloudDummy.position.set(Math.cos(a) * 26, 15 + (i % 3), -1 + Math.sin(a) * 22);
+      cloudDummy.rotation.set(0, 0, 0);
+      cloudDummy.scale.set(5.5, 1.3, 2.6);
+      cloudDummy.updateMatrix();
+      clouds.setMatrixAt(i, cloudDummy.matrix);
     }
+    clouds.instanceMatrix.needsUpdate = true;
+    root.add(clouds);
+    gfx.clouds.push(clouds);
     if (PE.princess) {
       const trim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.018, 8, 20), new THREE.MeshLambertMaterial({ color: "#ffe27a", emissive: "#ffd24a", emissiveIntensity: 0.7 }));
       trim.rotation.x = Math.PI / 2;

@@ -80,7 +80,7 @@
         const m = mats[i];
         if (!m) continue;
         ["map", "alphaMap", "emissiveMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"].forEach((k) => {
-          if (m[k] && coveTexSet.has(m[k])) m[k] = null;
+          if (m[k] && (coveTexSet.has(m[k]) || (m[k].userData && m[k].userData.shared))) m[k] = null;
         });
       }
     });
@@ -336,9 +336,6 @@
     t.needsUpdate = true;
     return t;
   }
-  function paint(draw, w, h) {
-    return trackTex(paintRaw(draw, w, h));
-  }
   const CULL = 72;
   function flat(color, map, useFog) {
     return new THREE.MeshBasicMaterial({ color: color || "#ffffff", map: map || null, side: THREE.DoubleSide, fog: !!useFog });
@@ -460,22 +457,6 @@
       g.arc(cx, cy, r * 0.92, 2.6, 3.5);
       g.stroke();
     }, 1024, 1024));
-  }
-  function skyTex() {
-    return paint((g, w, h) => {
-      const grd = g.createLinearGradient(0, h, 0, 0);
-      grd.addColorStop(0, "#d9f4ff");
-      grd.addColorStop(0.38, "#8fd6f6");
-      grd.addColorStop(1, "#3e98e4");
-      g.fillStyle = grd;
-      g.fillRect(0, 0, w, h);
-      g.fillStyle = "rgba(255,255,255,0.88)";
-      [[70, 360, 40], [180, 390, 28], [310, 340, 46], [430, 400, 24], [140, 300, 20], [360, 280, 22]].forEach(([x, y, r]) => {
-        g.beginPath();
-        g.ellipse(x, y, r, r * 0.55, 0, 0, 7);
-        g.fill();
-      });
-    }, 512, 512);
   }
   function roseTex() {
     return cachedTex("canvas:rose", () => paintRaw((g, w, h) => {
