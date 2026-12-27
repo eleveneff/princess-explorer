@@ -129,7 +129,16 @@
         var ch = s[i];
         cur += ch;
         if (ch === '"' || ch === "\u201c" || ch === "\u201d") {
+          var wasInQuote = inQuote;
           inQuote = ch === "\u201c" ? true : (ch === "\u201d" ? false : !inQuote);
+          if (wasInQuote && !inQuote) {
+            var prevCh = i > 0 ? s[i - 1] : "";
+            var afterQ = s[i + 1];
+            if ((prevCh === "." || prevCh === "!" || prevCh === "?") && (!afterQ || /^\s+[A-Z0-9"\u201c]/.test(s.slice(i + 1)))) {
+              parts.push(cur);
+              cur = "";
+            }
+          }
           continue;
         }
         if (!inQuote && (ch === "." || ch === "!" || ch === "?")) {

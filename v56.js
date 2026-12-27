@@ -54,12 +54,46 @@
     else if (THREE.SRGBColorSpace) map.colorSpace = THREE.SRGBColorSpace;
     return map;
   }
-  function tex(url, rx, ry, kind) {
-    const t = new THREE.TextureLoader().load(url);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    setSpace(t, kind || "color");
-    t.repeat.set(rx || 1, ry || 1);
+  const coveTexCache = new Map();
+  const coveTexSet = new Set();
+  function cachedTex(key, factory) {
+    if (coveTexCache.has(key)) return coveTexCache.get(key);
+    const t = factory();
+    if (t) {
+      coveTexCache.set(key, t);
+      coveTexSet.add(t);
+    }
     return t;
+  }
+  function disposeCachedTextures() {
+    coveTexCache.forEach((t) => {
+      if (t && typeof t.dispose === "function") t.dispose();
+    });
+    coveTexCache.clear();
+    coveTexSet.clear();
+  }
+  function detachCachedMaps(root) {
+    if (!root || !root.traverse) return;
+    root.traverse((o) => {
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i];
+        if (!m) continue;
+        ["map", "alphaMap", "emissiveMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"].forEach((k) => {
+          if (m[k] && coveTexSet.has(m[k])) m[k] = null;
+        });
+      }
+    });
+  }
+  function tex(url, rx, ry, kind) {
+    const k = "url:" + url + "|" + (rx || 1) + "|" + (ry || 1) + "|" + (kind || "color");
+    return cachedTex(k, () => {
+      const t = new THREE.TextureLoader().load(url);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      setSpace(t, kind || "color");
+      t.repeat.set(rx || 1, ry || 1);
+      return t;
+    });
   }
   function lambert(color, map) {
     return new THREE.MeshLambertMaterial({ color, map: map || null });
@@ -270,35 +304,40 @@
     return g;
   }
   function mapTexture() {
-    const c = document.createElement("canvas");
-    c.width = c.height = 256;
-    const g = c.getContext("2d");
-    g.fillStyle = "#f6e7c3";
-    g.fillRect(0, 0, 256, 256);
-    g.fillStyle = "#3cb8c8";
-    g.beginPath();
-    g.ellipse(128, 150, 70, 48, 0, 0, 7);
-    g.fill();
-    g.fillStyle = "#1f6f9a";
-    g.fillRect(150, 40, 90, 70);
-    g.fillStyle = "#14344a";
-    g.font = "700 22px Trebuchet MS, sans-serif";
-    g.fillText("Ocean", 158, 80);
-    g.fillText("Cove", 96, 156);
-    const t = trackTex(new THREE.CanvasTexture(c));
-    if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
+    return cachedTex("canvas:map", () => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = "#f6e7c3";
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = "#3cb8c8";
+      g.beginPath();
+      g.ellipse(128, 150, 70, 48, 0, 0, 7);
+      g.fill();
+      g.fillStyle = "#1f6f9a";
+      g.fillRect(150, 40, 90, 70);
+      g.fillStyle = "#14344a";
+      g.font = "700 22px Trebuchet MS, sans-serif";
+      g.fillText("Ocean", 158, 80);
+      g.fillText("Cove", 96, 156);
+      const t = new THREE.CanvasTexture(c);
+      if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    });
   }
 
-  function paint(draw, w, h) {
+  function paintRaw(draw, w, h) {
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
     draw(c.getContext("2d"), w, h);
-    const t = trackTex(new THREE.CanvasTexture(c));
+    const t = new THREE.CanvasTexture(c);
     setSpace(t, "color");
     t.needsUpdate = true;
     return t;
+  }
+  function paint(draw, w, h) {
+    return trackTex(paintRaw(draw, w, h));
   }
   const CULL = 72;
   function flat(color, map, useFog) {
@@ -396,7 +435,7 @@
     }
   }
   function lagoonTex() {
-    return paint((g, w, h) => {
+    return cachedTex("canvas:lagoon", () => paintRaw((g, w, h) => {
       const cx = w / 2, cy = h / 2, r = w * 0.48;
       const grd = g.createRadialGradient(cx, cy * 0.96, r * 0.08, cx, cy, r);
       grd.addColorStop(0, "#3ec8d4");
@@ -420,7 +459,7 @@
       g.beginPath();
       g.arc(cx, cy, r * 0.92, 2.6, 3.5);
       g.stroke();
-    }, 1024, 1024);
+    }, 1024, 1024));
   }
   function skyTex() {
     return paint((g, w, h) => {
@@ -439,7 +478,7 @@
     }, 512, 512);
   }
   function roseTex() {
-    return paint((g, w, h) => {
+    return cachedTex("canvas:rose", () => paintRaw((g, w, h) => {
       g.fillStyle = "#f6e6c4";
       g.beginPath();
       g.arc(w / 2, h / 2, w * 0.46, 0, 7);
@@ -469,10 +508,10 @@
       g.fillText("E", w * 0.82, h / 2);
       g.fillText("S", w / 2, h * 0.82);
       g.fillText("W", w * 0.18, h / 2);
-    }, 512, 512);
+    }, 512, 512));
   }
   function chartTex() {
-    return paint((g, w, h) => {
+    return cachedTex("canvas:chart", () => paintRaw((g, w, h) => {
       g.fillStyle = "#f6e7c3";
       g.fillRect(0, 0, w, h);
       g.strokeStyle = "#8d5a34";
@@ -493,7 +532,7 @@
       g.fillText("1 inch = 4 miles", 48, h - 48);
       g.fillText("Ocean", w * 0.62, h * 0.3);
       g.fillText("Lagoon", w * 0.32, h * 0.6);
-    }, 768, 512);
+    }, 768, 512));
   }
 
   function buildCove() {
@@ -504,7 +543,7 @@
     root.add(outdoor);
     const woodMap = tex("assets/frost/wood.jpg", 2, 1);
     const wood = flat("#ffe6c2", woodMap);
-    const deck = flat("#ffffff", paint((g, w, h) => {
+    const deck = flat("#ffffff", cachedTex("canvas:deck", () => paintRaw((g, w, h) => {
       g.fillStyle = "#5c341c";
       g.fillRect(0, 0, w, h);
       const n = 8;
@@ -514,8 +553,8 @@
         g.fillStyle = "rgba(40, 18, 8, 0.45)";
         g.fillRect(0, i * (h / n), w, 4);
       }
-    }, 128, 256));
-    const sandMat = flat("#ffffff", paint((g, w, h) => {
+    }, 128, 256)));
+    const sandMat = flat("#ffffff", cachedTex("canvas:sand", () => paintRaw((g, w, h) => {
       g.fillStyle = "#f3ddb4";
       g.fillRect(0, 0, w, h);
       for (let i = 0; i < 160; i++) {
@@ -524,7 +563,7 @@
         g.arc((i * 53) % w, (i * 31) % h, 3 + (i % 6), 0, 7);
         g.fill();
       }
-    }, 256, 256));
+    }, 256, 256)));
     const ocean = add(outdoor, new THREE.RingGeometry(54, 900, 64), flat("#5ed4e2"), 0, 0.0, 14);
     ocean.rotation.x = -Math.PI / 2;
     const shelf = add(outdoor, new THREE.RingGeometry(34, 54, 40), flat("#49c8da"), 0, 0.012, 12);
@@ -743,7 +782,7 @@
     scatter(outdoor, new THREE.SphereGeometry(0.28, 10, 8), flat("#fff6ea", null, true), [0, 1, 2, 3, 4, 5, 6].map((i) => [SHELLS.x + (i - 3) * 0.5, 0.16, SHELLS.z, 0, i, 0, 1, 0.55, 1]), "v56-shells");
     const bed = add(outdoor, new THREE.CircleGeometry(2.4, 18), flat("#d5ecc0"), SHELLS.x, 0.03, SHELLS.z);
     bed.rotation.x = -Math.PI / 2;
-    const tower = add(outdoor, new THREE.CylinderGeometry(1.15, 1.55, 6.4, 16), flat("#ffffff", paint((g, w, h) => {
+    const tower = add(outdoor, new THREE.CylinderGeometry(1.15, 1.55, 6.4, 16), flat("#ffffff", cachedTex("canvas:tower", () => paintRaw((g, w, h) => {
       g.fillStyle = "#f7f4ee";
       g.fillRect(0, 0, w, h);
       g.fillStyle = "#e07a62";
@@ -751,7 +790,7 @@
       g.fillRect(0, h * 0.58, w, h * 0.07);
       g.fillStyle = "#d7f6ff";
       g.fillRect(w * 0.4, h * 0.08, w * 0.2, h * 0.1);
-    }, 128, 256)), HOUSE.x, 3.2, HOUSE.z + 1.2);
+    }, 128, 256))), HOUSE.x, 3.2, HOUSE.z + 1.2);
     tower.name = "v56-lighthouse";
     add(outdoor, new THREE.CylinderGeometry(1.35, 1.35, 0.18, 16), flat("#f7f4ee"), HOUSE.x, 5.55, HOUSE.z + 1.2);
     add(outdoor, new THREE.CylinderGeometry(0.72, 0.9, 1.15, 14), flat("#d7f6ff"), HOUSE.x, 6.2, HOUSE.z + 1.2);
@@ -847,18 +886,21 @@
     nia.rotation.y = Math.PI;
     room.add(nia);
     root.add(room);
-    const skyPaint = document.createElement("canvas");
-    skyPaint.width = 64;
-    skyPaint.height = 48;
-    const skyG = skyPaint.getContext("2d");
-    const skyGrad = skyG.createLinearGradient(0, 0, 0, 48);
-    [["0", "#3cc6ee"], ["0.45", "#8fe3ff"], ["1", "#d5f6ff"]].forEach(([t, col]) => skyGrad.addColorStop(+t, col));
-    skyG.fillStyle = skyGrad;
-    skyG.fillRect(0, 0, 64, 48);
-    skyG.fillStyle = "rgba(255,255,255,0.8)";
-    [[10, 14, 8], [28, 10, 6], [46, 16, 7]].forEach(([x, y, r]) => { skyG.beginPath(); skyG.ellipse(x, y, r, r * 0.4, 0, 0, 7); skyG.fill(); });
-    const skyTex = trackTex(new THREE.CanvasTexture(skyPaint));
-    if (THREE.SRGBColorSpace) skyTex.colorSpace = THREE.SRGBColorSpace;
+    const skyTex = cachedTex("canvas:sky", () => {
+      const skyPaint = document.createElement("canvas");
+      skyPaint.width = 64;
+      skyPaint.height = 48;
+      const skyG = skyPaint.getContext("2d");
+      const skyGrad = skyG.createLinearGradient(0, 0, 0, 48);
+      [["0", "#3cc6ee"], ["0.45", "#8fe3ff"], ["1", "#d5f6ff"]].forEach(([t, col]) => skyGrad.addColorStop(+t, col));
+      skyG.fillStyle = skyGrad;
+      skyG.fillRect(0, 0, 64, 48);
+      skyG.fillStyle = "rgba(255,255,255,0.8)";
+      [[10, 14, 8], [28, 10, 6], [46, 16, 7]].forEach(([x, y, r]) => { skyG.beginPath(); skyG.ellipse(x, y, r, r * 0.4, 0, 0, 7); skyG.fill(); });
+      const st = new THREE.CanvasTexture(skyPaint);
+      if (THREE.SRGBColorSpace) st.colorSpace = THREE.SRGBColorSpace;
+      return st;
+    });
     const sky = new THREE.Mesh(new THREE.SphereGeometry(160, 64, 48), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
     sky.renderOrder = -1;
     sky.name = "v56-sky";
@@ -872,23 +914,26 @@
   }
 
   function board(text, yaw) {
-    const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 256;
-    const g = c.getContext("2d");
-    g.fillStyle = "#fff8ec";
-    g.fillRect(0, 0, 512, 256);
-    g.strokeStyle = "#8d5a34";
-    g.lineWidth = 16;
-    g.strokeRect(8, 8, 496, 240);
-    g.fillStyle = "#14344a";
-    const big = String(text).indexOf("\n") < 0 && String(text).length < 3;
-    const title = text === "Coral Cove";
-    g.font = big ? "700 150px Trebuchet MS, sans-serif" : title ? "700 78px Trebuchet MS, sans-serif" : "700 40px Trebuchet MS, sans-serif";
-    g.textAlign = "center";
-    String(text).split("\n").forEach((line, i) => g.fillText(line, 256, (title ? 155 : 70) + i * 48));
-    const t = trackTex(new THREE.CanvasTexture(c));
-    if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+    const t = cachedTex("board:" + String(text), () => {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff8ec";
+      g.fillRect(0, 0, 512, 256);
+      g.strokeStyle = "#8d5a34";
+      g.lineWidth = 16;
+      g.strokeRect(8, 8, 496, 240);
+      g.fillStyle = "#14344a";
+      const big = String(text).indexOf("\n") < 0 && String(text).length < 3;
+      const title = text === "Coral Cove";
+      g.font = big ? "700 150px Trebuchet MS, sans-serif" : title ? "700 78px Trebuchet MS, sans-serif" : "700 40px Trebuchet MS, sans-serif";
+      g.textAlign = "center";
+      String(text).split("\n").forEach((line, i) => g.fillText(line, 256, (title ? 155 : 70) + i * 48));
+      const texObj = new THREE.CanvasTexture(c);
+      if (THREE.SRGBColorSpace) texObj.colorSpace = THREE.SRGBColorSpace;
+      return texObj;
+    });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.8), new THREE.MeshBasicMaterial({ map: t, side: THREE.FrontSide }));
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.2, 8), lambert("#6b4632"));
     const group = new THREE.Group();
@@ -931,15 +976,12 @@
       } else {
         PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
       }
-      if (savedBg !== undefined) {
-        PE.scene.background = savedBg;
-        savedBg = undefined;
-      } else {
-        PE.scene.background = new THREE.Color("#5aa6ea");
-      }
+      const homeBg = savedBg !== undefined ? savedBg : new THREE.Color("#5aa6ea");
+      savedBg = undefined;
+      PE.scene.background = homeBg;
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
       if (PE.scene.userData && PE.scene.userData.v54bg) {
-        PE.scene.userData.v54bg = new THREE.Color("#5aa6ea");
+        PE.scene.userData.v54bg = homeBg;
       }
     }
   }
@@ -1029,6 +1071,19 @@
       const castle = PE.v3 && PE.v3.castle;
       if (castle) castle.inCastle = false;
       parkHome();
+      if (world) {
+        const oldSky = world.userData && world.userData.sky;
+        if (world.parent) world.parent.remove(world);
+        if (oldSky && oldSky.parent) oldSky.parent.remove(oldSky);
+        detachCachedMaps(world);
+        detachCachedMaps(oldSky);
+        if (window.PEZoneKit && window.PEZoneKit.disposeTree) {
+          window.PEZoneKit.disposeTree(world);
+          if (oldSky) window.PEZoneKit.disposeTree(oldSky);
+        }
+        disposeTrackedTextures();
+        world = null;
+      }
       const built = buildCove();
       world = built.root;
       PE.scene.add(world);
@@ -1073,6 +1128,8 @@
       const sky = world && world.userData.sky;
       if (world && world.parent) world.parent.remove(world);
       if (sky && sky.parent) sky.parent.remove(sky);
+      detachCachedMaps(world);
+      detachCachedMaps(sky);
       if (window.PEZoneKit && window.PEZoneKit.disposeTree) {
         if (world) window.PEZoneKit.disposeTree(world);
         if (sky) window.PEZoneKit.disposeTree(sky);
@@ -1667,12 +1724,17 @@
         const sky = world.userData && world.userData.sky;
         if (world.parent) world.parent.remove(world);
         if (sky && sky.parent) sky.parent.remove(sky);
+        detachCachedMaps(world);
+        detachCachedMaps(sky);
         if (window.PEZoneKit && window.PEZoneKit.disposeTree) {
           window.PEZoneKit.disposeTree(world);
           if (sky) window.PEZoneKit.disposeTree(sky);
         }
         disposeTrackedTextures();
+        disposeCachedTextures();
         world = null;
+      } else {
+        disposeCachedTextures();
       }
       const note = document.getElementById("v56-note");
       if (note) note.style.display = "none";

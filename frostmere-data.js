@@ -21,7 +21,7 @@
   const READING = [
     {
       prompt: "What is the main idea?",
-      choices: ["Aurora reads the sky, the thermometer, and how snow melts into the river", "Aurora looks at the thermometer first", "The passage is about everything in Frostmere", "A thick cloud can hide the sun, so the whole sky is only about clouds"],
+      choices: ["Aurora reads the sky, the thermometer, and how snow melts into the river", "Aurora checks the thermometer before walking down to the river dock", "The passage describes every shop, sled, and hill inside Frostmere", "A thick cloud can hide the sun, so the whole sky is only about clouds"],
       answer: 0,
       teach: "The passage is about reading the sky. Aurora checks the thermometer, watches a thick cloud, and sees snow melt into the river. One of those facts alone is not the main idea."
     },

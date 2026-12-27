@@ -44,9 +44,9 @@
         {
           prompt: "Why do historians describe the Betsy Ross story as a legend?",
           choices: [
-            "There is no reliable proof it happened as told, unlike the June 14, 1777 Flag Resolution.",
+            "There is no reliable proof, unlike the June 14, 1777 Flag Resolution.",
             "It happened in 1789 after the Constitution was already ratified.",
-            "Betsy Ross lived in Virginia rather than Philadelphia."
+            "Betsy Ross lived in Virginia rather than Philadelphia at that time."
           ],
           answer: 0,
           teach: "The verified fact is the Flag Resolution passed by Congress on June 14, 1777."
@@ -95,9 +95,9 @@
         {
           prompt: "What can you infer about a colonial apprentice?",
           choices: [
-            "They learned a skilled trade by practicing beside an experienced master.",
-            "They sold printed newspapers in neighboring colonies.",
-            "They only worked once their parents owned a mill."
+            "They learned a trade by practicing beside an experienced master.",
+            "They sold printed newspapers in neighboring towns and colonies.",
+            "They worked in shops only once their parents owned a local mill."
           ],
           answer: 0,
           teach: "Apprentices watched and assisted masters so they could master a useful craft."
@@ -218,9 +218,9 @@
         {
           prompt: "What is the difference between 'adopted' and 'signed' in this passage?",
           choices: [
-            "Adopted means officially approved the text; signed means adding names to the parchment later.",
+            "Adopted means approved the text; signed means adding names later.",
             "Adopted means drafted in private; signed means read aloud to Britain.",
-            "Adopted happened in August; signed happened in June."
+            "Adopted happened in early August; signed happened earlier in June."
           ],
           answer: 0,
           teach: "Approval happened on July 4, while most signatures were added on August 2."
@@ -228,9 +228,9 @@
         {
           prompt: "Why did delegates debate carefully before signing?",
           choices: [
-            "They knew their decision carried serious responsibility for the country's future.",
-            "They were waiting for the Flag Resolution of 1777.",
-            "They needed permission from the Boston harbor master."
+            "They knew their choice carried serious weight for the nation.",
+            "They were waiting for the Congress Flag Resolution of 1777.",
+            "They needed written permission from the Boston harbor master."
           ],
           answer: 0,
           teach: "Delegates weighed the risks and future of the new nation with great care."
@@ -250,9 +250,9 @@
         {
           prompt: "Why did citizens deeply admire George Washington after the war?",
           choices: [
-            "He returned power peacefully instead of trying to rule like a king.",
-            "He drafted the Declaration of Independence in 1776.",
-            "He organized the Boston Tea Party in 1773."
+            "He gave up power peacefully instead of ruling like a king.",
+            "He drafted the Declaration of Independence back in 1776.",
+            "He organized the Boston Tea Party protest late in 1773."
           ],
           answer: 0,
           teach: "Giving up military power peacefully set a strong example for the new republic."
@@ -270,9 +270,9 @@
         {
           prompt: "What can you infer about leadership from Washington's story?",
           choices: [
-            "Good leaders listen to advisors and stay patient during hard times.",
-            "Good leaders keep military power after a war ends.",
-            "Good leaders rely only on soldiers from one colony."
+            "Good leaders listen to advisors and stay patient in tough times.",
+            "Good leaders keep full military power after a long war ends.",
+            "Good leaders rely strictly on soldiers from their home colony."
           ],
           answer: 0,
           teach: "Steady patience and teamwork helped keep the Continental Army together."
@@ -291,9 +291,9 @@
         {
           prompt: "How did Baron von Steuben help the Continental Army at Valley Forge?",
           choices: [
-            "He taught clear training drills that made the soldiers organized and confident.",
-            "He warned Concord after Samuel Prescott was stopped.",
-            "He served as the first governor of Pennsylvania."
+            "He taught clear daily drills that made the army well organized.",
+            "He rode to warn Concord after Samuel Prescott was stopped.",
+            "He served as the first elected governor of Pennsylvania."
           ],
           answer: 0,
           teach: "Baron von Steuben's patient daily drills prepared the army for spring."
@@ -311,9 +311,9 @@
         {
           prompt: "How did Martha Washington contribute at Valley Forge?",
           choices: [
-            "She helped organize comfort, sewing, and encouragement for the troops.",
-            "She drafted the Flag Resolution for Congress.",
-            "She commanded the riders from Boston."
+            "She organized comfort, sewing, and encouragement at camp.",
+            "She drafted the Flag Resolution for the delegates in Congress.",
+            "She commanded the midnight riders who left from Boston."
           ],
           answer: 0,
           teach: "Martha Washington supported the camp with practical care and encouragement."
@@ -343,9 +343,9 @@
         {
           prompt: "Why does the passage say the colonists showed 'restraint'?",
           choices: [
-            "They dumped only tea, hurt nobody, and even replaced a broken padlock.",
-            "They waited until June 14, 1777 to protest Parliament.",
-            "They asked British soldiers to guard the wharf."
+            "They dumped only tea, hurt nobody, and fixed a broken padlock.",
+            "They waited until June 14, 1777 to protest against Parliament.",
+            "They asked British soldiers to stand guard beside the wharf."
           ],
           answer: 0,
           teach: "Restraint means keeping control and limiting damage to match the protest's goal."
@@ -408,8 +408,8 @@
         {
           prompt: "Which statement is true?",
           choices: [
-            "Adopted July 4; most delegates signed August 2.",
-            "Signed July 4; adopted August 2.",
+            "Adopted July 4; most signed August 2.",
+            "Signed July 4; most adopted August 2.",
             "Adopted June 14; signed December 16."
           ],
           answer: 0,

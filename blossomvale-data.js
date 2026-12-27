@@ -25,7 +25,7 @@
     },
     {
       prompt: "Why do the flowers need the bees?",
-      choices: ["The bees carry pollen that helps the flowers make seeds", "The passage says bees visit flowers", "Every flower needs an animal", "Bees carry pollen, so the flowers no longer need water"],
+      choices: ["The bees carry pollen that helps the flowers make seeds", "The bees visit flowers only to rest in the shade", "Every flower needs an animal to dig around its roots", "Bees carry pollen, so the flowers no longer need water"],
       answer: 0,
       teach: "The passage says pollen helps the flowers make seeds, and the bees carry that pollen. A visit by itself is only a detail."
     }

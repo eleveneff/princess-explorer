@@ -96,7 +96,10 @@
     PE.v52 = api(PE, THREE);
     if (PE.v52error) PE.v52.error = PE.v52error;
     if (typeof window !== "undefined" && window.addEventListener) {
-      window.addEventListener("pagehide", disposeTextures, { once: true });
+      window.addEventListener("pagehide", (e) => {
+        if (e && e.persisted) return;
+        disposeTextures();
+      });
     }
   }
 

@@ -33,9 +33,11 @@ check("1. v53.js resets hallExitPending = false when outside castle (re-entry sa
   assert.match(v53, /if \(!c\.inCastle\)\s*\{\s*\n\s*hallExitPending = false;/);
 });
 
-check("2. v53.js hall-door walk-out guards duplicate exits and uses deferred exitToFountain()", () => {
-  assert.match(v53, /if \(hallExitPending\) return;/);
-  assert.match(v53, /if \(typeof PE\.exitToFountain === "function" && PE\.exitToFountain\(\)\)\s*\{\s*\n\s*hallExitPending = true;\s*\n\s*return;\s*\n\s*\}/);
+check("2. v53.js hall-door walk-out guards duplicate exits (2.5s timeout) and uses deferred exitToFountain()", () => {
+  assert.match(v53, /const HALL_EXIT_TIMEOUT_MS = 2500;/);
+  assert.match(v53, /let hallExitAt = 0;/);
+  assert.match(v53, /if \(hallExitPending && Date\.now\(\) - hallExitAt < HALL_EXIT_TIMEOUT_MS\)\s*\{[\s\S]*?return;\s*\n\s*\}/);
+  assert.match(v53, /if \(typeof PE\.exitToFountain === "function" && PE\.exitToFountain\(\)\)\s*\{\s*\n\s*hallExitPending = true;\s*\n\s*hallExitAt = Date\.now\(\);[\s\S]*?return;\s*\n\s*\}/);
   // Pre-fade fallback remains strictly after the deferred-exit return
   const deferIdx = v53.indexOf("hallExitPending = true;");
   const fallbackIdx = v53.indexOf("c.castleIn.group.visible = false;", deferIdx);

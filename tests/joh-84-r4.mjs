@@ -111,11 +111,15 @@ check("4. Thirteen Colonies keyword matches hasGeo and renders a route map", () 
   assert.ok(html.includes('id="sr-route-thirteen-colonies"'), "Title slug routeId generated when item.id is absent");
 });
 
-check("5. Quote-aware sentence splitter keeps ? and ! intact inside quotation marks", () => {
+check("5. Quote-aware sentence splitter splits quote-ending sentences followed by a new sentence", () => {
   const h = loadEngineHelpers(false);
   const s = h.splitSentences('He asked, "Are we ready?" Then they cheered! Finally they left.');
-  assert.equal(s.length, 2, `Expected 2 sentences, got ${JSON.stringify(s)}`);
-  assert.ok(s[0].includes('"Are we ready?"'), `Quoted question stayed intact: ${s[0]}`);
+  assert.equal(s.length, 3, `Expected 3 sentences, got ${JSON.stringify(s)}`);
+  assert.equal(s[0], 'He asked, "Are we ready?"');
+  assert.equal(s[1], ' Then they cheered!');
+  assert.equal(s[2], ' Finally they left.');
+  const mid = h.splitSentences('She asked, "Wait! Ready?" and smiled.');
+  assert.equal(mid.length, 1, `Mid-sentence quote should stay intact, got ${JSON.stringify(mid)}`);
 });
 
 check("6. highlightSentence clears .le-hl and skips highlighting when no tokens match", () => {

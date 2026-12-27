@@ -39,6 +39,8 @@
   let clearSaved = false;
   let cloaked = [];
   let hallExitPending = false;
+  let hallExitAt = 0;
+  const HALL_EXIT_TIMEOUT_MS = 2500;
   let panoAngle = -1;
 
   function pe() { return window.PrincessExplorer; }
@@ -63,7 +65,22 @@
     return s.v53;
   }
   function quiet() {
-    try { if (pe().learn && pe().learn.quiet && pe().learn.quiet()) return true; } catch (e) { /* sound stays on */ }
+    try {
+      const PE = pe();
+      if (PE && PE.learn && PE.learn.quiet && PE.learn.quiet()) return true;
+      const s = PE && PE.state && PE.state();
+      if (s && s.sound === false) return true;
+      if (window.PESfx && typeof window.PESfx.muted === "function" && window.PESfx.muted()) return true;
+    } catch (e) { /* sound stays on */ }
+    return false;
+  }
+  function reduceMotion() {
+    try {
+      const PE = pe();
+      const s = PE && PE.state && PE.state();
+      if (s && s.reduceMotion) return true;
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    } catch (e) { /* default full motion */ }
     return false;
   }
   function learnOpen() {
@@ -1277,6 +1294,7 @@
   }
 
   function burst() {
+    if (reduceMotion()) return;
     const PE = pe();
     if (!spark || !PE || !PE.princess) return;
     const p = PE.princess.position;
@@ -1305,6 +1323,29 @@
       g.connect(ctx.destination);
       o.start(t);
       o.stop(t + 0.11);
+    } catch (err) { /* no audio */ }
+  }
+
+  function exitChime() {
+    const ctx = pe().audio && pe().audio.ctx;
+    if (!ctx || quiet()) return;
+    try {
+      const notes = [587.33, 783.99];
+      const base = ctx.currentTime;
+      notes.forEach((freq, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "triangle";
+        o.frequency.value = freq;
+        const t = base + i * 0.08;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.035, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(t);
+        o.stop(t + 0.3);
+      });
     } catch (err) { /* no audio */ }
   }
 
@@ -1698,6 +1739,7 @@
     }
     if (!c.inCastle) {
       hallExitPending = false;
+      hallExitAt = 0;
       const p = PE.princess.position;
       const cove = PE.v56 && PE.v56.world && PE.v56.world() === "cove";
       const atGate = Math.abs(p.x) < 3 && p.z > 11.55 && p.z < 13.2;
@@ -1728,13 +1770,33 @@
     const loc = localPos();
     const where = cell(loc.x, loc.z, anchor ? anchor.y : loc.y);
     if (where && where.id === "hall" && loc.z > 13.45 && Math.abs(loc.x) < 1.8 && loc.y < 0.4) {
-      if (hallExitPending) return;
+      if (hallExitPending && Date.now() - hallExitAt < HALL_EXIT_TIMEOUT_MS) {
+        if (spark && !reduceMotion()) {
+          spark.forEach((s) => {
+            if (s.userData.life > 0) {
+              s.userData.life -= dt;
+              const a = s.userData.ang + (1 - s.userData.life) * 2;
+              const rad = 0.45 + (1 - s.userData.life) * 0.35;
+              s.position.set(p.x + Math.cos(a) * rad, p.y + 0.35 + (1 - s.userData.life) * 0.7, p.z + Math.sin(a) * rad);
+              s.visible = s.userData.life > 0;
+            }
+          });
+        }
+        return;
+      }
+      hallExitPending = false;
+      hallExitAt = 0;
       anchor = null;
       applyRoom(null);
       if (typeof PE.exitToFountain === "function" && PE.exitToFountain()) {
         hallExitPending = true;
+        hallExitAt = Date.now();
+        exitChime();
+        burst();
         return;
       }
+      exitChime();
+      burst();
       if (cloaked.length || nightBuried) cloakWorld(false);
       c.exitCastle();
       if (c.castleIn && c.castleIn.group) c.castleIn.group.visible = false;
@@ -1873,6 +1935,8 @@
   function hookEnter(c, PE) {
     const orig = c.enterCastle.bind(c);
     c.enterCastle = function () {
+      hallExitPending = false;
+      hallExitAt = 0;
       const out = orig();
       place(0, 0, 12.15);
       PE.face && PE.face(Math.PI);
@@ -1985,6 +2049,8 @@
     };
     api.uncloak = function () { if (cloaked.length || nightBuried) cloakWorld(false); };
     api.restoreFog = function () {
+      hallExitPending = false;
+      hallExitAt = 0;
       anchor = null;
       applyRoom(null);
     };
