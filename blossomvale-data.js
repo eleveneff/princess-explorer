@@ -13,7 +13,7 @@
   const READING = [
     {
       prompt: "What is the main idea?",
-      choices: ["Bees, seeds, and the pond show how living things in the meadow depend on one another", "Bees visit the flowers", "The passage is about everything outdoors", "Frogs eat insects, so the meadow is only about frogs"],
+      choices: ["Living things in the meadow depend on one another", "Bees only visit the rainbow flowers in the spring", "The meadow is a dry garden without any wild ponds", "Frogs and ducks live there without needing plants"],
       answer: 0,
       teach: "The whole passage is about living things in the meadow. Bees help flowers make seeds, plants need sun and water, and frogs eat insects. One of those facts alone is not the main idea."
     },

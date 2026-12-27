@@ -29,7 +29,8 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function wordCount(text) {
@@ -134,6 +135,9 @@
         if (!inQuote && (ch === "." || ch === "!" || ch === "?")) {
           var next = s[i + 1];
           if (!next || /\s/.test(next)) {
+            if (ch === "." && /(?:^|\s)(?:Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|Gen|Gov|Sen|Rep|Capt|Col|Rev|Vol|No|vs|etc|e\.g|i\.e|a\.m|p\.m|U\.S|U\.K)\.$/i.test(cur)) {
+              continue;
+            }
             parts.push(cur);
             cur = "";
           }
@@ -181,10 +185,17 @@
 
     function visualHtml(item) {
       if (!item) return "";
-      var hasGeo = !!(item.map || item.visual || /map|north|south|east|west|river|harbor|coast|valley|mountain|route|island|colon(?:y|ies)|fort|bridge|explorer|history/i.test((item.title || "") + " " + (item.fact || "")));
+      var hasGeo = !!(item.map || item.visual || /map|north|south|east|west|river|harbor|coast|valley|mountain|route|island|colon(?:y|ies|ial)|fort|bridge|explorer|history/i.test((item.title || "") + " " + (item.fact || "")));
       if (!hasGeo) return "";
       if (item.visual && typeof item.visual === "string") {
-        return '<div class="le-visual">' + item.visual + '</div>';
+        var safeVis = item.visual
+          .replace(/<(script|style|iframe|object|embed|link|meta)\b[\s\S]*?(?:<\/\1>|\/?>)/gi, "")
+          .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+          .replace(/\b(href|src|xlink:href)\s*=\s*(["'])?\s*(?:javascript|vbscript):[^"'>\s]*\2?/gi, "");
+        if (!/^\s*<(?:svg|div|figure|img|p|span)\b/i.test(safeVis)) {
+          safeVis = esc(safeVis);
+        }
+        return '<div class="le-visual">' + safeVis + '</div>';
       }
       var m = item.map && typeof item.map === "object" ? item.map : null;
       var pins = (m && Array.isArray(m.pins) && m.pins.length) ? m.pins : [
@@ -197,7 +208,9 @@
       var routeD = pins.map(function (p, i) { return (i === 0 ? "M" : "L") + (+p.x || (100 + i * 95)) + "," + (+p.y || 75); }).join(" ");
       // JOH-84 Option B (John approved): the SMIL animateMotion route mover was flaky in Chrome inside the lesson card,
       // so the boat/lantern + halo now always render statically at Stop 1 (same as the Reduce Motion rendering).
-      var isBoat = /harbor|tea|boat|ship|river|coast|sea|island|cove|bay|sail|port|channel/i.test((item.title || "") + " " + (item.fact || ""));
+      var isBoat = (m && (m.mover === "boat" || m.mover === "lantern"))
+        ? m.mover === "boat"
+        : /\b(?:harbor|boat|ship|river|coast|sea|island|cove|bay|sail|port|channel|tea\s+party)\b/i.test((item.title || "") + " " + (item.fact || ""));
       var moverIcon = isBoat ? "⛵" : "🏮";
       var firstPin = pins[0] || { x: 110, y: 78 };
       var mx = +firstPin.x || 110, my = +firstPin.y || 78;

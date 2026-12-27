@@ -45,7 +45,7 @@ check("2. v53.js hall-door walk-out guards duplicate exits and uses deferred exi
 check("3. v52.js tracks v52-pool-foam and pulses opacity/scale in tickDress (0 extra draws)", () => {
   assert.match(v52, /const poolFoams = \[\];/);
   assert.match(v52, /poolFoams\.push\(foam\);/);
-  assert.match(v52, /!reduced && !window\.__videoPause && poolFoams\.length/);
+  assert.match(v52, /if \(!reduced && !window\.__videoPause\)\s*\{[\s\S]*?if \(fallMap\) fallMap\.offset\.y[\s\S]*?if \(fallFoam\)[\s\S]*?if \(poolFoams\.length\)/);
   assert.match(v52, /f\.material\.opacity = base \+ Math\.sin\(now \/ 620 \+ ph\) \* 0\.08;/);
   assert.match(v52, /radius \* 1\.22, 0\.22, idx \+ 1/);
   assert.match(v52, /#c9ab78/);

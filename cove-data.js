@@ -13,26 +13,26 @@
   const READING = [
     {
       prompt: "What is the main idea?",
-      choices: ["The cove is a small shore, and the ocean is the wide water beyond it", "The ocean is a garden", "The cove is a mountain", "The map has no water"],
+      choices: ["A small cove meets the wide ocean beyond it", "The ocean stops right before the small shore", "The wide cove surrounds a tiny inland island", "The coastal map shows only hills and trails"],
       answer: 0,
       teach: "A cove is a small bend of the shore. The ocean is the great water beyond it. Amara touches the cove first, then the ocean."
     },
     {
       prompt: "In the sentence “She slid her finger out to the ocean,” what does out mean?",
-      choices: ["Toward the wider water", "Back into the castle", "Under the sand", "Up the lighthouse stair"],
+      choices: ["Toward the wider water", "Back into the castle", "Across the sandy shore", "Up the lighthouse stair"],
       answer: 0,
       teach: "Out means away from the small cove and toward the wider water."
     },
     {
       prompt: "Why does she touch the cove before the ocean?",
-      choices: ["The passage says she starts at the cove and then moves to the ocean", "The ocean is closer", "The map is blank", "Sir Biscuit moves the card"],
+      choices: ["She starts at the cove and moves to the ocean", "The ocean sits closer to the castle than the cove", "The map only shows the cove without any ocean", "She traces the ocean first before reaching land"],
       answer: 0,
       teach: "The last sentences say she puts her finger on the cove first, then slides it out to the ocean."
     }
   ];
   const READING_PRACTICE = {
     prompt: "Which one is a cove?",
-    choices: ["A small bend of the shore", "A whole ocean", "A mountain peak", "A castle hall"],
+    choices: ["A small bend of the shore", "A wide stretch of open sea", "A high ridge along the bay", "A deep dock near the sand"],
     answer: 0,
     teach: "A cove is a small bend of the shore."
   };

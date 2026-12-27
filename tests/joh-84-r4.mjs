@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -141,8 +142,22 @@ check("6. highlightSentence clears .le-hl and skips highlighting when no tokens 
 });
 
 check("7. v54.js has zero diff vs 1b63bbf (eliminates +3 InstancedMesh rideCull regression)", () => {
-  const diff = execFileSync("git", ["diff", "1b63bbf", "--", "v54.js"], { cwd: root, encoding: "utf8" });
-  assert.equal(diff.trim(), "", "v54.js should match 1b63bbf verbatim");
+  let hasBase = false;
+  try {
+    execFileSync("git", ["rev-parse", "--verify", "--quiet", "1b63bbf^{commit}"], { cwd: root, stdio: "ignore" });
+    hasBase = true;
+  } catch {
+    hasBase = false;
+  }
+  if (hasBase) {
+    const diff = execFileSync("git", ["diff", "1b63bbf", "--", "v54.js"], { cwd: root, encoding: "utf8" });
+    assert.equal(diff.trim(), "", "v54.js should match 1b63bbf verbatim");
+  } else {
+    // Shallow-clone fallback: verify exact SHA-256 of 1b63bbf:v54.js
+    const bytes = fs.readFileSync(path.join(root, "v54.js"));
+    const sha = crypto.createHash("sha256").update(bytes).digest("hex");
+    assert.equal(sha, "9ccede571349cdb3ab48e4332ef848741e11e285b3d0f9d4302775d28a185ed1", "v54.js SHA-256 must match 1b63bbf baseline");
+  }
 });
 
 console.log(`joh-84-r4: ${passed}/7 passed`);

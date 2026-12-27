@@ -11,6 +11,16 @@
   const pieces = [];
   const canopies = [];
   const columns = [];
+  const ownedTextures = [];
+  const REDUCED_MOTION_MQ = (typeof window !== "undefined" && window.matchMedia) ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  function trackTexture(tex) { if (tex) ownedTextures.push(tex); return tex; }
+  function disposeTextures() {
+    for (let i = 0; i < ownedTextures.length; i++) {
+      try { if (ownedTextures[i] && typeof ownedTextures[i].dispose === "function") ownedTextures[i].dispose(); } catch (e) {}
+    }
+    ownedTextures.length = 0;
+    fallMap = null;
+  }
   let rails = 0;
   let posts = 0;
   let lastTread = -1;
@@ -85,6 +95,9 @@
     };
     PE.v52 = api(PE, THREE);
     if (PE.v52error) PE.v52.error = PE.v52error;
+    if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("pagehide", disposeTextures, { once: true });
+    }
   }
 
   function api(PE, THREE) {
@@ -100,7 +113,8 @@
       clearBounce: () => { bounceHold = null; },
       shot: null,
       error: "",
-      gardenBeds: () => gardenBeds(PE)
+      gardenBeds: () => gardenBeds(PE),
+      dispose: disposeTextures
     };
   }
 
@@ -417,7 +431,7 @@
     g.strokeStyle = "#6b3e22";
     g.lineWidth = 8;
     g.strokeRect(4, 4, 248, 120);
-    const tex = new THREE.CanvasTexture(c);
+    const tex = trackTexture(new THREE.CanvasTexture(c));
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     const leaf = new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.18, 6.5), new THREE.MeshLambertMaterial({ map: tex }));
     leaf.name = "v52-leaf";
@@ -479,7 +493,7 @@
       g.bezierCurveTo(20 + i * 6, 80, 4 + (i % 5) * 10, 150, 12 + (i * 7) % 100, 256);
       g.stroke();
     }
-    const tex = new THREE.CanvasTexture(c);
+    const tex = trackTexture(new THREE.CanvasTexture(c));
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
@@ -688,21 +702,24 @@
     const prev = tickDress.last || now;
     tickDress.last = now;
     const dt = Math.min(0.05, (now - prev) / 1000);
-    if (fallMap) fallMap.offset.y = (fallMap.offset.y - dt * 0.85) % 1;
-    if (fallFoam) {
-      const s = 1 + Math.sin(now / 260) * 0.05;
-      fallFoam.scale.set(s, s, 1);
-    }
-    const reduced = !!(PE && PE.state && PE.state().reduceMotion);
-    if (!reduced && !window.__videoPause && poolFoams.length) {
-      for (let i = 0; i < poolFoams.length; i++) {
-        const f = poolFoams[i];
-        if (!f || !f.visible || !f.material) continue;
-        const ph = (f.userData && f.userData.v52phase) || 0;
-        const base = (f.userData && f.userData.v52baseOpacity) || 0.42;
-        f.material.opacity = base + Math.sin(now / 620 + ph) * 0.08;
-        const sc = 1 + Math.sin(now / 880 + ph) * 0.035;
-        f.scale.set(sc, sc, 1);
+    const mmReduced = !!(REDUCED_MOTION_MQ && REDUCED_MOTION_MQ.matches);
+    const reduced = !!(PE && PE.state && PE.state().reduceMotion) || mmReduced;
+    if (!reduced && !window.__videoPause) {
+      if (fallMap) fallMap.offset.y = (fallMap.offset.y - dt * 0.85) % 1;
+      if (fallFoam) {
+        const s = 1 + Math.sin(now / 260) * 0.05;
+        fallFoam.scale.set(s, s, 1);
+      }
+      if (poolFoams.length) {
+        for (let i = 0; i < poolFoams.length; i++) {
+          const f = poolFoams[i];
+          if (!f || !f.visible || !f.material) continue;
+          const ph = (f.userData && f.userData.v52phase) || 0;
+          const base = (f.userData && f.userData.v52baseOpacity) || 0.42;
+          f.material.opacity = base + Math.sin(now / 620 + ph) * 0.08;
+          const sc = 1 + Math.sin(now / 880 + ph) * 0.035;
+          f.scale.set(sc, sc, 1);
+        }
       }
     }
     updateChains(THREE);
@@ -1004,7 +1021,7 @@
     g.strokeStyle = "#e7c48a";
     g.lineWidth = 6;
     g.strokeRect(22, 22, 468, 468);
-    const tex = new THREE.CanvasTexture(c);
+    const tex = trackTexture(new THREE.CanvasTexture(c));
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     tex.needsUpdate = true;
     return tex;
