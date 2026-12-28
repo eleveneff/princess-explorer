@@ -366,6 +366,9 @@ const specData = {};
     return c.inCastle ? "ok" : "not in castle";
   });
   await sleep(2500);
+  // Drop leftover outdoor frames so throne peak draws are not the home scene.
+  await page.evaluate(() => { window.__rl = []; });
+  await sleep(800);
   if (room !== "ok") rec("live", "castle throne room opens", "FAIL", room);
   else {
     rec("live", "castle throne room opens", "PASS");
