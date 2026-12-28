@@ -249,6 +249,10 @@ check("JOH-54/55/84/59: targeted polish & phone 390x844 exit checks", () => {
   assert.ok(/bottom: 214px !important/.test(indexHtml), "index.html base mobile rule should offset #castle-exit-btn to bottom:214px");
   assert.ok(/#castle-exit-btn\.show\{top:auto !important;bottom:214px !important;/.test(indexHtml), "index.html phone media rule should use bottom:214px without stale top:188px");
   assert.ok(!/top:188px !important/.test(indexHtml), "index.html must not keep stale top:188px rule for #castle-exit-btn");
+  const pcSrc = fs.readFileSync(path.join(root, "pe-postcards.js"), "utf8");
+  const pcRightMatch = pcSrc.match(/@media \(min-width:1101px\)\{body:has\(#castle-exit-btn\.show\) #pe-postcards-btn,body\.pe-has-exit #pe-postcards-btn\{right:(\d+)px\}\}/);
+  assert.ok(pcRightMatch, "pe-postcards.js desktop #castle-exit-btn clearance rule missing");
+  assert.ok(Number(pcRightMatch[1]) >= 480, `pe-postcards.js right offset must be >= 480px to clear #castle-exit-btn (~463.5px), got ${pcRightMatch[1]}px`);
 });
 
 // 6. PE-W8 VM checks: collapsed initial state, frustumCulled=false, hoisted pmDummy, pause/all-collected skip

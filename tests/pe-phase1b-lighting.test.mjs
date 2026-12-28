@@ -52,14 +52,27 @@ function hexLuminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function hasGitCommit(rev) {
+function isShallowRepo() {
+  const out = execFileSync("git", ["rev-parse", "--is-shallow-repository"], { cwd: root, encoding: "utf8" }).trim();
+  return out === "true";
+}
+
+function resolveDiffBase(preferredRev) {
+  let hasCommit = false;
   try {
-    execFileSync("git", ["cat-file", "-e", `${rev}^{commit}`], { cwd: root, stdio: "ignore" });
-    return true;
+    execFileSync("git", ["cat-file", "-e", `${preferredRev}^{commit}`], { cwd: root, stdio: "ignore" });
+    hasCommit = true;
   } catch (err) {
-    // Shallow clones may omit dec5e62; caller handles fallback explicitly.
-    return Boolean(err && false);
+    if (isShallowRepo()) {
+      return null;
+    }
+    const detail = err && err.message ? err.message.split("\n")[0] : String(err);
+    throw new Error(`Required git base commit ${preferredRev} is unavailable in a non-shallow repository (${detail}).`);
   }
+  if (hasCommit) {
+    return execFileSync("git", ["merge-base", preferredRev, "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  }
+  return null;
 }
 
 const indexHtml = read("index.html");
@@ -103,6 +116,8 @@ check("ACES exposure 1.26 and storybookDaylight lights (including fill .42 #d7e7
 });
 
 check("v47.js lighting traverse no longer overwrites sun/hemi to stale #ffc98a / #fff4e4 @ 1.2", () => {
+  // Live values verified at v47.js:1839-1840 (#ffedd2 @ 2.05, #f0f9ff/#bfe29f @ 1.32);
+  // v47.js:1842 fog #f4ead8 is overridden at runtime by v54.js:2533 (#c5e6fc).
   assert.doesNotMatch(v47Js, /o\.color\.set\("#ffc98a"\)/i);
   assert.doesNotMatch(v47Js, /o\.color\.set\("#fff4e4"\).*o\.intensity\s*=\s*1\.2\b/i);
   assert.match(
@@ -151,6 +166,8 @@ check("index.html initial sky dome, Rx horizon, and Vt.fog share bright #eef7ff 
   assert.equal(Number(fogMatch[2]), 78);
   assert.equal(Number(fogMatch[3]), 225);
   assert.ok(hexLuminance(skyHorizon) > 0.94, "horizon should stay bright storybook sky-white");
+  assert.match(indexHtml, /Vt\.background=new tt\("#b3e0fa"\)/);
+  assert.match(indexHtml, /PE\.scene\.fog\.near = 78; PE\.scene\.fog\.far = 225;/);
 });
 
 check("fixes.js, v53.js, v55.js-v57.js exit/restoreHome paths remain clean", () => {
@@ -176,8 +193,12 @@ check("fixes.js, v53.js, v55.js-v57.js exit/restoreHome paths remain clean", () 
   }
 });
 
-check("zero extra draw calls introduced in tracked diff (shallow-clone safe)", () => {
-  const baseRev = hasGitCommit("dec5e62") ? "dec5e62" : "HEAD";
+check("zero extra draw calls introduced in tracked diff vs merge-base(dec5e62, HEAD)", () => {
+  const baseRev = resolveDiffBase("dec5e62");
+  if (!baseRev) {
+    console.warn("SKIP: draw-call git-diff check skipped — base commit dec5e62 is absent in shallow clone.");
+    return;
+  }
   const diff = execFileSync(
     "git",
     ["diff", baseRev, "--", "index.html", "fixes.js", "v47.js", "v53.js", "v55.js", "v56.js", "v57.js"],

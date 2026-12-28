@@ -469,4 +469,13 @@ test("pe-core & pe-world-scale: zero WebGPU references", () => {
   }
 });
 
+test("pe-core & pe-world-scale: standalone unwired load status documented (index.html untouched)", () => {
+  const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const coreLoaded = /<script[^>]+src=["'][^"']*pe-core\.js["']/i.test(indexHtml);
+  const scaleLoaded = /<script[^>]+src=["'][^"']*pe-world-scale\.js["']/i.test(indexHtml);
+  // Intentional for Phase 1D/1E: index.html:8836 is kept untouched to stay 100% disjoint from PE Phase 1C r3.
+  assert.equal(coreLoaded, false, "pe-core.js is standalone/unwired in index.html at this phase");
+  assert.equal(scaleLoaded, false, "pe-world-scale.js is standalone/unwired in index.html at this phase");
+});
+
 console.log(`\nALL ${passed} TESTS PASSED`);

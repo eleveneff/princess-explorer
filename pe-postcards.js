@@ -138,7 +138,8 @@
       "@keyframes pePostcardBtnPop{0%{transform:scale(1);box-shadow:0 3px 0 rgba(0,0,0,.14),0 0 0 0 rgba(255,210,77,.85)}40%{transform:scale(1.1);box-shadow:0 3px 0 rgba(0,0,0,.14),0 0 0 10px rgba(255,210,77,0)}100%{transform:scale(1);box-shadow:0 3px 0 rgba(0,0,0,.14),0 0 0 0 rgba(255,210,77,0)}}",
       "@keyframes pePostcardSparkle{0%{transform:scale(.4) translateY(6px) rotate(-20deg);opacity:0}35%{transform:scale(1.25) translateY(-4px) rotate(12deg);opacity:1}100%{transform:scale(.85) translateY(-14px) rotate(28deg);opacity:0}}",
       "body.a35 #pe-postcards-btn{display:none!important}",
-      "@media (min-width:1101px){body:has(#castle-exit-btn.show) #pe-postcards-btn,body.pe-has-exit #pe-postcards-btn{right:442px}}",
+      /* Clear #castle-exit-btn.show (index.html:8036, right:210px + ~253.5px wide = ~463.5px) with ~24.5px gap on 1194x834 & 1440x900; 488px overlapped #quest-btn by 2.5px at 1194x834, 480px keeps >=5px on both sides */
+      "@media (min-width:1101px){body:has(#castle-exit-btn.show) #pe-postcards-btn,body.pe-has-exit #pe-postcards-btn{right:480px}}",
       "@media (max-width:480px){#pe-postcards-btn{top:auto;bottom:210px;left:8px;right:auto;min-height:44px;height:44px;padding:0 10px;font-size:13px;border-width:2px;white-space:nowrap}}",
       "#pe-postcards-modal{position:fixed;inset:0;z-index:55;background:rgba(44,28,54,.42);display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}",
       "#pe-postcards-modal.show{display:flex}",
