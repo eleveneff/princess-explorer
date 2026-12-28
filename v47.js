@@ -1836,8 +1836,8 @@ body.learn-on > button{visibility:hidden !important;pointer-events:none !importa
     });
     PE.scene.traverse((o) => {
       if (!o.isLight) return;
-      if (o.isDirectionalLight && o.intensity > 1) { o.color.set("#ffc98a"); o.intensity = 2.05; }
-      if (o.isHemisphereLight && o.intensity > 1) { o.color.set("#fff4e4"); o.groundColor.set("#b7d98a"); o.intensity = 1.2; }
+      if (o.isDirectionalLight && o.intensity > 1) { o.color.set("#ffedd2"); o.intensity = 2.05; }
+      if (o.isHemisphereLight && o.intensity > 1) { o.color.set("#f0f9ff"); o.groundColor.set("#bfe29f"); o.intensity = 1.32; }
     });
     if (PE.scene.fog && PE.scene.fog.color) PE.scene.fog.color.set("#f4ead8");
     const frameMat = new THREE.MeshLambertMaterial({ color: "#6a3048" });

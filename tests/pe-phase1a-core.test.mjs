@@ -111,11 +111,11 @@ function makeFakeWindow() {
 // pe-world-scale.js tests
 // =========================================================================
 
-test("pe-world-scale: BASE preset matches live dec5e62 exactly", () => {
+test("pe-world-scale: BASE preset matches live 78f2ec2 runtime values", () => {
   assert.equal(PEWorldScale.ACTIVE_PRESET, "BASE");
   assert.equal(PEWorldScale.PRESETS.BASE, 1.0);
   const cfg = PEWorldScale.getConfig();
-  assert.equal(cfg.baseSha, "dec5e62");
+  assert.equal(cfg.baseSha, "78f2ec2");
   assert.equal(cfg.scale, 1.0);
   assert.equal(cfg.edge, 64);
   assert.equal(cfg.riverHalf, 3.4);
@@ -160,8 +160,11 @@ test("pe-world-scale: BASE preset matches live dec5e62 exactly", () => {
 
   // Camera / fog / shadow
   same(cfg.camera, { fov: 55, near: 0.1, far: 400, interiorNear: 0.3, interiorFar: 160 });
-  same(cfg.fog.overworld, { color: "#9ec8f5", near: 90, far: 210 });
-  same(cfg.fog.baseInit, { color: "#d4ebf7", near: 70, far: 230 });
+  same(cfg.background, { color: "#5aa6ea", clearColor: "#5aa6ea" });
+  assert.equal(cfg.bg, "#5aa6ea");
+  same(cfg.fog.overworld, { color: "#c5e6fc", near: 72, far: 175 });
+  same(cfg.fog.overworldHigh, { color: "#c5e6fc", near: 95, far: 200 });
+  same(cfg.fog.baseInit, { color: "#c5e6fc", near: 72, far: 175 });
   same(cfg.shadow.baseStatic, { halfExtent: 60, near: 1, far: 120, mapSize: 2048 });
   same(cfg.shadow.gfx43Follow, { halfExtent: 25, near: 1, far: 110, mapSize: 2048, bias: -0.0006, normalBias: 0.02 });
 });
@@ -401,12 +404,40 @@ test("pe-core: shared parent protection, disposeSharedChildren, onReleaseTexture
   assert.equal(texDisposed.length, 7);
 });
 
-test("pe-core: clampDt & all Princess Explorer reducedMotion / motionPaused / isMuted paths", () => {
+test("pe-core: SceneManager.reset() disposes, invokes onReset, and remounts cleanly", () => {
+  const w = makeFakeWindow();
+  const mgr = PECore.createSceneManager({ window: w });
+  const events = [];
+  mgr.register("courtyard", {
+    mount() { events.push("mount"); },
+    dispose() { events.push("dispose"); },
+    onReset() { events.push("reset"); }
+  });
+  mgr.mount("courtyard");
+  mgr.pause("courtyard");
+  assert.equal(mgr.isPaused("courtyard"), true);
+  const ctx2 = mgr.reset("courtyard");
+  assert.ok(ctx2 && ctx2.id === "courtyard");
+  assert.equal(mgr.isMounted("courtyard"), true);
+  assert.equal(mgr.isPaused("courtyard"), false);
+  assert.equal(mgr.isDisposed("courtyard"), false);
+  same(events, ["mount", "dispose", "reset", "mount"]);
+  // reset with mount: false clears state without remounting
+  assert.equal(mgr.reset("courtyard", { mount: false }), true);
+  assert.equal(mgr.isMounted("courtyard"), false);
+  assert.equal(mgr.isDisposed("courtyard"), false);
+  assert.equal(mgr.hasBfcacheHooks(), false);
+  same(events, ["mount", "dispose", "reset", "mount", "dispose", "reset"]);
+  assert.equal(mgr.reset("missing"), false);
+});
+
+test("pe-core: clampDt (MAX_DT=0.1 default vs explicit 0.05) & all reducedMotion / motionPaused / isMuted paths", () => {
+  assert.equal(PECore.MAX_DT, 0.1);
   assert.equal(PECore.clampDt(-1), 0);
   assert.equal(PECore.clampDt(NaN), 0);
   assert.equal(PECore.clampDt(0.016), 0.016);
-  assert.equal(PECore.clampDt(0.5), 0.05);
-  assert.equal(PECore.clampDt(0.5, 0.1), 0.1);
+  assert.equal(PECore.clampDt(0.5), 0.1);
+  assert.equal(PECore.clampDt(0.5, 0.05), 0.05);
 
   assert.equal(PECore.reducedMotion({ window: makeFakeWindow() }), false);
   assert.equal(PECore.reducedMotion({ window: { __reduceMotion: true } }), true);

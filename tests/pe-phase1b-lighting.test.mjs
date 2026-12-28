@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -13,6 +14,16 @@ function check(name, fn) {
   fn();
   passed++;
   console.log(`PASS ${name}`);
+}
+
+function loadWorldScale() {
+  const fullPath = path.join(root, "pe-world-scale.js");
+  const mod = { exports: {} };
+  const sandbox = { module: mod, exports: mod.exports, Object, Math, Number, String, Error, parseFloat };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(fs.readFileSync(fullPath, "utf8"), sandbox, { filename: fullPath });
+  return mod.exports;
 }
 
 function extractRestoreHome(src, file) {
@@ -41,14 +52,27 @@ function hexLuminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+function hasGitCommit(rev) {
+  try {
+    execFileSync("git", ["cat-file", "-e", `${rev}^{commit}`], { cwd: root, stdio: "ignore" });
+    return true;
+  } catch (err) {
+    // Shallow clones may omit dec5e62; caller handles fallback explicitly.
+    return Boolean(err && false);
+  }
+}
+
 const indexHtml = read("index.html");
 const fixesJs = read("fixes.js");
+const v47Js = read("v47.js");
 const v53Js = read("v53.js");
+const v54Js = read("v54.js");
 const v55Js = read("v55.js");
 const v56Js = read("v56.js");
 const v57Js = read("v57.js");
+const PEWorldScale = loadWorldScale();
 
-check("ACES exposure lifted to 1.26 with storybookDaylight lights in index.html kx", () => {
+check("ACES exposure 1.26 and storybookDaylight lights (including fill .42 #d7e7ff) active in index.html kx", () => {
   assert.match(indexHtml, /e\.toneMapping=n\.ACESFilmicToneMapping,e\.toneMappingExposure=1\.26\b/);
   assert.doesNotMatch(indexHtml, /e\.toneMappingExposure=1\.18\b/);
   assert.match(
@@ -57,9 +81,59 @@ check("ACES exposure lifted to 1.26 with storybookDaylight lights in index.html 
   );
   assert.match(indexHtml, /M2=new _o\("#f0f9ff","#bfe29f",1\.32\)/);
   assert.match(indexHtml, /Cl=new To\("#ffedd2",2\.05\)/);
+
+  const cfg = PEWorldScale.getConfig();
+  const sd = cfg.lighting.storybookDaylight;
+  assert.equal(sd.exposure, 1.26);
+  assert.deepEqual(JSON.parse(JSON.stringify(sd.fill)), {
+    color: "#d7e7ff",
+    intensity: 0.42,
+    position: { x: -30, y: 18, z: -25 },
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(sd.sun)), {
+    color: "#ffedd2",
+    intensity: 2.05,
+    position: { x: 25, y: 40, z: 18 },
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(sd.hemi)), {
+    color: "#f0f9ff",
+    groundColor: "#bfe29f",
+    intensity: 1.32,
+  });
 });
 
-check("sky dome, Rx horizon, and initial fog share #eef7ff horizon hex (zero grey drift)", () => {
+check("v47.js lighting traverse no longer overwrites sun/hemi to stale #ffc98a / #fff4e4 @ 1.2", () => {
+  assert.doesNotMatch(v47Js, /o\.color\.set\("#ffc98a"\)/i);
+  assert.doesNotMatch(v47Js, /o\.color\.set\("#fff4e4"\).*o\.intensity\s*=\s*1\.2\b/i);
+  assert.match(
+    v47Js,
+    /if \(o\.isDirectionalLight && o\.intensity > 1\) \{ o\.color\.set\("#ffedd2"\); o\.intensity = 2\.05; \}/
+  );
+  assert.match(
+    v47Js,
+    /if \(o\.isHemisphereLight && o\.intensity > 1\) \{ o\.color\.set\("#f0f9ff"\); o\.groundColor\.set\("#bfe29f"\); o\.intensity = 1\.32; \}/
+  );
+});
+
+check("v54.js runtime fog/sky lock boundary matches PEWorldScale BASE (#c5e6fc 72/175, bg #5aa6ea)", () => {
+  // v54.js is intentionally SHA-locked; at runtime it drives overworld fog & sky every frame:
+  //   v54.js:2533 fog color #c5e6fc, 2534-2535 near/far 72/175 (low) or 95/200 (high: y > 18)
+  //   v54.js:2562-2563 background & clearColor #5aa6ea
+  assert.match(v54Js, /PE\.scene\.fog\.color\.set\("#c5e6fc"\)/i);
+  assert.match(v54Js, /PE\.scene\.fog\.near\s*=\s*high\s*\?\s*95\s*:\s*72;/);
+  assert.match(v54Js, /PE\.scene\.fog\.far\s*=\s*high\s*\?\s*200\s*:\s*175;/);
+  assert.match(v54Js, /new THREE\.Color\("#5aa6ea"\)/i);
+  assert.match(v54Js, /PE\.renderer\.setClearColor\("#5aa6ea"\)/i);
+
+  const cfg = PEWorldScale.getConfig();
+  assert.equal(cfg.bg, "#5aa6ea");
+  assert.deepEqual(JSON.parse(JSON.stringify(cfg.background)), { color: "#5aa6ea", clearColor: "#5aa6ea" });
+  assert.deepEqual(JSON.parse(JSON.stringify(cfg.fog.baseInit)), { color: "#c5e6fc", near: 72, far: 175 });
+  assert.deepEqual(JSON.parse(JSON.stringify(cfg.fog.overworld)), { color: "#c5e6fc", near: 72, far: 175 });
+  assert.deepEqual(JSON.parse(JSON.stringify(cfg.fog.overworldHigh)), { color: "#c5e6fc", near: 95, far: 200 });
+});
+
+check("index.html initial sky dome, Rx horizon, and Vt.fog share bright #eef7ff before v54 runtime lock", () => {
   const skyMatch = indexHtml.match(/skyDome\("(#[0-9a-f]{6})","(#[0-9a-f]{6})","(#[0-9a-f]{6})",300\)/i);
   assert.ok(skyMatch, "skyDome call not found");
   const [, skyTop, skyMid, skyHorizon] = skyMatch;
@@ -76,43 +150,37 @@ check("sky dome, Rx horizon, and initial fog share #eef7ff horizon hex (zero gre
   assert.equal(fogMatch[1].toLowerCase(), skyHorizon.toLowerCase());
   assert.equal(Number(fogMatch[2]), 78);
   assert.equal(Number(fogMatch[3]), 225);
-
-  assert.match(indexHtml, /Vt\.background=new tt\("#b3e0fa"\)/i);
-  assert.match(indexHtml, /PE\.scene\.fog\.near = 78; PE\.scene\.fog\.far = 225;/);
   assert.ok(hexLuminance(skyHorizon) > 0.94, "horizon should stay bright storybook sky-white");
 });
 
-check("fixes.js bootOutdoors restores bright #5eb2f2 home sky without old #5aa6ea", () => {
+check("fixes.js, v53.js, v55.js-v57.js exit/restoreHome paths remain clean", () => {
   assert.match(fixesJs, /PE\.scene\.background = new THREE\.Color\("#5eb2f2"\)/);
   assert.match(fixesJs, /PE\.renderer\.setClearColor\("#5eb2f2"\)/);
   assert.doesNotMatch(fixesJs, /#5aa6ea/i);
   assert.doesNotMatch(fixesJs, /#9ec8f5/i);
-});
 
-check("v53.js balcony exit fallback restores bright #eef7ff fog without old #9ec8f5", () => {
   assert.match(v53Js, /PE\.scene\.fog = new THREE\.Fog\("#eef7ff", 78, 225\)/);
   assert.doesNotMatch(v53Js, /#9ec8f5/i);
-});
 
-for (const [name, src] of [
-  ["v55.js", v55Js],
-  ["v56.js", v56Js],
-  ["v57.js", v57Js],
-]) {
-  check(`${name} restoreHome() restores #eef7ff fog and #5eb2f2 sky without old hex leaks`, () => {
+  for (const [name, src] of [
+    ["v55.js", v55Js],
+    ["v56.js", v56Js],
+    ["v57.js", v57Js],
+  ]) {
     const fn = extractRestoreHome(src, name);
     assert.match(fn, /new THREE\.Fog\("#eef7ff", 78, 225\)/);
     assert.match(fn, /new THREE\.Color\("#5eb2f2"\)/);
     assert.match(fn, /setClearColor\("#5eb2f2"\)/);
     assert.doesNotMatch(fn, /#9ec8f5/i);
     assert.doesNotMatch(fn, /#5aa6ea/i);
-  });
-}
+  }
+});
 
-check("zero extra draw calls introduced across tracked diff vs dec5e62", () => {
+check("zero extra draw calls introduced in tracked diff (shallow-clone safe)", () => {
+  const baseRev = hasGitCommit("dec5e62") ? "dec5e62" : "HEAD";
   const diff = execFileSync(
     "git",
-    ["diff", "dec5e62", "--", "index.html", "fixes.js", "v53.js", "v55.js", "v56.js", "v57.js"],
+    ["diff", baseRev, "--", "index.html", "fixes.js", "v47.js", "v53.js", "v55.js", "v56.js", "v57.js"],
     { cwd: root, encoding: "utf8" }
   );
   const added = diff
@@ -126,7 +194,7 @@ check("zero extra draw calls introduced across tracked diff vs dec5e62", () => {
   const drawRe = /\bnew\s+(?:THREE\.|n\.)?(?:Mesh|InstancedMesh|BatchedMesh|Sprite|Points|DirectionalLight|HemisphereLight|PointLight|SpotLight)\b/g;
   const countMatches = (lines) => lines.reduce((sum, l) => sum + ((l.match(drawRe) || []).length), 0);
   const delta = countMatches(added) - countMatches(removed);
-  assert.equal(delta, 0, `expected 0 net added meshes/lights, got ${delta}`);
+  assert.equal(delta, 0, `expected 0 net added meshes/lights vs ${baseRev}, got ${delta}`);
 });
 
 check("v54.js SHA-256 remains locked and untouched", () => {

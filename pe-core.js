@@ -11,7 +11,9 @@
 (function (root) {
   "use strict";
 
-  var MAX_DT = 0.05;
+  // Default delta-time clamp: 0.1s (10 fps floor) matching Princess Explorer live gameplay safety.
+  // Tighter callers (e.g., Captain Adventure style 20 fps clamp) may pass clampDt(dt, 0.05) or SceneManager({ maxDt: 0.05 }).
+  var MAX_DT = 0.1;
   var TEXTURE_SLOTS = [
     "map",
     "alphaMap",
@@ -845,6 +847,35 @@
       return true;
     }
 
+    function reset(id, ctx) {
+      var targetId = _resolveId(id);
+      if (!targetId) return false;
+      var entry = scenes.get(targetId);
+      if (!entry) return false;
+      var remount = !(ctx && ctx.mount === false);
+      if (entry.mounted && !entry.disposed) {
+        dispose(targetId);
+      }
+      entry.paused = false;
+      entry.disposed = false;
+      entry.bfcachePaused = false;
+      entry.ctx = null;
+      var fn = typeof entry.scene.onReset === "function"
+        ? entry.scene.onReset
+        : (typeof entry.scene.reset === "function" ? entry.scene.reset : null);
+      if (fn) {
+        try {
+          fn.call(entry.scene);
+        } catch (err) {
+          _warnOnce("pe-core:reset:" + targetId, err);
+        }
+      }
+      if (remount) {
+        return mount(targetId, ctx);
+      }
+      return true;
+    }
+
     function disposeAll() {
       var count = 0;
       scenes.forEach(function (entry, id) {
@@ -863,6 +894,7 @@
       pause: pause,
       resume: resume,
       update: update,
+      reset: reset,
       dispose: dispose,
       disposeAll: disposeAll,
       getActiveId: function () { return activeId; },
@@ -895,7 +927,7 @@
   }
 
   var API = {
-    VERSION: "1.1.0-pe-phase1a",
+    VERSION: "1.2.0-pe-phase1d",
     MAX_DT: MAX_DT,
     TEXTURE_SLOTS: TEXTURE_SLOTS,
     REDUCED_MOTION_MQ: REDUCED_MOTION_MQ,

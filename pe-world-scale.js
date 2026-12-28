@@ -6,8 +6,8 @@
 (function (root) {
   "use strict";
 
-  var BASE_SHA = "dec5e62";
-  var VERSION = "1.0.0-phase1a";
+  var BASE_SHA = "78f2ec2";
+  var VERSION = "1.1.0-phase1d";
 
   var PRESETS = Object.freeze({
     BASE: 1.0,
@@ -139,9 +139,16 @@
     interiorFar: 160
   });
 
+  // Runtime-locked overworld fog & sky boundary (v54.js:2533-2535, 2562-2563).
+  var BASE_BACKGROUND = Object.freeze({
+    color: "#5aa6ea",
+    clearColor: "#5aa6ea"
+  });
+
   var BASE_FOG = Object.freeze({
-    baseInit: Object.freeze({ color: "#d4ebf7", near: 70, far: 230 }),
-    overworld: Object.freeze({ color: "#9ec8f5", near: 90, far: 210 }),
+    baseInit: Object.freeze({ color: "#c5e6fc", near: 72, far: 175 }),
+    overworld: Object.freeze({ color: "#c5e6fc", near: 72, far: 175 }),
+    overworldHigh: Object.freeze({ color: "#c5e6fc", near: 95, far: 200 }),
     frostmere: Object.freeze({ color: "#c5e4fb", near: 36, far: 110 }),
     cove: Object.freeze({ color: "#c5eef8", near: 48, far: 170 }),
     blossomvale: Object.freeze({ color: "#ffe9f2", near: 28, far: 90 })
@@ -374,6 +381,11 @@
         far: scaleRadius(BASE_CAMERA.far, s),
         interiorNear: BASE_CAMERA.interiorNear,
         interiorFar: BASE_CAMERA.interiorFar
+      },
+      bg: BASE_BACKGROUND.color,
+      background: {
+        color: BASE_BACKGROUND.color,
+        clearColor: BASE_BACKGROUND.clearColor
       },
       fog: fog,
       shadow: {
