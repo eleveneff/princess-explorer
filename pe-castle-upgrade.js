@@ -921,6 +921,8 @@
       const tick = function (now) {
         if (portcullisBacking) syncPortcullisBacking(portcullisBacking, portcullisObj);
         if (staticBatch) staticBatch.visible = !isPlayerInCastle();
+        const pocket = scene.getObjectByName("v53-inside");
+        if (pocket) pocket.visible = isPlayerInCastle();
         if (!isMotionPaused()) {
           const t = (now || 0) * 0.001;
           for (let i = 0; i < anchors.length; i++) {
@@ -975,10 +977,59 @@
       };
       attempt();
     };
+    function keepInteriorSnap() {
+      const PE = root.PrincessExplorer;
+      if (!PE || typeof PE.snapCamera !== "function" || PE.snapCamera._joh110) return;
+      const orig = PE.snapCamera.bind(PE);
+      const wrapped = function () {
+        const out = orig.apply(PE, arguments);
+        const c = PE.v3 && PE.v3.castle;
+        if (c && c.inCastle && typeof c.placeInteriorCamera === "function" && PE.camera) {
+          c.placeInteriorCamera(PE.camera);
+        }
+        return out;
+      };
+      wrapped._joh110 = 1;
+      PE.snapCamera = wrapped;
+    }
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", boot, { once: true });
     } else {
       boot();
     }
+    function keepInteriorFade() {
+      const PE = root.PrincessExplorer;
+      if (!PE || typeof PE.v51fade !== "function" || PE.v51fade._joh110) return;
+      const orig = PE.v51fade.bind(PE);
+      const wrapped = function () {
+        const c = PE.v3 && PE.v3.castle;
+        const cam = PE.camera;
+        const indoors = !!(c && c.inCastle && cam);
+        const px = indoors ? cam.position.x : 0;
+        const py = indoors ? cam.position.y : 0;
+        const pz = indoors ? cam.position.z : 0;
+        const qx = indoors ? cam.quaternion.x : 0;
+        const qy = indoors ? cam.quaternion.y : 0;
+        const qz = indoors ? cam.quaternion.z : 0;
+        const qw = indoors ? cam.quaternion.w : 1;
+        const out = orig.apply(PE, arguments);
+        if (indoors && cam) {
+          cam.position.set(px, py, pz);
+          cam.quaternion.set(qx, qy, qz, qw);
+        }
+        return out;
+      };
+      wrapped._joh110 = 1;
+      PE.v51fade = wrapped;
+    }
+    const snapTries = { n: 0 };
+    const snapBoot = function () {
+      keepInteriorSnap();
+      keepInteriorFade();
+      const PE = root.PrincessExplorer;
+      const ready = PE && PE.snapCamera && PE.snapCamera._joh110 && PE.v51fade && PE.v51fade._joh110;
+      if (!ready && snapTries.n++ < 40) setTimeout(snapBoot, 150);
+    };
+    snapBoot();
   }
 })(typeof window !== "undefined" ? window : globalThis);

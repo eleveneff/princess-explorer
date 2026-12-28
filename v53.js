@@ -1278,6 +1278,37 @@
     });
   }
 
+  // v54.js hides v53-inside outdoors and never turns it back on. Restore it
+  // whenever the princess is inside so walls, throne, and lights actually draw.
+  function showInterior(on) {
+    const PE = pe();
+    if (!PE || !PE.scene) return;
+    const pocket = PE.scene.getObjectByName("v53-inside");
+    if (pocket) pocket.visible = !!on;
+    const c = castle();
+    if (c && c.castleIn && c.castleIn.group && on) c.castleIn.group.visible = true;
+  }
+
+  const ROOM_SPOTS = {
+    throne: { x: 1.55, z: 1.65, yaw: Math.PI },
+    trophy: { x: 9.3, z: 10.85, yaw: Math.PI / 2 },
+    bedroom: { x: -11.0, z: 8.1, yaw: -Math.PI / 2 },
+    library: { x: 0, z: 8.4, yaw: 0 },
+    kitchen: { x: 11.0, z: 6.2, yaw: Math.PI / 2 },
+    ballroom: { x: -11.0, z: 5.6, yaw: -Math.PI / 2 },
+    biscuit: { x: -9.5, z: 10.9, yaw: Math.PI },
+    balcony: { x: 0, z: 17.6, yaw: 0 },
+    hall: { x: 0, z: 12.15, yaw: Math.PI },
+    exit: { x: 0, z: 12.4, yaw: Math.PI }
+  };
+
+  function roomSpot(id) {
+    if ((id === "bedroom" || id === "balcony") && !owned()) {
+      return id === "balcony" ? ROOM_SPOTS.hall : ROOM_SPOTS.ballroom;
+    }
+    return ROOM_SPOTS[id] || null;
+  }
+
   function localPos() {
     const c = castle();
     const p = pe().princess.position;
@@ -1667,7 +1698,7 @@
     const shots = {
       hall: [3.2, y + 3.35, 12.95, 0, y + 1.9, 6.5],
       stair: [3.4, y + 3.5, 13.02, -0.2, y + 2.35, 6.7],
-      throne: [0.2, y + 2.4, 5.8, 0, y + 1.0, 0.2],
+      throne: [2.7, y + 2.7, 5.15, 0.05, y + 1.15, 0.05],
       ballroom: [-8.7, y + 2.5, 7.25, -14.4, y + 1.15, 4.7],
       kitchen: [7.4, y + 2.45, 4.45, 13.9, y + 0.75, 8.2],
       biscuit: [-8.2, y + 2.4, 12.5, -11.4, y + 0.9, 10.2],
@@ -1789,6 +1820,7 @@
     if (!c.inCastle) {
       hallExitPending = false;
       hallExitAt = 0;
+      showInterior(false);
       const p = PE.princess.position;
       const cove = PE.v56 && PE.v56.world && PE.v56.world() === "cove";
       const atGate = Math.abs(p.x) < 3 && p.z > 11.55 && p.z < 13.2;
@@ -1807,6 +1839,7 @@
       return;
     }
     cloakWorld(true);
+    showInterior(true);
     const p = PE.princess.position;
     const lock = window.PE_V53 && window.PE_V53.lock;
     if (lock) {
@@ -1873,6 +1906,7 @@
       lastRoom = where.id;
     }
     applyRoom(where);
+    if (c.placeInteriorCamera && PE.camera) c.placeInteriorCamera(PE.camera);
     if (spark) {
       spark.forEach((s) => {
         if (s.userData.life > 0) {
@@ -1934,8 +1968,10 @@
         if (panorama) panorama.visible = false;
         panoFrom = null;
         unburyNight();
+        showInterior(false);
         return;
       }
+      showInterior(true);
       buryNight(PE);
       const p = PE.princess.position;
       const guess = anchor ? anchor.y : p.y;
@@ -1946,6 +1982,7 @@
       }
       if (loc) frame(cam, p, c.IC, loc, dt);
       if (PE.v51fade) PE.v51fade();
+      if (loc) frame(cam, p, c.IC, loc, dt);
     };
   }
 
@@ -1971,12 +2008,51 @@
     if (c.nearestInterior) {
       const prevNear = c.nearestInterior.bind(c);
       c.nearestInterior = function () {
-        const hit = prevNear();
-        if (hit !== "exit" || !PE.princess) return hit;
-        const p = PE.princess.position;
-        const loc = cell(p.x - c.IC.x, p.z - c.IC.z, anchor ? anchor.y : p.y);
-        if (loc && loc.y > 1.6) return null;
-        return hit;
+        if (!c.inCastle || !PE.princess) return prevNear();
+        const loc = localPos();
+        const hit = cell(loc.x, loc.z, anchor ? anchor.y : loc.y);
+        if (hit && hit.id === "hall" && loc.z > 12.2 && Math.abs(loc.x) < 1.8 && loc.y < 0.4) return "exit";
+        if (hit && ROOM_SPOTS[hit.id]) {
+          const spot = roomSpot(hit.id) || ROOM_SPOTS[hit.id];
+          if (Math.hypot(loc.x - spot.x, loc.z - spot.z) < 2.6) return hit.id;
+        }
+        const pet = c.castleIn && c.castleIn.pet;
+        if (pet && pet.position && Math.hypot(PE.princess.position.x - pet.position.x, PE.princess.position.z - pet.position.z) < 2.5) return "pet";
+        const prev = prevNear();
+        if (prev !== "exit" || !PE.princess) return prev;
+        if (hit && hit.y > 1.6) return null;
+        return prev;
+      };
+    }
+    if (c.teleportRoom) {
+      const prevTeleport = c.teleportRoom.bind(c);
+      c.teleportRoom = function (id) {
+        if (!c.inCastle) {
+          const entered = c.enterCastle();
+          void entered;
+        }
+        const spot = roomSpot(id);
+        if (!spot) return prevTeleport(id);
+        showInterior(true);
+        place(spot.x, id === "balcony" || id === "bedroom" ? FLOOR : 0, spot.z);
+        if (PE.face) PE.face(spot.yaw);
+        else if (PE.princess) PE.princess.rotation.y = spot.yaw;
+        anchor = PE.princess.position.clone();
+        lastRoom = id;
+        if (c.placeInteriorCamera && PE.camera) c.placeInteriorCamera(PE.camera);
+        return true;
+      };
+    }
+    if (c.sitThrone) {
+      const prevSit = c.sitThrone.bind(c);
+      c.sitThrone = function () {
+        const out = prevSit();
+        if (c.inCastle) {
+          showInterior(true);
+          place(0, 0, 0.35);
+          if (PE.face) PE.face(0);
+        }
+        return out;
       };
     }
   }
@@ -1987,6 +2063,7 @@
       hallExitPending = false;
       hallExitAt = 0;
       const out = orig();
+      showInterior(true);
       place(0, 0, 12.15);
       PE.face && PE.face(Math.PI);
       if (PE.camera) {
@@ -2013,6 +2090,7 @@
     bag();
     hideOld(c.castleIn.group);
     build(PE, THREE, c.castleIn.group);
+    showInterior(false);
     c.castleIn.group.traverse((o) => {
       if (o.userData && o.userData.castleCeil) o.position.y += 0.25;
     });

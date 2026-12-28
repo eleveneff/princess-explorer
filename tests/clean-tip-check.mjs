@@ -291,12 +291,50 @@ const goldenOut = path.join(work, "golden");
 fs.mkdirSync(goldenOut, { recursive: true });
 const GOLDEN_STRICT = process.env.GOLDEN_STRICT === "1";
 const GOLDEN_TOL = 0.06; // starting tolerance; recalibrate over several same-tree runs on the reference box
+async function frameStats(page, pngBuf) {
+  return page.evaluate(async (src) => {
+    const img = await new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let n = 0, sum = 0, sum2 = 0;
+    const buckets = new Set();
+    // Sample the 3D view, skipping the HUD band at the top.
+    const y0 = Math.floor(c.height * 0.18);
+    for (let y = y0; y < c.height; y += 3) {
+      for (let x = 0; x < c.width; x += 3) {
+        const i = (y * c.width + x) * 4;
+        const v = d[i] + d[i + 1] + d[i + 2];
+        sum += v; sum2 += v * v; n++;
+        buckets.add(((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3));
+      }
+    }
+    const mean = n ? sum / n : 0;
+    const variance = n ? sum2 / n - mean * mean : 0;
+    return { variance, unique: buckets.size, n };
+  }, "data:image/png;base64," + Buffer.from(pngBuf).toString("base64"));
+}
+function frameIsBlank(stats) {
+  return !stats || stats.unique < 18 || stats.variance < 90;
+}
 async function golden(page, name) {
   const shot = await page.screenshot({ type: "png" });
   fs.writeFileSync(path.join(goldenOut, name + ".png"), shot);
+  const live = await frameStats(page, shot);
+  if (name === "castle-throne" && frameIsBlank(live)) {
+    rec("golden", name, "FAIL", "blank/low-variance throne frame (unique " + live.unique + ", variance " + live.variance.toFixed(1) + ")");
+    return;
+  }
   if (opt.writeGolden) { fs.mkdirSync(path.join(SELF, "tests/golden"), { recursive: true }); fs.writeFileSync(path.join(SELF, "tests/golden", name + ".png"), shot); rec("golden", name, "WROTE"); return; }
   const ref = path.join(goldenDir, name + ".png");
   if (!fs.existsSync(ref)) { rec("golden", name, "SKIP", "no golden yet"); return; }
+  if (name === "castle-throne") {
+    const refStats = await frameStats(page, fs.readFileSync(ref));
+    if (frameIsBlank(refStats)) {
+      rec("golden", name, "FAIL", "golden castle-throne.png is a blank/low-variance frame (unique " + refStats.unique + ", variance " + refStats.variance.toFixed(1) + ")");
+      return;
+    }
+  }
   const frac = await page.evaluate(async (a, b) => {
     const load = (d) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = d; });
     const [ia, ib] = await Promise.all([load(a), load(b)]);
