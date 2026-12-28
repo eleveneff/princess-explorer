@@ -995,7 +995,7 @@
     const sideMap = add(room, new THREE.PlaneGeometry(2.2, 1.5), flat("#ffffff", mapTexture()), -3.72, 1.9, -0.4);
     sideMap.rotation.y = Math.PI / 2;
     const nia = friend();
-    nia.position.set(0.2, 0.1, -2.2);
+    nia.position.set(1.05, 0.1, -2.2);
     nia.rotation.y = Math.PI;
     room.add(nia);
     root.add(room);
@@ -1199,6 +1199,7 @@
         if (oldSky && oldSky.parent) oldSky.parent.remove(oldSky);
         detachCachedMaps(world);
         detachCachedMaps(oldSky);
+        clearBoardRefs(world);
         disposeTree(world);
         if (oldSky) disposeTree(oldSky);
         disposeTrackedTextures();
@@ -1260,6 +1261,7 @@
       if (sky && sky.parent) sky.parent.remove(sky);
       detachCachedMaps(world);
       detachCachedMaps(sky);
+      clearBoardRefs(world);
       if (world) disposeTree(world);
       if (sky) disposeTree(sky);
       disposeTrackedTextures();
@@ -1338,6 +1340,15 @@
   function paintMeasure() {
     const q = card.q;
     showCard(`<h2>Measure the voyage</h2><p>${card.i + 1} of 3. This proof pays 0 coins.</p><p>${q.prompt}</p>` + q.choices.map((c, i) => `<button data-measure="${i}" type="button">${c}</button>`).join("") + (card.note ? `<p>${card.note}</p>` : ""));
+  }
+  function collectPostcard(id) {
+    const pc = PE.postcards || (typeof window !== "undefined" && window.PrincessExplorer && window.PrincessExplorer.postcards);
+    if (pc && typeof pc.collect === "function") pc.collect(id);
+  }
+  function clearBoardRefs(root) {
+    if (!root || !root.userData) return;
+    root.userData.v56Rose = null;
+    root.userData.v56TideBoard = null;
   }
   function boardRefs() {
     if (!world) return { rose: null, tb: null };
@@ -1437,6 +1448,7 @@
     v.lessonDay = today();
     v.passport.cove = 1;
     questDone("stamp");
+    collectPostcard("cc_shell");
     hud();
     const score = coins();
     lesson = null;
@@ -1481,10 +1493,13 @@
       if (Math.hypot(PE.princess.position.x, PE.princess.position.z + 6) < 3) { leave(false); return true; }
       if (Math.hypot(PE.princess.position.x - POOLS.x, PE.princess.position.z - POOLS.z) < 6.5) {
         questDone("compass");
+        collectPostcard("cc_tide");
+        collectPostcard("cc_compass");
         openTide();
         return true;
       }
       if (Math.hypot(PE.princess.position.x - 2.4, PE.princess.position.z + 0.2) < 2.2) {
+        collectPostcard("cc_compass");
         openMeasure();
         return true;
       }
@@ -1884,6 +1899,12 @@
       if (mode === "cove") exit.dataset.v56on = "1";
     }
     const bar = document.getElementById("prompt");
+    if (mode === "cove" && !interior && PE.princess) {
+      const p = PE.princess.position;
+      if (Math.hypot(p.x - SHELLS.x, p.z - SHELLS.z) < 4.5) collectPostcard("cc_shell");
+      if (Math.hypot(p.x - POOLS.x, p.z - POOLS.z) < 6.5) collectPostcard("cc_tide");
+      if (Math.hypot(p.x - 2.4, p.z + 0.2) < 3.8) collectPostcard("cc_compass");
+    }
     if (mode === "cove" && bar && bar.dataset.play !== "1") bar.classList.add("hidden");
     updateCompass();
   }

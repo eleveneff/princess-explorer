@@ -1702,8 +1702,12 @@
     if (out) out.visible = !on;
     if (inn) inn.visible = on;
     if (PE.princess) {
-      if (on) PE.princess.position.set(18.8, 0.7, -7.5);
-      else PE.princess.position.set(18, 0.7, -5.6);
+      if (on) {
+        PE.princess.position.set(18.8, 0.7, -7.5);
+        collectPostcard("fm_aurora");
+      } else {
+        PE.princess.position.set(18, 0.7, -5.6);
+      }
     }
   }
 
@@ -1766,6 +1770,11 @@
       if (!channel) pushFrost(p);
       const v = bag();
       if (v && v.world === "frostmere") v.pos = { x: p.x, y: p.y, z: p.z };
+      if (!interior) {
+        if (Math.hypot(p.x, p.z + 42) < 9.5) collectPostcard("fm_snowflake");
+        if (Math.hypot(p.x + 8, p.z + 28) < 6.5) collectPostcard("fm_penguin");
+        if (Math.hypot(p.x - 18, p.z + 8) < 6.5) collectPostcard("fm_aurora");
+      }
       fadePines();
       bobHerds(world);
       const mark = world && world.getObjectByName("v55-next");
@@ -1937,8 +1946,8 @@
       return;
     }
     if (camLock === "gate") {
-      PE.camera.position.set(0.8, 2.8, -28.0);
-      PE.camera.lookAt(1.6, 1.85, -46);
+      PE.camera.position.set(0.8, 3.0, -25.0);
+      PE.camera.lookAt(1.5, 2.25, -46);
       if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
       return;
     }
@@ -2133,6 +2142,10 @@
     return "none";
   }
   function cue(name) { if (window.PESfx) PESfx.play(name); }
+  function collectPostcard(id) {
+    const pc = PE.postcards || (typeof window !== "undefined" && window.PrincessExplorer && window.PrincessExplorer.postcards);
+    if (pc && typeof pc.collect === "function") pc.collect(id);
+  }
   function nextProof() {
     const q = (bag() && bag().quest) || {};
     if (!q.read) return { id: "read", name: "Go to Weather Watch to read the sky with Aurora" };
@@ -2244,6 +2257,9 @@
       v.passport.frostmere = 1;
       v.lessonClears = (v.lessonClears || 0) + 1;
       v.lessonDay = today();
+      collectPostcard("fm_aurora");
+    } else if (which === "cycle" || which === "clouds") {
+      collectPostcard("fm_penguin");
     }
     questDone(which);
     hud();

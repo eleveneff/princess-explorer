@@ -265,15 +265,27 @@
 
   function disposeObjectGpu(root) {
     if (!root || !root.traverse) return;
+    const seenGeo = new Set();
+    const seenMat = new Set();
+    const seenTex = new Set();
+    const texSlots = ["map", "alphaMap", "roughnessMap", "metalnessMap", "normalMap", "emissiveMap", "bumpMap", "aoMap", "lightMap", "specularMap", "envMap"];
     root.traverse((o) => {
-      if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+      if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared) && !seenGeo.has(o.geometry) && o.geometry.dispose) {
+        seenGeo.add(o.geometry);
+        o.geometry.dispose();
+      }
       const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       mats.forEach((m) => {
-        if (!m) return;
-        ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap", "specularMap", "envMap"].forEach((k) => {
-          if (m[k] && m[k].dispose) m[k].dispose();
-        });
-        if (m.dispose) m.dispose();
+        if (!m || seenMat.has(m)) return;
+        seenMat.add(m);
+        for (let k = 0; k < texSlots.length; k++) {
+          const t = m[texSlots[k]];
+          if (t && !(t.userData && t.userData.shared) && !seenTex.has(t) && t.dispose) {
+            seenTex.add(t);
+            t.dispose();
+          }
+        }
+        if (!(m.userData && m.userData.shared) && m.dispose) m.dispose();
       });
     });
   }
@@ -1826,8 +1838,7 @@
     // Dispose the ride, keep home freed, and let the kingdom's own leave() restore home
     if (rideWorld) {
       disposeWakeParticles(rideWorld);
-      if (window.GameKit && GameKit.disposeGroup) GameKit.disposeGroup(rideWorld);
-      else disposeObjectGpu(rideWorld);
+      disposeObjectGpu(rideWorld);
       if (rideWorld.parent) rideWorld.parent.remove(rideWorld);
     }
     lastVisualMs = 0;
@@ -2225,12 +2236,23 @@
       sparkles.material.size = 0.72 + Math.sin(t * 3.3) * 0.16;
     }
 
-    if (PE.scene.fog) {
-      PE.scene.fog.color.set("#d8ecfa");
-      PE.scene.fog.near = 65;
-      PE.scene.fog.far = 170;
+    if (PE.scene.fog && (!PE.scene.fog.userData || !PE.scene.fog.userData.v63Ride)) {
+      const rideFog = THREE.Fog ? new THREE.Fog("#d8ecfa", 65, 170) : PE.scene.fog.clone();
+      if (rideFog && rideFog.color && rideFog.color.set) rideFog.color.set("#d8ecfa");
+      if (rideFog) {
+        rideFog.near = 65;
+        rideFog.far = 170;
+        rideFog.userData = Object.assign({}, rideFog.userData, { v63Ride: true });
+        PE.scene.fog = rideFog;
+      }
     }
-    if (PE.scene.background && PE.scene.background.set) PE.scene.background.set("#5aa6ea");
+    if (!PE.scene.background || !PE.scene.background.userData || !PE.scene.background.userData.v63Ride) {
+      if (THREE.Color) {
+        const rideBg = new THREE.Color("#5aa6ea");
+        rideBg.userData = { v63Ride: true };
+        PE.scene.background = rideBg;
+      }
+    }
     if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
     if (PE.renderer && PE.renderer.shadowMap) PE.renderer.shadowMap.enabled = false;
   }
@@ -2258,7 +2280,7 @@
       prevClearAlpha = PE.renderer.getClearAlpha ? PE.renderer.getClearAlpha() : 1;
     }
     if (PE.scene.fog) {
-      prevFog = { color: PE.scene.fog.color.getHex(), near: PE.scene.fog.near, far: PE.scene.fog.far };
+      prevFog = PE.scene.fog.clone ? PE.scene.fog.clone() : PE.scene.fog;
     }
 
     parkAndFreeHome();
@@ -2311,8 +2333,7 @@
       disposeWakeParticles(rideWorld);
       const guideFx = rideWorld.getObjectByName("v63-guide");
       if (guideFx) guideFx.visible = false;
-      if (window.GameKit && GameKit.disposeGroup) GameKit.disposeGroup(rideWorld);
-      else disposeObjectGpu(rideWorld);
+      disposeObjectGpu(rideWorld);
       if (rideWorld.parent) rideWorld.parent.remove(rideWorld);
     }
     lastVisualMs = 0;
@@ -2374,10 +2395,9 @@
       PE.renderer.shadowMap.enabled = prevShadow;
       prevShadow = null;
     }
-    if (PE.scene.fog && prevFog) {
-      PE.scene.fog.color.setHex(prevFog.color);
-      PE.scene.fog.near = prevFog.near;
-      PE.scene.fog.far = prevFog.far;
+    if (prevFog !== undefined && prevFog !== null) {
+      PE.scene.fog = prevFog;
+      prevFog = null;
     }
     if (prevBg != null) PE.scene.background = prevBg;
     if (PE.renderer && PE.renderer.setClearColor && prevClearColor) {

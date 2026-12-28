@@ -514,6 +514,23 @@
   var nearTarget = null;
   var busy = false;
   var camLock = null;
+  var disposed = false;
+  var rafId = 0;
+  var reloadRafId = 0;
+  var reloadTimerId = 0;
+  var trackedListeners = [];
+  function listen(target, type, fn, opts) {
+    if (!target || typeof target.addEventListener !== "function") return;
+    target.addEventListener(type, fn, opts);
+    trackedListeners.push([target, type, fn, opts]);
+  }
+  function unlistenAll() {
+    for (var i = 0; i < trackedListeners.length; i++) {
+      var rec = trackedListeners[i];
+      try { rec[0].removeEventListener(rec[1], rec[2], rec[3]); } catch (_) {}
+    }
+    trackedListeners.length = 0;
+  }
   var princessWasVisible = true;
   var welcomeTimer = null;
 
@@ -553,7 +570,7 @@
     trackerEl = document.createElement("button");
     trackerEl.id = "sunridge-tracker";
     trackerEl.type = "button";
-    trackerEl.addEventListener("click", function () {
+    listen(trackerEl, "click", function () {
       var b = bag();
       if (b && b.souvenir) showSouvenir();
       else openMarthaTalk();
@@ -631,10 +648,10 @@
         '<p style="margin:4px 0;font-size:13px;color:#6c5234">— Princess Martha Washington (reminder: the real Martha Washington was not a princess, she was George Washington’s wife who helped at Valley Forge!)</p>' +
         '<button type="button" class="sv-btn">Keep Exploring</button>' +
         '</div>';
-      souvenirEl.querySelector(".sv-btn").addEventListener("click", function () {
+      listen(souvenirEl.querySelector(".sv-btn"), "click", function () {
         souvenirEl.classList.remove("show");
       });
-      souvenirEl.addEventListener("click", function (ev) {
+      listen(souvenirEl, "click", function (ev) {
         if (ev.target === souvenirEl) souvenirEl.classList.remove("show");
       });
       document.body.appendChild(souvenirEl);
@@ -831,7 +848,7 @@
     promptEl = document.createElement("div");
     promptEl.id = "sunridge-prompt";
     promptEl.style.cssText = "position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:26;display:none;padding:10px 18px;border-radius:16px;border:3px solid #8a5b35;background:rgba(255,250,240,.95);color:#273b59;font:800 16px/1.3 'Trebuchet MS',system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.22);text-align:center;cursor:pointer;max-width:90vw";
-    promptEl.addEventListener("click", function () { tryUse(); });
+    listen(promptEl, "click", function () { tryUse(); });
     document.body.appendChild(promptEl);
     return promptEl;
   }
@@ -1240,7 +1257,7 @@
   // Hijack #castle-exit-btn cleanly while inside Sunridge
   var exitBtnEl = document.getElementById("castle-exit-btn");
   if (exitBtnEl && !exitBtnEl._sunridge) {
-    exitBtnEl.addEventListener("click", function (ev) {
+    listen(exitBtnEl, "click", function (ev) {
       if (mode !== "sunridge") return;
       ev.preventDefault();
       ev.stopPropagation();
@@ -1249,7 +1266,7 @@
     exitBtnEl._sunridge = 1;
   }
 
-  window.addEventListener("keydown", function (ev) {
+  listen(window, "keydown", function (ev) {
     if (ev.key !== "e" && ev.key !== "E") return;
     if (mode === "sunridge") {
       // Never allow home E handlers (Garden/Wardrobe/etc.) to fire inside Sunridge (F4)
@@ -1310,11 +1327,13 @@
   }
   ensureRenderHook();
 
-  requestAnimationFrame(function loop() {
+  function loop() {
+    if (disposed) return;
     if (mode === "home") homeGateMesh();
     poll();
-    requestAnimationFrame(loop);
-  });
+    if (!disposed) rafId = requestAnimationFrame(loop);
+  }
+  rafId = requestAnimationFrame(loop);
 
   // F1 Fix: Defer reload restore until home world finishes initializing so parking captures everything!
   function scheduleReloadRestore() {
@@ -1335,10 +1354,12 @@
         updateTracker();
         return;
       }
-      setTimeout(function () { requestAnimationFrame(attempt); }, 90);
+      reloadTimerId = setTimeout(function () {
+        if (!disposed) reloadRafId = requestAnimationFrame(attempt);
+      }, 90);
     };
-    if (document.readyState === "complete") setTimeout(attempt, 120);
-    else window.addEventListener("load", function () { setTimeout(attempt, 120); }, { once: true });
+    if (document.readyState === "complete") reloadTimerId = setTimeout(attempt, 120);
+    else listen(window, "load", function () { reloadTimerId = setTimeout(attempt, 120); }, { once: true });
   }
   scheduleReloadRestore();
 
@@ -1389,6 +1410,14 @@
       camLock = null;
     },
     dispose: function () {
+      disposed = true;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      if (reloadRafId) { cancelAnimationFrame(reloadRafId); reloadRafId = 0; }
+      clearTimeout(reloadTimerId);
+      reloadTimerId = 0;
+      clearTimeout(welcomeTimer);
+      unlistenAll();
+      if (exitBtnEl) delete exitBtnEl._sunridge;
       if (worldGroup) {
         if (worldGroup.parent) worldGroup.parent.remove(worldGroup);
         if (window.PEZoneKit && window.PEZoneKit.disposeTree) window.PEZoneKit.disposeTree(worldGroup);

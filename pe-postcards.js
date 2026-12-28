@@ -72,6 +72,8 @@
   let crownTimer = 0;
   let disposed = false;
   const listeners = [];
+  let exitObs = null;
+  let bodyObs = null;
 
   function track(target, type, fn, opts) {
     if (!target || !target.addEventListener) return;
@@ -103,8 +105,8 @@
       "#pe-postcards-btn{position:fixed;top:12px;right:198px;z-index:20;height:48px;padding:0 14px;border-radius:999px;border:3px solid #f0b840;background:#fffaf0;color:#4f3518;font:700 15px/1 Trebuchet MS,sans-serif;display:inline-flex;align-items:center;gap:6px;box-shadow:0 3px 0 rgba(0,0,0,.14);cursor:pointer;box-sizing:border-box}",
       "#pe-postcards-btn.done{background:#fff3c4;border-color:#d89010}",
       "body.a35 #pe-postcards-btn{display:none!important}",
-      "@media (min-width:1101px){body:has(#castle-exit-btn.show) #pe-postcards-btn{right:442px}}",
-      "@media (max-width:480px){#pe-postcards-btn{top:auto;bottom:210px;left:8px;right:auto;height:42px;padding:0 10px;font-size:13px;border-width:2px}}",
+      "@media (min-width:1101px){body:has(#castle-exit-btn.show) #pe-postcards-btn,body.pe-has-exit #pe-postcards-btn{right:442px}}",
+      "@media (max-width:480px){#pe-postcards-btn{top:auto;bottom:210px;left:8px;right:auto;min-height:44px;height:44px;padding:0 10px;font-size:13px;border-width:2px;white-space:nowrap}}",
       "#pe-postcards-modal{position:fixed;inset:0;z-index:55;background:rgba(44,28,54,.42);display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}",
       "#pe-postcards-modal.show{display:flex}",
       "#pe-postcards-modal .book{width:min(760px,95vw);max-height:min(88vh,640px);overflow:auto;background:#fff9ee;border:6px solid #d9a036;border-radius:20px;padding:14px 16px;color:#3d2b1f;font-family:Trebuchet MS,sans-serif;box-sizing:border-box}",
@@ -216,7 +218,38 @@
       }
     });
 
+    watchExitBtn();
     render();
+  }
+
+  function syncExitClass(btn) {
+    if (typeof document === "undefined" || !document.body) return;
+    document.body.classList.toggle("pe-has-exit", !!(btn && btn.classList && btn.classList.contains("show")));
+  }
+
+  function watchExitBtn() {
+    if (disposed || typeof document === "undefined" || typeof MutationObserver === "undefined") return;
+    const attach = (btn) => {
+      syncExitClass(btn);
+      if (exitObs) exitObs.disconnect();
+      exitObs = new MutationObserver(() => syncExitClass(btn));
+      exitObs.observe(btn, { attributes: true, attributeFilter: ["class"] });
+    };
+    const existing = document.getElementById("castle-exit-btn");
+    if (existing) {
+      attach(existing);
+      return;
+    }
+    if (bodyObs || !document.body) return;
+    bodyObs = new MutationObserver(() => {
+      const btn = document.getElementById("castle-exit-btn");
+      if (btn) {
+        bodyObs.disconnect();
+        bodyObs = null;
+        attach(btn);
+      }
+    });
+    bodyObs.observe(document.body, { childList: true });
   }
 
   function render() {
@@ -224,7 +257,7 @@
     const s = stats();
     const btn = document.getElementById("pe-postcards-btn");
     if (btn) {
-      btn.textContent = (s.complete ? "👑 " : "📮 ") + s.count + "/" + s.total;
+      btn.textContent = (s.complete ? "👑 " : "📮 ") + "Book " + s.count + "/" + s.total;
       btn.classList.toggle("done", s.complete);
     }
     const prog = document.getElementById("pe-postcards-prog");
@@ -370,6 +403,11 @@
       try { t.removeEventListener(type, fn, opts); } catch (_) { /* ignore */ }
     }
     listeners.length = 0;
+    if (exitObs) { exitObs.disconnect(); exitObs = null; }
+    if (bodyObs) { bodyObs.disconnect(); bodyObs = null; }
+    if (typeof document !== "undefined" && document.body) {
+      document.body.classList.remove("pe-has-exit");
+    }
     if (typeof document !== "undefined") {
       ["pe-postcards-css", "pe-postcards-btn", "pe-postcards-modal", "pe-postcards-toast", "pe-postcards-crown"].forEach((id) => {
         const el = document.getElementById(id);

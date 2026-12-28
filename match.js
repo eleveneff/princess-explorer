@@ -242,7 +242,7 @@
       mats.forEach((m) => {
         if (!m || seenMat.has(m)) return;
         seenMat.add(m);
-        ["map", "alphaMap", "roughnessMap", "metalnessMap", "normalMap", "emissiveMap"].forEach((k) => {
+        ["map", "alphaMap", "roughnessMap", "metalnessMap", "normalMap", "emissiveMap", "bumpMap", "aoMap", "lightMap", "specularMap", "envMap"].forEach((k) => {
           const t = m[k];
           if (t && t.isCanvasTexture && !(t.userData && t.userData.shared) && !seenTex.has(t) && t.dispose) {
             seenTex.add(t);

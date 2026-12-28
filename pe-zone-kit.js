@@ -117,21 +117,31 @@
     return false;
   }
 
+  var TEX_SLOTS = ["map", "alphaMap", "roughnessMap", "metalnessMap", "normalMap", "emissiveMap", "bumpMap", "aoMap", "lightMap", "specularMap", "envMap"];
+
   function disposeTree(root) {
-    if (!root) return;
+    if (!root || typeof root.traverse !== "function") return;
+    var seenGeo = new Set();
+    var seenMat = new Set();
+    var seenTex = new Set();
     root.traverse(function (o) {
-      if (o.geometry && typeof o.geometry.dispose === "function") {
+      if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared) && !seenGeo.has(o.geometry) && typeof o.geometry.dispose === "function") {
+        seenGeo.add(o.geometry);
         o.geometry.dispose();
       }
       var mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       for (var i = 0; i < mats.length; i++) {
         var m = mats[i];
-        if (!m || typeof m.dispose !== "function") continue;
-        ["map", "alphaMap", "emissiveMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "lightMap"].forEach(function (k) {
-          var t = m[k];
-          if (t && !(t.userData && t.userData.shared) && typeof t.dispose === "function") t.dispose();
-        });
-        m.dispose();
+        if (!m || seenMat.has(m)) continue;
+        seenMat.add(m);
+        for (var j = 0; j < TEX_SLOTS.length; j++) {
+          var t = m[TEX_SLOTS[j]];
+          if (t && !(t.userData && t.userData.shared) && !seenTex.has(t) && typeof t.dispose === "function") {
+            seenTex.add(t);
+            t.dispose();
+          }
+        }
+        if (!(m.userData && m.userData.shared) && typeof m.dispose === "function") m.dispose();
       }
     });
   }

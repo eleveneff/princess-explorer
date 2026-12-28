@@ -207,7 +207,7 @@
         PE.scene.traverse((o) => { if (!hemiLight && o.isHemisphereLight) hemiLight = o; });
         if (hemiLight) homeGround = hemiLight.groundColor.clone();
       }
-      if (PE.scene && homeFog == null) homeFog = PE.scene.fog && PE.scene.fog.color ? PE.scene.fog.color.clone() : false;
+      if (PE.scene && homeFog == null) homeFog = PE.scene.fog ? (PE.scene.fog.clone ? PE.scene.fog.clone() : PE.scene.fog) : false;
       const k = kingdom();
       if (hemiLight && homeGround) {
         const hex = k === "frostmere" ? "#b9d6f2" : k === "cove" ? "#f0dba8" : k === "blossomvale" ? "#f6c9d8" : "";
@@ -217,9 +217,14 @@
       if (PE.scene && homeFog != null) {
         const hex = k === "frostmere" ? "#c5e4fb" : k === "cove" ? "#d5f6ff" : k === "blossomvale" ? "#ffe9f2" : "";
         if (hex) {
-          if (!PE.scene.fog) PE.scene.fog = new THREE.Fog(hex, 36, 110);
-          else PE.scene.fog.color.set(hex);
-        } else if (homeFog) PE.scene.fog.color.copy(homeFog);
+          const curNear = PE.scene.fog && PE.scene.fog.near != null ? PE.scene.fog.near : 36;
+          const curFar = PE.scene.fog && PE.scene.fog.far != null ? PE.scene.fog.far : 110;
+          if (!PE.scene.fog || !PE.scene.fog.color || PE.scene.fog.color.getHexString() !== hex.slice(1).toLowerCase()) {
+            PE.scene.fog = new THREE.Fog(hex, curNear, curFar);
+          }
+        } else if (homeFog) {
+          PE.scene.fog = homeFog.clone ? homeFog.clone() : homeFog;
+        }
       }
     }
     const mapCache = {};
@@ -503,7 +508,7 @@
       }
       const exit = document.getElementById("castle-exit-btn");
       if (exit && !(castle && castle.inCastle)) exit.classList.remove("show");
-      if (PE.scene && PE.scene.background && PE.scene.background.set) PE.scene.background.set("#5aa6ea");
+      if (PE.scene && THREE && THREE.Color) PE.scene.background = new THREE.Color("#5aa6ea");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
     }
     function softDot() {

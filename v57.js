@@ -1380,6 +1380,10 @@
     persist();
     return { ok: true, right: true, pay, score: coins() };
   }
+  function collectPostcard(id) {
+    const pc = PE.postcards || (typeof window !== "undefined" && window.PrincessExplorer && window.PrincessExplorer.postcards);
+    if (pc && typeof pc.collect === "function") pc.collect(id);
+  }
   function finishLesson(lastPay) {
     const which = lesson.which || "read";
     const v = ensure();
@@ -1387,6 +1391,9 @@
       v.passport.vale = 1;
       v.lessonDay = today();
     }
+    if (which === "bees") collectPostcard("bv_honey");
+    if (which === "cycle" || which === "orchard" || which === "chain" || which === "read") collectPostcard("bv_blossom");
+    if (which === "burrow") collectPostcard("bv_bunny");
     if (which === "wing") v.wingDay = today();
     if (which !== "wing") questDone(which);
     hud();
@@ -1817,6 +1824,9 @@
         pushOut(p);
         const v = bag();
         if (v) v.pos = { x: p.x, y: p.y, z: p.z };
+        if (Math.hypot(p.x - POND.x, p.z - POND.z) < 6.0) collectPostcard("bv_honey");
+        if (Math.hypot(p.x - BED.x, p.z - BED.z) < 5.5) collectPostcard("bv_blossom");
+        if (Math.hypot(p.x + 16, p.z - 10) < 4.5) collectPostcard("bv_bunny");
       }
       const quest = document.getElementById("v57-quest");
       if (quest) {
