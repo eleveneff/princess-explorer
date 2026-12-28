@@ -2201,7 +2201,8 @@
   }, true);
   requestAnimationFrame(function loop() {
     const swanOn = PE.v63 && PE.v63.swan && ((PE.v63.swan.homeParked && PE.v63.swan.homeParked()) || (PE.v63.swan.active && PE.v63.swan.active()));
-    if (mode === "home" && !swanOn) homeGateMesh();
+    const sunridgeOn = PE.sunridge && PE.sunridge.world && PE.sunridge.world() === "sunridge";
+    if (mode === "home" && !swanOn && !sunridgeOn) homeGateMesh();
     if (!swanOn) poll();
     requestAnimationFrame(loop);
   });

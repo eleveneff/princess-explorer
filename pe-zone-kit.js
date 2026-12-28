@@ -265,14 +265,21 @@
     function ensureGate(scene, builder) {
       if (!scene) return null;
       if (gateMesh && gateMesh.parent === scene) return gateMesh;
-      if (gateMesh && gateMesh.parent) gateMesh.parent.remove(gateMesh);
+      if (gateMesh) {
+        if (gateMesh.parent) gateMesh.parent.remove(gateMesh);
+        disposeTree(gateMesh);
+        gateMesh = null;
+      }
       gateMesh = typeof builder === "function" ? builder() : null;
       if (gateMesh) scene.add(gateMesh);
       return gateMesh;
     }
 
     function removeGate() {
-      if (gateMesh && gateMesh.parent) gateMesh.parent.remove(gateMesh);
+      if (gateMesh) {
+        if (gateMesh.parent) gateMesh.parent.remove(gateMesh);
+        disposeTree(gateMesh);
+      }
       gateMesh = null;
     }
 

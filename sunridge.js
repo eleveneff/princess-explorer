@@ -554,6 +554,7 @@
   function stopLoop() {
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (reloadRafId) { cancelAnimationFrame(reloadRafId); reloadRafId = 0; }
+    if (reloadTimerId) { clearTimeout(reloadTimerId); reloadTimerId = 0; }
     lastFrameMs = 0;
   }
   function startLoop() {
@@ -1505,6 +1506,7 @@
     var stable = 0;
     var attempt = function () {
       reloadRafId = 0;
+      if (disposed || isHardPaused()) return;
       tries++;
       var count = PE.scene ? PE.scene.children.length : 0;
       if (count > 3 && count === lastCount) stable++;
@@ -1517,12 +1519,17 @@
         return;
       }
       reloadTimerId = setTimeout(function () {
-        if (!disposed) reloadRafId = requestAnimationFrame(attempt);
+        reloadTimerId = 0;
+        if (!disposed && !isHardPaused()) reloadRafId = requestAnimationFrame(attempt);
       }, 90);
     };
-    if (document.readyState === "complete") reloadTimerId = setTimeout(attempt, 120);
+    var runAttempt = function () {
+      reloadTimerId = 0;
+      attempt();
+    };
+    if (document.readyState === "complete") reloadTimerId = setTimeout(runAttempt, 120);
     else {
-      var onLoad = function () { unlisten(window, "load", onLoad); reloadTimerId = setTimeout(attempt, 120); };
+      var onLoad = function () { unlisten(window, "load", onLoad); reloadTimerId = setTimeout(runAttempt, 120); };
       listen(window, "load", onLoad, { once: true });
     }
   }

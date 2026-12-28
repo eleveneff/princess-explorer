@@ -28,6 +28,10 @@
   function resume() {
     _paused = false;
   }
+  function close() {
+    _active = false;
+    _paused = false;
+  }
   function onPageHide() {
     _hiddenPaused = true;
   }
@@ -412,6 +416,7 @@
     };
     game.pause = pause;
     game.resume = resume;
+    game.close = close;
     game.getDebugState = getDebugState;
     game.dispose = dispose;
     game.onFinish = function (state) {
@@ -434,7 +439,7 @@
     };
     window.PEMatch.watchClose();
   }
-  window.PEJiuRules = { freshSession: freshSession, inWindow: inWindow, moves: MOVES, reducedMotion: reducedMotion, isMuted: isMuted, playSfx: playSfx, pause: pause, resume: resume, getDebugState: getDebugState, dispose: dispose };
+  window.PEJiuRules = { freshSession: freshSession, inWindow: inWindow, moves: MOVES, reducedMotion: reducedMotion, isMuted: isMuted, playSfx: playSfx, pause: pause, resume: resume, close: close, getDebugState: getDebugState, dispose: dispose };
   if (document.readyState === "complete") boot();
   else addTracked(window, "load", function onLoad() { clearListeners(); boot(); });
 })();

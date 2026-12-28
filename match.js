@@ -242,9 +242,10 @@
       mats.forEach((m) => {
         if (!m || seenMat.has(m)) return;
         seenMat.add(m);
+        if (m.userData && m.userData.shared) return;
         ["map", "alphaMap", "roughnessMap", "metalnessMap", "normalMap", "emissiveMap", "bumpMap", "aoMap", "lightMap", "specularMap", "envMap"].forEach((k) => {
           const t = m[k];
-          if (t && t.isCanvasTexture && !(t.userData && t.userData.shared) && !seenTex.has(t) && t.dispose) {
+          if (t && !(t.userData && t.userData.shared) && !seenTex.has(t) && t.dispose) {
             seenTex.add(t);
             t.dispose();
           }
@@ -323,6 +324,8 @@
       const chars = PE && PE.chars;
       if (chars) chars.restorePrincess();
       if (PE && PE.princess && PE.princess.scale) PE.princess.scale.set(1, 1, 1);
+      if (window.PEFenceRules && typeof window.PEFenceRules.close === "function") window.PEFenceRules.close();
+      if (window.PEJiuRules && typeof window.PEJiuRules.close === "function") window.PEJiuRules.close();
       disposeActiveArena();
       hushWorld(null, false);
       muteDecals(false);

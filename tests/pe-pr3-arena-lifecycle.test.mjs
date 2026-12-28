@@ -605,4 +605,317 @@ test("6. locked v54.js SHA-256 remains untouched", () => {
   assert.equal(hash, "9ccede571349cdb3ab48e4332ef848741e11e285b3d0f9d4302775d28a185ed1");
 });
 
+test("7. sunridge + PEZoneKit.removeGate/ensureGate keep 0 net geometry/texture leak across 3x cycles", () => {
+  const liveGeos = new Set();
+  const liveTexs = new Set();
+  class FakeGeo {
+    constructor(kind) { this.kind = kind; this.userData = {}; this._d = false; this.attributes = {}; liveGeos.add(this); }
+    setAttribute(k, v) { this.attributes[k] = v; }
+    getAttribute(k) { return this.attributes[k] || { count: 0 }; }
+    toNonIndexed() { return this; }
+    computeVertexNormals() {}
+    computeBoundingSphere() {}
+    rotateY() {}
+    dispose() { if (!this._d) { this._d = true; liveGeos.delete(this); } }
+  }
+  class FakeMat {
+    constructor(cfg = {}) { Object.assign(this, cfg); this.userData = {}; this._d = false; }
+    dispose() { this._d = true; }
+  }
+  class FakeTex {
+    constructor() { this.isCanvasTexture = true; this.userData = {}; this._d = false; liveTexs.add(this); }
+    dispose() { if (!this._d) { this._d = true; liveTexs.delete(this); } }
+  }
+  function makeCanvas() {
+    const c = {
+      fillStyle: "", strokeStyle: "", lineWidth: 1, font: "", textAlign: "", textBaseline: "",
+      fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {},
+      arc() {}, ellipse() {}, roundRect() {}, fill() {}, stroke() {}, fillText() {},
+      createLinearGradient() { return { addColorStop() {} }; }
+    };
+    return { width: 0, height: 0, getContext: () => c };
+  }
+  const THREE = {
+    Color: class { constructor() { this.r = 1; this.g = 1; this.b = 1; } setHex() { return this; } set() { return this; } },
+    Vector2: class { constructor(x = 0, y = 0) { this.x = x; this.y = y; } },
+    Vector3: class { constructor(x = 0, y = 0, z = 0) { return makeVec3(x, y, z); } },
+    Quaternion: class { setFromEuler() { return this; } },
+    Euler: class {},
+    Matrix3: class { getNormalMatrix() { return this; } },
+    Matrix4: class { compose() { return this; } },
+    Float32BufferAttribute: class { constructor(a, n) { this.array = a; this.itemSize = n; this.count = a.length / n; } },
+    Object3D: class { constructor() { return makeNode("obj"); } lookAt() {} },
+    Group: class { constructor() { return makeNode("group"); } },
+    BufferGeometry: class extends FakeGeo { constructor() { super("BufferGeometry"); } },
+    BoxGeometry: class extends FakeGeo { constructor() { super("BoxGeometry"); } },
+    SphereGeometry: class extends FakeGeo { constructor() { super("SphereGeometry"); } },
+    CylinderGeometry: class extends FakeGeo { constructor() { super("CylinderGeometry"); } },
+    ConeGeometry: class extends FakeGeo { constructor() { super("ConeGeometry"); } },
+    PlaneGeometry: class extends FakeGeo { constructor() { super("PlaneGeometry"); } },
+    RingGeometry: class extends FakeGeo { constructor() { super("RingGeometry"); } },
+    LatheGeometry: class extends FakeGeo { constructor() { super("LatheGeometry"); } },
+    MeshBasicMaterial: class extends FakeMat { constructor(c) { super(c); } },
+    MeshStandardMaterial: class extends FakeMat { constructor(c) { super(c); } },
+    CanvasTexture: FakeTex,
+    Mesh: class { constructor(geo, mat) { const n = makeNode("mesh"); n.isMesh = true; n.geometry = geo; n.material = mat; return n; } },
+    InstancedMesh: class {
+      constructor(geo, mat) {
+        const n = makeNode("inst"); n.isMesh = true; n.isInstancedMesh = true; n.geometry = geo; n.material = mat;
+        n.instanceMatrix = { needsUpdate: false }; n.instanceColor = { needsUpdate: false };
+        n.setMatrixAt = () => {}; n.setColorAt = () => {};
+        return n;
+      }
+    },
+    BackSide: 1, DoubleSide: 2, LinearFilter: 1, SRGBColorSpace: "srgb"
+  };
+  const origVec3 = makeVec3;
+  THREE.Vector3 = class {
+    constructor(x = 0, y = 0, z = 0) {
+      const v = origVec3(x, y, z);
+      v.fromBufferAttribute = () => v;
+      v.applyMatrix4 = () => v;
+      v.applyMatrix3 = () => v;
+      v.normalize = () => v;
+      return v;
+    }
+  };
+  const rafs = new Map();
+  let nextRaf = 1;
+  const scene = makeNode("scene");
+  scene.getObjectByName = (nm) => { let f = null; scene.traverse((o) => { if (!f && o.name === nm) f = o; }); return f; };
+  const camera = makeNode("camera");
+  const princess = makeNode("princess");
+  scene.add(princess);
+  const peState = { coins: 100, sunridge: { world: "home", gate: 1, reads: {}, proofs: {}, souvenir: 0, passport: 0 } };
+  const origConsoleError = console.error;
+  console.error = () => {};
+  try {
+    const ctx = {
+      console, Math, Date, Set, Map, Object, Array, Number, String, Boolean, isFinite,
+      performance: { now: () => 1000 },
+      setTimeout: (cb) => { if (typeof cb === "function") cb(); return 1; },
+      clearTimeout: () => {},
+      requestAnimationFrame: (cb) => { const id = nextRaf++; rafs.set(id, cb); return id; },
+      cancelAnimationFrame: (id) => { rafs.delete(id); },
+      queueMicrotask: (cb) => cb(),
+      document: {
+        hidden: false, readyState: "complete", body: makeEl("body"), head: makeEl("head"),
+        getElementById: () => null,
+        createElement: (t) => (t === "canvas" ? makeCanvas() : makeEl(t)),
+        addEventListener() {}, removeEventListener() {}
+      },
+      window: null
+    };
+    ctx.window = {
+      innerWidth: 1194, innerHeight: 834, THREE, __videoPause: false,
+      matchMedia: () => ({ matches: false }),
+      addEventListener() {}, removeEventListener() {},
+      PrincessExplorer: {
+        scene, camera, princess, obstacles: [], gfx43: { THREE }, renderer: { render() {} },
+        state: () => peState, groundH: () => 0, snapCamera() {},
+        frostmereData: {}, coveData: {}, blossomvaleData: {}
+      },
+      PEWallet: { persist() {}, hud() {}, canSpend: () => true, spend: () => ({ ok: true }), getCoins: () => 100 },
+      PELessonEngine: { create: () => ({ isOpen: () => false, recentlyClosed: () => false, close() {}, openReading() {}, openProof() {}, openTalk() {} }), wordCount: () => 0 }
+    };
+    for (const f of ["match.js", "pe-zone-kit.js", "pe-colonial-props.js", "pe-colonial-chars.js", "sunridge.js"]) {
+      vm.runInNewContext(read(f), ctx, { filename: f });
+    }
+    const PE = ctx.window.PrincessExplorer;
+    const step = (ts) => { const e = [...rafs.entries()]; rafs.clear(); for (const [, cb] of e) cb(ts); };
+    step(1016);
+    const baseGeom = liveGeos.size;
+    const baseTex = liveTexs.size;
+    assert.ok(baseGeom > 0 && baseTex > 0, "home gate allocated before entering");
+
+    for (let i = 1; i <= 3; i++) {
+      PE.sunridge.enter();
+      step(1016 + i * 100);
+      PE.sunridge.leave(false);
+      step(1016 + i * 100 + 50);
+      assert.equal(liveGeos.size - baseGeom, 0, `cycle ${i} geometry leak must be 0`);
+      assert.equal(liveTexs.size - baseTex, 0, `cycle ${i} texture leak must be 0`);
+    }
+  } finally {
+    console.error = origConsoleError;
+  }
+});
+
+test("8. PEMatch.disposeObjectGpu() preserves userData.shared materials and disposes non-shared maps/geometries", () => {
+  const ctx = {
+    console, Set, Array, Object,
+    document: { getElementById: () => null, createElement: () => makeEl() },
+    window: { PrincessExplorer: { princess: makeNode("princess") } }
+  };
+  vm.runInNewContext(read("match.js"), ctx, { filename: "match.js" });
+  const M = ctx.window.PEMatch;
+
+  const counts = { sharedMat: 0, sharedMatTex: 0, sharedGeo: 0, privMat: 0, privTex: 0, privCanvasTex: 0, privSharedTex: 0, privGeo: 0 };
+  const sharedMat = { userData: { shared: true }, map: { userData: {}, dispose() { counts.sharedMatTex++; } }, dispose() { counts.sharedMat++; } };
+  const privMat = {
+    userData: {},
+    map: { userData: {}, isCanvasTexture: false, dispose() { counts.privTex++; } },
+    emissiveMap: { userData: {}, isCanvasTexture: true, dispose() { counts.privCanvasTex++; } },
+    roughnessMap: { userData: { shared: true }, dispose() { counts.privSharedTex++; } },
+    dispose() { counts.privMat++; }
+  };
+  const sharedGeo = { userData: { shared: true }, dispose() { counts.sharedGeo++; } };
+  const privGeo = { userData: {}, dispose() { counts.privGeo++; } };
+  const root = makeNode("root");
+  const m1 = makeNode("m1"); m1.geometry = sharedGeo; m1.material = sharedMat;
+  const m2 = makeNode("m2"); m2.geometry = privGeo; m2.material = privMat;
+  root.add(m1, m2);
+
+  M.disposeObjectGpu(root);
+  assert.equal(counts.sharedMat, 0, "userData.shared material preserved");
+  assert.equal(counts.sharedMatTex, 0, "texture on userData.shared material preserved");
+  assert.equal(counts.sharedGeo, 0, "userData.shared geometry preserved");
+  assert.equal(counts.privSharedTex, 0, "userData.shared texture preserved");
+  assert.equal(counts.privMat, 1, "private material disposed once");
+  assert.equal(counts.privTex, 1, "private non-canvas texture disposed once");
+  assert.equal(counts.privCanvasTex, 1, "private canvas texture disposed once");
+  assert.equal(counts.privGeo, 1, "private geometry disposed once");
+});
+
+test("9. sunridge.js stopLoop() clears reloadTimerId and attempt() bails when isHardPaused()", () => {
+  const timeouts = new Map();
+  const clearedTimeouts = [];
+  let nextTimeout = 1;
+  const winEm = makeEmitter();
+  const docEm = makeEmitter();
+  const scene = makeNode("scene");
+  const camera = makeNode("camera");
+  const princess = makeNode("princess");
+  scene.add(princess);
+  const peState = { sound: true, sunridge: { world: "sunridge", gate: 1, reads: {}, proofs: {}, souvenir: 0, passport: 0 } };
+  let rafCount = 0;
+  const rafs = new Map();
+  let nextRaf = 1;
+  const ctx = {
+    console, Math, Date,
+    performance: { now: () => 1000 },
+    setTimeout(cb) { const id = nextTimeout++; timeouts.set(id, cb); return id; },
+    clearTimeout(id) { clearedTimeouts.push(id); timeouts.delete(id); },
+    requestAnimationFrame(cb) { rafCount++; const id = nextRaf++; rafs.set(id, cb); return id; },
+    cancelAnimationFrame(id) { rafs.delete(id); },
+    document: { hidden: false, readyState: "complete", body: makeEl("body"), head: makeEl("head"), getElementById: () => null, createElement: (t) => makeEl(t), addEventListener: docEm.addEventListener, removeEventListener: docEm.removeEventListener },
+    window: null
+  };
+  const THREE = {
+    Color: class { setHex() { return this; } set() { return this; } },
+    Vector3: class { constructor(x = 0, y = 0, z = 0) { return makeVec3(x, y, z); } },
+    Object3D: class { constructor() { return makeNode(); } lookAt() {} },
+    Group: class { constructor() { return makeNode("group"); } },
+    SphereGeometry: class { dispose() {} },
+    RingGeometry: class { dispose() {} },
+    MeshBasicMaterial: class { dispose() {} },
+    Mesh: class { constructor() { const n = makeNode("mesh"); n.isMesh = true; return n; } },
+    InstancedMesh: class { constructor() { const n = makeNode("inst"); n.isInstancedMesh = true; n.instanceMatrix = {}; n.instanceColor = {}; n.setMatrixAt = () => {}; n.setColorAt = () => {}; return n; } },
+    BackSide: 1, DoubleSide: 2
+  };
+  ctx.window = {
+    innerWidth: 1194, innerHeight: 834, __videoPause: false,
+    matchMedia: () => ({ matches: false }),
+    addEventListener: winEm.addEventListener, removeEventListener: winEm.removeEventListener,
+    PEMatch: { disposeObjectGpu() {} },
+    PEWallet: { persist() {}, hud() {}, canSpend: () => true, spend: () => ({ ok: true }), getCoins: () => 100 },
+    PEZoneKit: {
+      create: () => ({ isActive: () => false, otherKingdomActive: () => false, removeGate() {}, ensureGate() {}, enter() {}, leave() {} }),
+      fade(on, ms, cb) { if (cb) cb(); },
+      disposeTree() {}, setZoneUiIsolated() {}
+    },
+    PELessonEngine: { create: () => ({ isOpen: () => false, recentlyClosed: () => false, close() {}, openReading() {}, openProof() {}, openTalk() {} }), wordCount: () => 0 },
+    PEColonialChars: { buildColonialWoman: () => makeNode("martha"), buildColonialMan: () => makeNode("george"), buildTownCrowd: () => makeNode("crowd") },
+    PEColonialProps: { buildColonialTown: () => makeNode("town"), buildTrees: () => makeNode("trees"), buildEastGate: () => makeNode("gate") },
+    PrincessExplorer: { scene, camera, princess, gfx43: { THREE }, renderer: { render() {} }, state: () => peState, groundH: () => 0 }
+  };
+  vm.runInNewContext(read("sunridge.js"), ctx, { filename: "sunridge.js" });
+  const sr = ctx.window.PrincessExplorer.sunridge;
+  assert.equal(sr.getDebugState().timerCount, 1, "reloadTimerId armed on world==='sunridge' reload");
+  const savedAttempt = [...timeouts.values()][0];
+  sr.pause();
+  assert.equal(sr.getDebugState().timerCount, 0, "stopLoop() clears reloadTimerId");
+  assert.ok(clearedTimeouts.length >= 1, "clearTimeout called for reloadTimerId");
+  const rafsBeforeAttempt = rafCount;
+  savedAttempt();
+  assert.equal(rafCount, rafsBeforeAttempt, "attempt() bails early when isHardPaused()");
+  assert.equal(sr.getDebugState().active, false, "sunridge did not auto-enter while paused");
+  sr.dispose();
+});
+
+test("10. PESports.close resets getDebugState().active to false for fencing.js and jiujitsu.js", () => {
+  const winEm = makeEmitter();
+  const docEm = makeEmitter();
+  const elements = new Map([["a35-hud", makeEl("a35-hud")], ["a35-card", makeEl("a35-card")]]);
+  elements.get("a35-card").classList.add("hidden");
+  let closeCalls = 0;
+  const arena = makeNode("v35-fence");
+  arena.userData._w7bFenceDressed = true;
+  arena.userData._w7bJiuDressed = true;
+  arena.userData.roster = [];
+  const arenas = makeNode("v35-arenas");
+  arenas.add(arena);
+  const scene = makeNode("scene");
+  scene.add(arenas);
+  scene.getObjectByName = (nm) => { let f = null; scene.traverse((o) => { if (!f && o.name === nm) f = o; }); return f; };
+  const ctx = {
+    console, Math, Date, Set, Array, Object,
+    getComputedStyle: () => ({ display: "none" }),
+    setTimeout: () => 1, clearTimeout: () => {},
+    document: { hidden: false, readyState: "complete", body: makeEl("body"), head: makeEl("head"), getElementById: (id) => elements.get(id) || null, createElement: (t) => makeEl(t), addEventListener: docEm.addEventListener, removeEventListener: docEm.removeEventListener },
+    window: null
+  };
+  const princess = makeNode("princess");
+  princess.getObjectByName = (nm) => (nm === "v-match-contact" ? {} : null);
+  const PE = { scene, princess, state: () => ({}), chars: { restorePrincess() {}, wearPrincess() {}, character() { const a = makeNode("actor"); a.getObjectByName = (nm) => (nm === "v-match-contact" ? {} : makeNode(nm)); return a; } } };
+  const PESports = { close() { closeCalls++; } };
+  const PEFencing = { build() {}, init(st) { st.dyn = makeNode("dyn"); arena.add(st.dyn); } };
+  const PEJiu = { build() {}, init(st) { st.dyn = makeNode("dyn"); arena.add(st.dyn); } };
+  ctx.window = {
+    matchMedia: () => ({ matches: false }),
+    addEventListener: winEm.addEventListener, removeEventListener: winEm.removeEventListener,
+    PrincessExplorer: PE, PESports, PEFencing, PEJiu
+  };
+  vm.runInNewContext(read("match.js"), ctx, { filename: "match.js" });
+  vm.runInNewContext(read("fencing.js"), ctx, { filename: "fencing.js" });
+  vm.runInNewContext(read("jiujitsu.js"), ctx, { filename: "jiujitsu.js" });
+
+  const shell = { THREE: { Matrix4: class {}, Vector3: class { constructor() { return makeVec3(); } } }, P: makeVec3(0, 0, 2), walk() {}, face() {}, D: () => 3, stat() {}, add() {}, best() {}, say() {} };
+  PEFencing.init({}, shell);
+  PEJiu.init({}, shell);
+  assert.equal(ctx.window.PEFenceRules.getDebugState().active, true);
+  assert.equal(ctx.window.PEJiuRules.getDebugState().active, true);
+
+  PESports.close();
+  assert.equal(closeCalls, 1, "original PESports.close called");
+  assert.equal(ctx.window.PEFenceRules.getDebugState().active, false, "fencing active reset to false on PESports.close");
+  assert.equal(ctx.window.PEJiuRules.getDebugState().active, false, "jiujitsu active reset to false on PESports.close");
+
+  // Re-entry sets active back to true
+  PEFencing.init({}, shell);
+  PEJiu.init({}, shell);
+  assert.equal(ctx.window.PEFenceRules.getDebugState().active, true);
+  assert.equal(ctx.window.PEJiuRules.getDebugState().active, true);
+  PESports.close();
+  assert.equal(ctx.window.PEFenceRules.getDebugState().active, false);
+  assert.equal(ctx.window.PEJiuRules.getDebugState().active, false);
+});
+
+test("11. fencing.js and jiujitsu.js play-state clock advances and freezes when paused", () => {
+  for (const [file, gKey, rKey] of [["fencing.js", "PEFencing", "PEFenceRules"], ["jiujitsu.js", "PEJiu", "PEJiuRules"]]) {
+    const env = makeSportEnv(file, gKey, rKey);
+    env.game.init(env.state, env.shell);
+    env.game.update(env.state, 0.02, env.input, env.shell);
+    env.game.update(env.state, 0.03, env.input, env.shell);
+    assert.equal(env.rules.getDebugState().clock, 0.05, `${file} clock advances during play`);
+    env.game.pause();
+    env.game.update(env.state, 0.04, env.input, env.shell);
+    assert.equal(env.rules.getDebugState().clock, 0.05, `${file} clock freezes while paused`);
+    env.game.resume();
+    env.game.update(env.state, 0.02, env.input, env.shell);
+    assert.equal(env.rules.getDebugState().clock, 0.07, `${file} clock resumes advancing`);
+    env.game.dispose();
+  }
+});
+
 console.log(`ALL ${passed}/${passed} PR 3 ARENA LIFECYCLE TESTS PASSED`);
