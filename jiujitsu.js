@@ -10,11 +10,49 @@
   let _prevDyn = null;
   let _prevArena = null;
   let _disposed = false;
+  let _active = false;
+  let _paused = false;
+  let _hiddenPaused = false;
+  let _clock = 0;
+  let _lastDt = 0;
   let _onOppPickRef = null;
   function addTracked(target, type, fn, opts) {
     if (!target || typeof target.addEventListener !== "function") return;
+    if (_listeners.some((l) => l[0] === target && l[1] === type && l[2] === fn)) return;
     target.addEventListener(type, fn, opts);
     _listeners.push([target, type, fn, opts]);
+  }
+  function pause() {
+    _paused = true;
+  }
+  function resume() {
+    _paused = false;
+  }
+  function onPageHide() {
+    _hiddenPaused = true;
+  }
+  function onPageShow() {
+    _hiddenPaused = false;
+  }
+  function onVisibilityChange() {
+    _hiddenPaused = !!(typeof document !== "undefined" && document.hidden);
+  }
+  function getDebugState() {
+    return Object.freeze({
+      active: _active,
+      paused: _paused || _hiddenPaused,
+      userPaused: _paused,
+      hiddenPaused: _hiddenPaused,
+      disposed: _disposed,
+      rafCount: 0,
+      listenerCount: _listeners.length,
+      clock: +_clock.toFixed(4),
+      lastDt: +_lastDt.toFixed(4),
+      reducedMotion: reducedMotion(),
+      muted: isMuted(),
+      hasDyn: !!_prevDyn,
+      hasArena: !!_prevArena
+    });
   }
   function clearListeners() {
     for (let i = _listeners.length - 1; i >= 0; i--) {
@@ -110,6 +148,9 @@
   function dispose() {
     if (_disposed) return;
     _disposed = true;
+    _active = false;
+    _paused = false;
+    _hiddenPaused = false;
     disposeOwned();
     const M = window.PEMatch;
     if (M && _onOppPickRef && M.onOppPick === _onOppPickRef) M.onOppPick = null;
@@ -192,7 +233,9 @@
     game._vMatch = 1;
     _disposed = false;
     ensurePhoneCss();
-    addTracked(window, "pagehide", dispose);
+    addTracked(window, "pagehide", onPageHide);
+    addTracked(window, "pageshow", onPageShow);
+    if (typeof document !== "undefined") addTracked(document, "visibilitychange", onVisibilityChange);
     const baseBuild = game.build;
     const baseInit = game.init;
     game.tagline = "Bow, then time a grip, a sweep, and a pin.";
@@ -204,8 +247,15 @@
     };
     game.init = function (state, shell) {
       _disposed = false;
+      _active = true;
+      _paused = false;
+      _hiddenPaused = false;
+      _clock = 0;
+      _lastDt = 0;
       game._vMatch = 1;
-      if (!_listeners.some((l) => l[1] === "pagehide")) addTracked(window, "pagehide", dispose);
+      addTracked(window, "pagehide", onPageHide);
+      addTracked(window, "pageshow", onPageShow);
+      if (typeof document !== "undefined") addTracked(document, "visibilitychange", onVisibilityChange);
       if (_prevDyn && _prevDyn !== state.dyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
         window.PEMatch.disposeObjectGpu(_prevDyn);
         _prevDyn = null;
@@ -255,6 +305,10 @@
       if (M.mountLobbyPicker) M.mountLobbyPicker("jiujitsu", "jiuOpp");
     };
     game.update = function (state, dt, input, shell) {
+      if (_paused || _hiddenPaused || _disposed) return;
+      dt = (typeof dt === "number" && isFinite(dt) && dt > 0) ? Math.min(dt, 0.05) : 0;
+      _lastDt = dt;
+      _clock += dt;
       const M = window.PEMatch;
       const _jArena = state.dyn && state.dyn.parent;
       if (M.parkScene) M.parkScene(_jArena);
@@ -356,8 +410,12 @@
       const mid = (pz + oz) / 2;
       return [4.4, 1.85, mid, 0, 1.15, mid];
     };
+    game.pause = pause;
+    game.resume = resume;
+    game.getDebugState = getDebugState;
     game.dispose = dispose;
     game.onFinish = function (state) {
+      _active = false;
       if (_prevDyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
         window.PEMatch.disposeObjectGpu(_prevDyn);
         _prevDyn = null;
@@ -376,7 +434,7 @@
     };
     window.PEMatch.watchClose();
   }
-  window.PEJiuRules = { freshSession: freshSession, inWindow: inWindow, moves: MOVES, reducedMotion: reducedMotion, isMuted: isMuted, playSfx: playSfx, dispose: dispose };
+  window.PEJiuRules = { freshSession: freshSession, inWindow: inWindow, moves: MOVES, reducedMotion: reducedMotion, isMuted: isMuted, playSfx: playSfx, pause: pause, resume: resume, getDebugState: getDebugState, dispose: dispose };
   if (document.readyState === "complete") boot();
   else addTracked(window, "load", function onLoad() { clearListeners(); boot(); });
 })();

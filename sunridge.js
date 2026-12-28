@@ -515,14 +515,31 @@
   var busy = false;
   var camLock = null;
   var disposed = false;
+  var userPaused = false;
+  var hiddenPaused = false;
   var rafId = 0;
   var reloadRafId = 0;
   var reloadTimerId = 0;
+  var clock = 0;
+  var lastDt = 0;
   var trackedListeners = [];
   function listen(target, type, fn, opts) {
     if (!target || typeof target.addEventListener !== "function") return;
+    for (var i = 0; i < trackedListeners.length; i++) {
+      var r = trackedListeners[i];
+      if (r[0] === target && r[1] === type && r[2] === fn) return;
+    }
     target.addEventListener(type, fn, opts);
     trackedListeners.push([target, type, fn, opts]);
+  }
+  function unlisten(target, type, fn) {
+    for (var i = trackedListeners.length - 1; i >= 0; i--) {
+      var r = trackedListeners[i];
+      if (r[0] === target && r[1] === type && r[2] === fn) {
+        try { r[0].removeEventListener(r[1], r[2], r[3]); } catch (e) { console.warn("sunridge:unlisten", e); }
+        trackedListeners.splice(i, 1);
+      }
+    }
   }
   function unlistenAll() {
     for (var i = 0; i < trackedListeners.length; i++) {
@@ -531,16 +548,54 @@
     }
     trackedListeners.length = 0;
   }
+  function isHardPaused() {
+    return !!(userPaused || hiddenPaused || (typeof document !== "undefined" && document.hidden));
+  }
+  function stopLoop() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    if (reloadRafId) { cancelAnimationFrame(reloadRafId); reloadRafId = 0; }
+    lastFrameMs = 0;
+  }
+  function startLoop() {
+    if (disposed || isHardPaused() || rafId) return;
+    lastFrameMs = 0;
+    rafId = requestAnimationFrame(loop);
+  }
+  function disposeGpuTree(root) {
+    if (!root) return;
+    if (root.parent && typeof root.parent.remove === "function") root.parent.remove(root);
+    if (typeof window !== "undefined" && window.PEMatch && typeof window.PEMatch.disposeObjectGpu === "function") {
+      window.PEMatch.disposeObjectGpu(root);
+    } else if (typeof window !== "undefined" && window.PEZoneKit && typeof window.PEZoneKit.disposeTree === "function") {
+      window.PEZoneKit.disposeTree(root);
+    }
+  }
+  function isTouchInput() {
+    try {
+      return !!(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    } catch (_) { return false; }
+  }
+  function actionHint(verb) {
+    return (isTouchInput() ? "Tap" : "Press <kbd>E</kbd> or tap") + (verb ? " " + verb : "");
+  }
+  function pause() {
+    userPaused = true;
+    stopLoop();
+  }
+  function resume() {
+    userPaused = false;
+    if (!hiddenPaused && !(typeof document !== "undefined" && document.hidden)) startLoop();
+  }
   var princessWasVisible = true;
   var welcomeTimer = null;
   var lastFrameMs = 0;
 
   function reducedMotion() {
-    if (typeof window !== "undefined" && window.__videoPause) return true;
+    if (typeof window !== "undefined" && (window.__videoPause || window.__reduceMotion || window.__peReducedMotion)) return true;
     try {
       if (PE && PE.reduceMotion) return true;
       var s = PE && PE.state && PE.state();
-      if (s && s.reduceMotion) return true;
+      if (s && (s.reduceMotion || s.reducedMotion)) return true;
     } catch (_) {}
     try {
       if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
@@ -558,7 +613,7 @@
     } catch (_) {}
     try {
       var s = PE && PE.state && PE.state();
-      if (s && s.sound === false) return true;
+      if (s && (s.sound === false || s.muted === true)) return true;
     } catch (_) {}
     return false;
   }
@@ -913,7 +968,7 @@
   }
 
   function hideForeignHomeNodes() {
-    if (mode !== "sunridge" || !PE.scene) return;
+    if (mode !== "sunridge" || !PE.scene || !PE.scene.children) return;
     var biscuit = PE.scene.getObjectByName ? PE.scene.getObjectByName("v34-biscuit") : null;
     for (var i = 0; i < PE.scene.children.length; i++) {
       var o = PE.scene.children[i];
@@ -927,7 +982,7 @@
   }
 
   function restoreForeignHomeNodes() {
-    if (!PE.scene) return;
+    if (!PE.scene || !PE.scene.children) return;
     for (var i = 0; i < PE.scene.children.length; i++) {
       var o = PE.scene.children[i];
       if (o && o._sunridgeHidden) {
@@ -1027,6 +1082,25 @@
         homePos: safePos,
         skipSnap: true
       });
+      if (reloadRafId) { cancelAnimationFrame(reloadRafId); reloadRafId = 0; }
+      clearTimeout(reloadTimerId);
+      reloadTimerId = 0;
+      clearTimeout(welcomeTimer);
+      welcomeTimer = null;
+      lastFrameMs = 0;
+      if (worldGroup) {
+        disposeGpuTree(worldGroup);
+        worldGroup = null;
+      }
+      if (skyGroup) {
+        disposeGpuTree(skyGroup);
+        skyGroup = null;
+      }
+      townOpaqueMeshes = null;
+      ringInst = null;
+      marthaObj = null;
+      townObstacles = [];
+      spotItems = [];
       if (PE.camera && PE.princess) {
         var hy = PE.groundH ? +PE.groundH(safePos.x, safePos.z) || 0 : 0;
         PE.camera.near = 0.1;
@@ -1242,7 +1316,8 @@
   }
 
   function poll(dt) {
-    if (window.__videoPause || lesson.isOpen() || (souvenirEl && souvenirEl.classList.contains("show"))) {
+    dt = (typeof dt === "number" && isFinite(dt) && dt > 0) ? Math.min(dt, 0.05) : 0;
+    if (isHardPaused() || window.__videoPause || lesson.isOpen() || (souvenirEl && souvenirEl.classList.contains("show"))) {
       setGateNear(false);
       setPrompt("");
       return;
@@ -1295,15 +1370,15 @@
       return;
     }
     if (best.type === "exit") {
-      setPrompt("<b>Home Gate</b> · Press <kbd>E</kbd> or tap to leave Sunridge");
+      setPrompt("<b>Home Gate</b> · " + actionHint("to leave Sunridge"));
     } else if (best.type === "talk") {
-      setPrompt("👑 <b>Princess Martha Washington</b><br>Press <kbd>E</kbd> or tap to talk");
+      setPrompt("👑 <b>Princess Martha Washington</b><br>" + actionHint("to talk"));
     } else if (best.type === "read") {
       var b = bag();
       var done = !!(b && b.reads && b.reads[best.id]);
-      setPrompt(best.data.icon + " <b>" + best.data.title + "</b>" + (done ? " · Read ✓" : " · 8/4/4 coins") + "<br>Press <kbd>E</kbd> or tap to read");
+      setPrompt(best.data.icon + " <b>" + best.data.title + "</b>" + (done ? " · Read ✓" : " · 8/4/4 coins") + "<br>" + actionHint("to read"));
     } else if (best.type === "proof") {
-      setPrompt(best.data.icon + " <b>" + best.data.title + "</b> (Practice · 0 coins)<br>Press <kbd>E</kbd> or tap");
+      setPrompt(best.data.icon + " <b>" + best.data.title + "</b> (Practice · 0 coins)<br>" + actionHint(""));
     }
   }
 
@@ -1380,17 +1455,46 @@
   }
   ensureRenderHook();
 
+  function onPageHide() {
+    hiddenPaused = true;
+    stopLoop();
+  }
+  function onPageShow() {
+    hiddenPaused = false;
+    if (!userPaused) startLoop();
+  }
+  function onVisibilityChange() {
+    if (typeof document !== "undefined" && document.hidden) {
+      hiddenPaused = true;
+      stopLoop();
+    } else {
+      hiddenPaused = false;
+      if (!userPaused) startLoop();
+    }
+  }
+  function bindLifecycleListeners() {
+    listen(window, "pagehide", onPageHide);
+    listen(window, "pageshow", onPageShow);
+    if (typeof document !== "undefined") listen(document, "visibilitychange", onVisibilityChange);
+  }
+  bindLifecycleListeners();
+
   function loop(ts) {
-    if (disposed) return;
+    rafId = 0;
+    if (disposed || isHardPaused()) return;
     var now = typeof ts === "number" ? ts : (typeof performance !== "undefined" ? performance.now() : Date.now());
     var rawDt = lastFrameMs ? (now - lastFrameMs) / 1000 : 1 / 60;
     lastFrameMs = now;
     var dt = Math.max(0, Math.min(rawDt, 0.05));
+    lastDt = dt;
+    if (!window.__videoPause && !lesson.isOpen() && !(Video && Video.isOpen()) && !(souvenirEl && souvenirEl.classList.contains("show"))) {
+      clock += dt;
+    }
     if (mode === "home") homeGateMesh();
     poll(dt);
-    if (!disposed) rafId = requestAnimationFrame(loop);
+    if (!disposed && !isHardPaused()) rafId = requestAnimationFrame(loop);
   }
-  rafId = requestAnimationFrame(loop);
+  startLoop();
 
   // F1 Fix: Defer reload restore until home world finishes initializing so parking captures everything!
   function scheduleReloadRestore() {
@@ -1400,6 +1504,7 @@
     var lastCount = -1;
     var stable = 0;
     var attempt = function () {
+      reloadRafId = 0;
       tries++;
       var count = PE.scene ? PE.scene.children.length : 0;
       if (count > 3 && count === lastCount) stable++;
@@ -1416,7 +1521,10 @@
       }, 90);
     };
     if (document.readyState === "complete") reloadTimerId = setTimeout(attempt, 120);
-    else listen(window, "load", function () { reloadTimerId = setTimeout(attempt, 120); }, { once: true });
+    else {
+      var onLoad = function () { unlisten(window, "load", onLoad); reloadTimerId = setTimeout(attempt, 120); };
+      listen(window, "load", onLoad, { once: true });
+    }
   }
   scheduleReloadRestore();
 
@@ -1466,23 +1574,57 @@
       if (camLock === "martha" && PE.princess) PE.princess.visible = princessWasVisible;
       camLock = null;
     },
+    pause: pause,
+    resume: resume,
+    getDebugState: function () {
+      return Object.freeze({
+        active: mode === "sunridge",
+        mode: mode,
+        paused: !!(isHardPaused() || lesson.isOpen() || (Video && Video.isOpen()) || (typeof window !== "undefined" && window.__videoPause) || (souvenirEl && souvenirEl.classList.contains("show"))),
+        userPaused: userPaused,
+        hiddenPaused: hiddenPaused,
+        disposed: disposed,
+        rafCount: (rafId ? 1 : 0) + (reloadRafId ? 1 : 0),
+        rafId: rafId,
+        reloadRafId: reloadRafId,
+        listenerCount: trackedListeners.length,
+        timerCount: (reloadTimerId ? 1 : 0) + (welcomeTimer ? 1 : 0),
+        clock: +clock.toFixed(4),
+        lastDt: +lastDt.toFixed(4),
+        reducedMotion: reducedMotion(),
+        muted: isMuted(),
+        hasWorld: !!worldGroup,
+        hasSky: !!skyGroup
+      });
+    },
     dispose: function () {
       disposed = true;
-      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-      if (reloadRafId) { cancelAnimationFrame(reloadRafId); reloadRafId = 0; }
+      stopLoop();
       clearTimeout(reloadTimerId);
       reloadTimerId = 0;
       clearTimeout(welcomeTimer);
       welcomeTimer = null;
-      lastFrameMs = 0;
       unlistenAll();
       if (exitBtnEl) delete exitBtnEl._sunridge;
+      restoreForeignHomeNodes();
+      if (document.body && document.body.classList) {
+        document.body.classList.remove("sunridge-active");
+        document.body.classList.remove("sunridge-gate-near");
+      }
       if (worldGroup) {
-        if (worldGroup.parent) worldGroup.parent.remove(worldGroup);
-        if (window.PEZoneKit && window.PEZoneKit.disposeTree) window.PEZoneKit.disposeTree(worldGroup);
+        disposeGpuTree(worldGroup);
         worldGroup = null;
       }
-      if (skyGroup && skyGroup.parent) skyGroup.parent.remove(skyGroup);
+      if (skyGroup) {
+        disposeGpuTree(skyGroup);
+        skyGroup = null;
+      }
+      townOpaqueMeshes = null;
+      ringInst = null;
+      marthaObj = null;
+      townObstacles = [];
+      spotItems = [];
+      nearTarget = null;
       if (souvenirEl) souvenirEl.classList.remove("show");
       var tr = document.getElementById("sunridge-tracker");
       if (tr) tr.style.display = "none";
@@ -1491,12 +1633,14 @@
       camLock = null;
       mode = "home";
       busy = false;
+      userPaused = false;
+      hiddenPaused = false;
     },
     souvenir: function () { return !!(bag() && bag().souvenir); },
     wordCount: LessonEngine.wordCount,
     reducedMotion: reducedMotion,
     muted: isMuted,
     playSfx: playSfx,
-    paused: function () { return lesson.isOpen() || !!(Video && Video.isOpen()) || !!window.__videoPause || !!(souvenirEl && souvenirEl.classList.contains("show")); }
+    paused: function () { return isHardPaused() || lesson.isOpen() || !!(Video && Video.isOpen()) || !!window.__videoPause || !!(souvenirEl && souvenirEl.classList.contains("show")); }
   };
 })();
