@@ -1625,7 +1625,7 @@
         savedFog = undefined;
       } else if (PE.scene.fog && PE.scene.fog.name === "v53fog") {
         const THREE = three();
-        if (THREE) PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
+        if (THREE) PE.scene.fog = new THREE.Fog("#eef7ff", 78, 225);
       }
     }
   }

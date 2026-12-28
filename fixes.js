@@ -514,8 +514,8 @@
       }
       const exit = document.getElementById("castle-exit-btn");
       if (exit && !(castle && castle.inCastle)) exit.classList.remove("show");
-      if (PE.scene && THREE && THREE.Color && (!PE.scene.background || PE.scene.background.isColor || PE.scene.background instanceof THREE.Color)) PE.scene.background = new THREE.Color("#5aa6ea");
-      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
+      if (PE.scene && THREE && THREE.Color && (!PE.scene.background || PE.scene.background.isColor || PE.scene.background instanceof THREE.Color)) PE.scene.background = new THREE.Color("#5eb2f2");
+      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5eb2f2");
     }
     function softDot() {
       if (softDot.tex || !PE.gfx43) return softDot.tex;

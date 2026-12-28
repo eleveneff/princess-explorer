@@ -117,15 +117,15 @@
         PE.scene.fog = savedFog;
         savedFog = undefined;
       } else {
-        PE.scene.fog = new THREE.Fog("#9ec8f5", 90, 210);
+        PE.scene.fog = new THREE.Fog("#eef7ff", 78, 225);
       }
       if (savedBg !== undefined) {
         PE.scene.background = savedBg;
         savedBg = undefined;
       } else {
-        PE.scene.background = new THREE.Color("#5aa6ea");
+        PE.scene.background = new THREE.Color("#5eb2f2");
       }
-      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
+      if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5eb2f2");
     }
   }
   function motionPaused() {
