@@ -547,7 +547,7 @@
         let an = "";
         for (let p = o; p && p !== PE.scene; p = p.parent) an += " " + (p.name || "");
         an = an.toLowerCase();
-        if (/sky|water|lawn|mountain|biscuit|bridge|shore|foam|wake|gate|castle|v35-|v46-skirt|v57-sign/.test(an)) return;
+        if (/sky|water|lawn|mountain|biscuit|bridge|shore|foam|wake|gate|castle|v35-|v46-skirt|v57-sign|pe-phase1c-/.test(an)) return;
         if (/moat|v46-stream/.test(an) && o.userData) o.userData.v54homeOnly = 1;
         if (o.isMesh && !o.isInstancedMesh) meshes.push(o);
         else if (o.isPoints && o.name !== "v54-foam-trail") points.push(o);
@@ -558,7 +558,18 @@
     function homeCull() {
       if (!PE.princess || !PE.scene || !homeTmp) return;
       const riding = PE.v54 && PE.v54.riding && PE.v54.riding();
+      const swanOn = PE.v63 && PE.v63.swan && ((PE.v63.swan.homeParked && PE.v63.swan.homeParked()) || (PE.v63.swan.active && PE.v63.swan.active()));
       const castle = PE.v3 && PE.v3.castle;
+      if (swanOn) {
+        homeCull.force = true;
+        homeCull.px = null;
+        homeCull.pz = null;
+        return;
+      }
+      const swanDock = PE.scene.getObjectByName("care-swans");
+      if (swanDock && !swanDock.userData.peJoh112SwanBatch && window.PECastleUpgrade && typeof window.PECastleUpgrade.syncHomeBatch === "function") {
+        window.PECastleUpgrade.syncHomeBatch(PE.scene, PE.gfx43 && PE.gfx43.THREE);
+      }
       if (riding || kingdom() || (castle && castle.inCastle)) {
         homeHidden.forEach((o) => { if (o && !(o.userData && o.userData.v54culled)) o.visible = true; });
         homeHidden.length = 0;
@@ -695,7 +706,13 @@
       }
       mapWorld = world;
     }
-    PE.fixes.prepHome = () => { homeCull.force = true; homeCull(); };
+    PE.fixes.prepHome = () => {
+      if (window.PECastleUpgrade && typeof window.PECastleUpgrade.syncHomeBatch === "function") {
+        window.PECastleUpgrade.syncHomeBatch(PE.scene, PE.gfx43 && PE.gfx43.THREE);
+      }
+      homeCull.force = true;
+      homeCull();
+    };
     PE.maps = {
       bake: mapBake,
       plate: mapPlate,

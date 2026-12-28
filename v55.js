@@ -1785,8 +1785,8 @@
     const exitEarly = document.getElementById("castle-exit-btn");
     if (exitEarly) {
       if (mode === "frostmere") {
-        exitEarly.classList.add("show");
-        exitEarly.dataset.v55on = "1";
+        exitEarly.classList.remove("show");
+        exitEarly.dataset.v55on = "";
       } else if (exitEarly.dataset.v55on === "1") {
         exitEarly.classList.remove("show");
         exitEarly.dataset.v55on = "";
@@ -1917,8 +1917,8 @@
     const exit = document.getElementById("castle-exit-btn");
     if (exit) {
       if (mode === "frostmere") {
-        exit.classList.add("show");
-        exit.dataset.v55on = "1";
+        exit.classList.remove("show");
+        exit.dataset.v55on = "";
       } else if (exit.dataset.v55on === "1") {
         exit.classList.remove("show");
         exit.dataset.v55on = "";
@@ -1950,7 +1950,7 @@
     const proof = nearProof();
     if (proof) return act + " to prove it. 0 coins.";
     const spot = nearSpot();
-    if (spot) return spot.prompt;
+    if (spot) return String(spot.prompt || "").replace(/^Press E\b/i, act);
     return "";
   }
   function pushFrost(p) {
@@ -2150,7 +2150,17 @@
     const yaw = PE.princess.rotation.y || 0;
     const back = interior ? 3.2 : 6.2;
     const lift = interior ? 1.8 : 3.3;
-    PE.camera.position.set(p.x - Math.sin(yaw) * back, p.y + lift, p.z - Math.cos(yaw) * back);
+    const camX = p.x - Math.sin(yaw) * back;
+    const rawZ = p.z - Math.cos(yaw) * back;
+    // Keep the spawn camera out of the return-gate postcard marker, but never pull it
+    // closer than 2.6 u behind her: a clamped camera she can walk past flips W/Z
+    // (kingdom movement is camera-relative). Near the gate, lift the camera instead.
+    const clampSpawn = !interior && Math.abs(camX) < 4.5 && p.z > -45.5 && rawZ < -43.2;
+    const camZ = clampSpawn ? -43.2 : rawZ;
+    const backX = -Math.sin(yaw), backZ = -Math.cos(yaw);
+    const behind = (camX - p.x) * backX + (camZ - p.z) * backZ;
+    const camY = clampSpawn && behind < 2.6 ? p.y + lift + 3.2 : p.y + lift;
+    PE.camera.position.set(camX, camY, clampSpawn && behind < 2.6 ? rawZ : camZ);
     PE.camera.lookAt(p.x, p.y + 1.1, p.z);
     if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
   }

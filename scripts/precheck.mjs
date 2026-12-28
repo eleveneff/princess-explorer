@@ -258,7 +258,7 @@ function windingCheck() {
 // ---------- 4. pure-Node tests ----------
 const NODE_TESTS = {
   captain: ["tests/prop-kit.test.mjs", "tests/monument-data.test.mjs", "tests/driving-steering.test.mjs", "tests/import-exists.mjs", "tests/script-tags-exist.mjs", "tests/version-guard.mjs", "tests/joh90-audit-fixes.test.mjs", "tests/rally-nitro-tier1.test.mjs", "tests/arcade.mjs"],
-  princess: ["tests/prop-kit.mjs", "tests/joh-53-propkit-slice.mjs", "tests/joh-65-cam-bob.mjs", "tests/joh-83-stable-sunridge-prompt.mjs", "tests/joh-adaptive-questions.mjs", "tests/joh-builder-stars.mjs", "tests/joh-care-ui-frostmere-cost.mjs", "tests/joh-exit-fountain-cam.mjs", "tests/joh-sir-biscuit-stuck.mjs", "tests/joh-84-r3.mjs", "tests/joh-84-r4.mjs", "tests/pe-w7d-postcards-polish.mjs", "tests/pe-phase1a-core.test.mjs", "tests/pe-phase1b-lighting.test.mjs", "tests/pe-phase1c-castle.test.mjs", "tests/pe-pr3-arena-lifecycle.test.mjs", "tests/joh-110-castle-interior.test.mjs"],
+  princess: ["tests/prop-kit.mjs", "tests/joh-53-propkit-slice.mjs", "tests/joh-65-cam-bob.mjs", "tests/joh-83-stable-sunridge-prompt.mjs", "tests/joh-adaptive-questions.mjs", "tests/joh-builder-stars.mjs", "tests/joh-care-ui-frostmere-cost.mjs", "tests/joh-exit-fountain-cam.mjs", "tests/joh-sir-biscuit-stuck.mjs", "tests/joh-84-r3.mjs", "tests/joh-84-r4.mjs", "tests/pe-w7d-postcards-polish.mjs", "tests/pe-phase1a-core.test.mjs", "tests/pe-phase1b-lighting.test.mjs", "tests/pe-phase1c-castle.test.mjs", "tests/pe-pr3-arena-lifecycle.test.mjs", "tests/joh-110-castle-interior.test.mjs", "tests/joh-112-home-draws.test.mjs", "tests/joh-113-ipad-ux.test.mjs"],
 };
 const BROWSER_RE = /(?:from|require\(|import\()\s*["'][^"']*(?:puppeteer|playwright|chromium)|process\.env\.CHROME_PATH/i;
 
@@ -270,7 +270,7 @@ function runTest(p) {
     c.stdout.on("data", (d) => { out += d; });
     c.stderr.on("data", (d) => { out += d; });
     const timer = setTimeout(() => c.kill("SIGKILL"), 20000);
-    c.on("close", (code) => { clearTimeout(timer); resolve({ p, code, ms: performance.now() - s, tail: out.trim().split("\n").slice(-2).join(" / ").slice(0, 220) }); });
+    c.on("close", (code) => { clearTimeout(timer); const lines = out.trim().split("\n"); const skips = lines.filter((l) => /^\s*SKIP\b/i.test(l)).map((l) => l.trim()); resolve({ p, code, ms: performance.now() - s, tail: lines.slice(-2).join(" / ").slice(0, 220), skips }); });
   });
 }
 
@@ -282,8 +282,9 @@ async function nodeTests() {
   for (const p of list) (BROWSER_RE.test(read(p)) ? skippedBrowser : runnable).push(p);
   const res = await Promise.all(runnable.map(runTest));
   const failed = res.filter((r) => r.code !== 0);
-  for (const r of res) console.log("     " + (r.code === 0 ? "ok  " : "FAIL") + " " + r.p + " (" + r.ms.toFixed(0) + " ms) " + r.tail);
-  record("4 node tests", failed.length === 0, (failed.length ? failed.map((r) => r.p + " exit " + r.code).join(", ") + " || " : "") + res.length + " pure-Node tests run" + (skippedBrowser.length ? ", skipped browser tests: " + skippedBrowser.join(", ") : ""), performance.now() - s);
+  const subSkips = res.flatMap((r) => (r.skips || []).map((msg) => r.p + ": " + msg));
+  for (const r of res) console.log("     " + (r.code === 0 ? "ok  " : "FAIL") + " " + r.p + " (" + r.ms.toFixed(0) + " ms) " + r.tail + (r.skips && r.skips.length ? " [SKIP: " + r.skips.length + "]" : ""));
+  record("4 node tests", failed.length === 0, (failed.length ? failed.map((r) => r.p + " exit " + r.code).join(", ") + " || " : "") + res.length + " pure-Node tests run" + (skippedBrowser.length ? ", skipped browser tests: " + skippedBrowser.join(", ") : "") + (subSkips.length ? ", sub-check SKIPs: " + subSkips.join(" ; ") : ""), performance.now() - s);
 }
 
 await syntaxCheck();

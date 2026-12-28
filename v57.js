@@ -1964,8 +1964,8 @@
     const exit = document.getElementById("castle-exit-btn");
     if (exit) {
       if (mode === "blossomvale") {
-        exit.classList.add("show");
-        exit.dataset.v57on = "1";
+        exit.classList.remove("show");
+        exit.dataset.v57on = "";
       } else if (exit.dataset.v57on === "1") {
         exit.classList.remove("show");
         exit.dataset.v57on = "";

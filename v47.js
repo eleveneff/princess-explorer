@@ -425,7 +425,7 @@ body.learn-on #a35-card{visibility:hidden}
 #learn-card h2{margin:0;font-size:26px;font-family:"Trebuchet MS",sans-serif;display:flex;align-items:center;gap:8px}
 .learn-ico{width:36px;height:36px;border-radius:12px;background:linear-gradient(#fff,#ffd6ee);display:inline-flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 3px 0 rgba(180,70,130,.22);flex:0 0 auto}
 #v47-grade{position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center, rgba(255,214,170,.08) 40%, rgba(40,18,28,.38) 100%)}
-#learn-card button{font:800 17px/1.2 Trebuchet MS,sans-serif;border-radius:14px;border:0;background:#ff5fa2;color:#fff;padding:8px 10px;min-height:40px;cursor:pointer}
+#learn-card button{font:800 17px/1.2 Trebuchet MS,sans-serif;border-radius:14px;border:0;background:#ff5fa2;color:#fff;padding:8px 10px;min-height:48px;cursor:pointer}
 #learn-card .ghost{background:#fff;color:#8a4fe0;border:3px solid #b57bff}
 #learn-exit{min-width:88px}
 .learn-prompt{font-size:22px;font-weight:800;margin:8px 0}
@@ -451,7 +451,7 @@ mark.learn-hit{background:#ffe08a;border-radius:6px;padding:0 3px}
 .learn-ruler i{position:absolute;top:-18px;font-style:normal;font-size:12px}
 #learn-card.short{max-height:36vh}
 .learn-choices.nat{grid-template-columns:1fr 1fr 1fr}
-#learn-card.short button{min-height:34px;padding:6px 8px}
+#learn-card.short button{min-height:48px;padding:6px 8px}
 .g-stage{position:relative;height:208px;margin:4px 0 6px}
 .g-ruler{position:absolute;left:4px;bottom:0;width:72px;height:196px;border-left:3px solid #4a2c6f}
 .g-ruler b{position:absolute;left:14px;font-size:13px;line-height:13px;font-weight:700;transform:translateY(6px)}

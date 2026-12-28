@@ -11,7 +11,9 @@ const require = createRequire(import.meta.url);
 const puppeteer = require("/tmp/pe-tools/node_modules/puppeteer-core");
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const sizes = [
+  { name: "desktop-1440", width: 1440, height: 900 },
   { name: "desktop", width: 1280, height: 720 },
+  { name: "ipad-landscape", width: 1194, height: 834 },
   { name: "tablet", width: 1024, height: 768 },
   { name: "landscape", width: 844, height: 390 },
   { name: "portrait", width: 390, height: 844 }

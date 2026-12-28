@@ -670,6 +670,7 @@
         n === "v52-sign-pivot" ||
         n.indexOf("pe-phase1c-") === 0 || n.indexOf("v4-") === 0 || n.indexOf("plot") >= 0 ||
         n.indexOf("swan") >= 0 || n.indexOf("duck") >= 0 || n.indexOf("fish") >= 0 ||
+        n.indexOf("water") >= 0 || n.indexOf("ripple") >= 0 || n.indexOf("spout") >= 0 || n.indexOf("drop") >= 0 ||
         n.indexOf("chain") >= 0 || n.indexOf("build") >= 0
       ) {
         return true;
@@ -738,8 +739,138 @@
     return tagged;
   }
 
+  function disposeMeshResources(m, stats, disposedMatSet) {
+    if (!m) return;
+    if (m.geometry && typeof m.geometry.dispose === "function") {
+      m.geometry.dispose();
+      if (stats) stats.disposedGeometries++;
+    }
+    if (m.material) {
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (let mi = 0; mi < mats.length; mi++) {
+        const mat = mats[mi];
+        if (!mat) continue;
+        if (isSharedMaterial(mat)) {
+          if (stats) stats.skippedSharedMaterials++;
+          continue;
+        }
+        if (disposedMatSet) {
+          if (disposedMatSet.has(mat)) continue;
+          disposedMatSet.add(mat);
+        }
+        if (mat.map && typeof mat.map.dispose === "function") mat.map.dispose();
+        if (mat.emissiveMap && typeof mat.emissiveMap.dispose === "function") mat.emissiveMap.dispose();
+        if (typeof mat.dispose === "function") {
+          mat.dispose();
+          if (stats) stats.disposedMaterials++;
+        }
+      }
+    }
+  }
+
+  function isStaticLambertMaterial(mat, g, B) {
+    if (!mat || Array.isArray(mat)) return false;
+    if (mat.type !== B.allowedMaterialType) return false;
+    if (mat.map || mat.emissiveMap || mat.transparent || mat.alphaTest || mat.uniforms) return false;
+    if (mat.vertexColors && !B.allowVertexColors) return false;
+    if (mat.side === 2) return false;
+    if (mat.emissive && ((mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.05)) return false;
+    if (!g || !g.attributes || !g.attributes.position) return false;
+    if (mat.vertexColors && !g.attributes.color) return false;
+    return true;
+  }
+
+  // Strictly matches ONLY direct static MeshLambertMaterial mesh children of v34-moat
+  // (never traverses nested Groups such as animated swans, fish, lilypads, lotus, key, gatehouse, or biscuit).
+  function isMoatDirectStaticMesh(o, moatGrp, princess, B, tmpPos) {
+    if (!o || !moatGrp || o.parent !== moatGrp || !o.isMesh || !o.visible || o === princess) return false;
+    if (o.isInstancedMesh || o.isSkinnedMesh || o.isSprite || o.isLine || o.isPoints) return false;
+    const n = String(o.name || "").toLowerCase();
+    if (
+      n === "v34-portcullis" || n === "v34-drawbridge" || n === "v52-sign-pivot" || n === "pe-contact" ||
+      n.indexOf("pe-phase1c-") === 0 || n.indexOf("v4-") === 0 || n.indexOf("plot") >= 0 ||
+      n.indexOf("swan") >= 0 || n.indexOf("duck") >= 0 || n.indexOf("fish") >= 0 ||
+      n.indexOf("water") >= 0 || n.indexOf("ripple") >= 0 || n.indexOf("spout") >= 0 || n.indexOf("drop") >= 0 ||
+      n.indexOf("chain") >= 0 || n.indexOf("build") >= 0
+    ) {
+      return false;
+    }
+    if (o.userData && (o.userData.flag || o.userData.ph != null || o.userData.bob || o.userData.anim || o.userData.fxJitter || o.userData.v54shell || o.userData.v52yaw)) {
+      return false;
+    }
+    const g = o.geometry;
+    if (!isStaticLambertMaterial(o.material, g, B)) return false;
+    const vCount = g.index ? g.index.count : g.attributes.position.count;
+    if (vCount <= 0 || vCount > B.maxVertsPerMesh) return false;
+    if (typeof g.computeBoundingSphere === "function" && !g.boundingSphere) g.computeBoundingSphere();
+    if (!g.boundingSphere || g.boundingSphere.radius > 15.0) return false;
+    if (tmpPos && typeof o.getWorldPosition === "function") {
+      o.getWorldPosition(tmpPos);
+      if (Math.hypot(tmpPos.x, tmpPos.z) > B.maxWorldDist) return false;
+    }
+    return true;
+  }
+
+  // Safely merges static untextured MeshLambertMaterial sibling meshes inside v34-biscuit's
+  // rigid animated subgroups (e.g. body & head from chars.js fillCorgi) in local space,
+  // preserving group transforms/animations (body.scale.y, head.rotation.z, legs, tail).
+  function batchCorgiRigidParts(THREE, scene, disposeStats, disposedMatSet) {
+    const result = { mergedCount: 0, batchMeshes: 0, vertexCount: 0 };
+    if (!scene || typeof scene.getObjectByName !== "function") return result;
+    const biscuit = scene.getObjectByName("v34-biscuit");
+    if (!biscuit || !Array.isArray(biscuit.children)) return result;
+    const B = SPEC.batching;
+    for (let i = 0; i < biscuit.children.length; i++) {
+      const grp = biscuit.children[i];
+      if (!grp || !grp.isGroup || !Array.isArray(grp.children)) continue;
+      if (grp.userData && (grp.userData.v52yaw || grp.userData.ph != null || grp.userData.bob || grp.userData.anim || grp.userData.fxJitter)) continue;
+      const gn = String(grp.name || "").toLowerCase();
+      if (gn.indexOf("pe-phase1c-") === 0 || gn === "pe-contact") continue;
+      const eligible = [];
+      for (let j = 0; j < grp.children.length; j++) {
+        const m = grp.children[j];
+        if (!m || !m.isMesh || !m.visible) continue;
+        if (m.isInstancedMesh || m.isSkinnedMesh || m.isSprite || m.isLine || m.isPoints) continue;
+        if (m.userData && (m.userData.part || m.userData.flag || m.userData.ph != null || m.userData.bob || m.userData.anim || m.userData.fxJitter || m.userData.v52yaw)) continue;
+        const mn = String(m.name || "").toLowerCase();
+        if (mn.indexOf("pe-phase1c-") === 0 || mn === "pe-contact") continue;
+        if (!isStaticLambertMaterial(m.material, m.geometry, B)) continue;
+        if (!m.matrix) continue;
+        eligible.push(m);
+      }
+      if (eligible.length < 2) continue;
+      const merger = createColorMerger(THREE, false);
+      const merged = [];
+      for (let j = 0; j < eligible.length; j++) {
+        const m = eligible[j];
+        if (typeof m.updateMatrix === "function") m.updateMatrix();
+        if (merger.appendWorldMesh(m, m.matrix)) merged.push(m);
+      }
+      if (merged.length < 2 || merger.getVertexCount() === 0) continue;
+      const batchMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const batchName = "pe-phase1c-biscuit-batch-" + result.batchMeshes;
+      const batchMesh = merger.build(batchName, batchMat);
+      batchMesh.castShadow = false;
+      batchMesh.receiveShadow = true;
+      batchMesh.userData.mergedCount = merged.length;
+      if (typeof grp.add === "function") grp.add(batchMesh);
+      else grp.children.push(batchMesh);
+      for (let j = 0; j < merged.length; j++) {
+        const m = merged[j];
+        m.visible = false;
+        if (typeof grp.remove === "function") grp.remove(m);
+        disposeMeshResources(m, disposeStats, disposedMatSet);
+      }
+      result.mergedCount += merged.length;
+      result.batchMeshes++;
+      result.vertexCount += merger.getVertexCount();
+    }
+    return result;
+  }
+
   // Strictly allowlisted batching: merges static MeshLambertMaterial meshes from real live allowlisted
-  // groups & top-level v52-post / v52-rail meshes into pe-phase1c-static-batch.
+  // groups, top-level v52-post / v52-rail meshes, and direct static v34-moat children into
+  // pe-phase1c-static-batch, plus local-space rigid subgroups inside v34-biscuit.
   function batchStaticCourtyardMeshes(THREE, scene) {
     if (!scene || scene.getObjectByName("pe-phase1c-static-batch")) return 0;
     const PE = root && root.PrincessExplorer;
@@ -786,43 +917,199 @@
       }
     }
 
-    if (candidates.length < 4) return 0;
-
-    const merger = createColorMerger(THREE, false);
-    const merged = [];
-    const groupCounts = {};
-    for (let i = 0; i < candidates.length; i++) {
-      const m = candidates[i];
-      if (merger.appendWorldMesh(m, m.matrixWorld)) {
-        merged.push(m);
-        const key = m.name || (m.parent && m.parent.name) || "pe-courtyard-static";
-        groupCounts[key] = (groupCounts[key] || 0) + 1;
+    // Direct static mesh children of v34-moat only (never animated child Groups).
+    const moatGrp = typeof scene.getObjectByName === "function" ? scene.getObjectByName("v34-moat") : null;
+    if (moatGrp && Array.isArray(moatGrp.children)) {
+      for (let mi = 0; mi < moatGrp.children.length; mi++) {
+        if (candidates.length >= B.maxBatchedMeshes) break;
+        const mc = moatGrp.children[mi];
+        if (seen.has(mc)) continue;
+        if (isMoatDirectStaticMesh(mc, moatGrp, princess, B, tmpPos)) {
+          seen.add(mc);
+          candidates.push(mc);
+        }
       }
     }
-    if (merged.length < 4 || merger.getVertexCount() === 0) return 0;
 
-    const batchMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const batchMesh = merger.build("pe-phase1c-static-batch", batchMat);
-    const stats = {
-      mergedCount: merged.length,
-      drawDelta: -(merged.length - 1),
-      vertexCount: merger.getVertexCount(),
-      groups: groupCounts
-    };
-    batchMesh.userData.mergedCount = stats.mergedCount;
-    batchMesh.userData.batchStats = stats;
-    api.lastBatchStats = stats;
-    if (root) root.__pePr2BatchStats = stats;
-    protectVisibility(batchMesh);
-    scene.add(batchMesh);
+    const disposeStats = { disposedGeometries: 0, disposedMaterials: 0, skippedSharedMaterials: 0 };
+    const disposedMatSet = new Set();
+    const corgiRes = batchCorgiRigidParts(THREE, scene, disposeStats, disposedMatSet);
 
-    for (let i = 0; i < merged.length; i++) {
-      const m = merged[i];
-      m.visible = false;
-      if (m.parent && typeof m.parent.remove === "function") m.parent.remove(m);
-      if (m.geometry && typeof m.geometry.dispose === "function") m.geometry.dispose();
+    if (candidates.length < 4 && corgiRes.mergedCount === 0) return 0;
+
+    const merged = [];
+    const groupCounts = {};
+    let moatMergedCount = 0;
+    let merger = null;
+    if (candidates.length >= 4) {
+      merger = createColorMerger(THREE, false);
+      for (let i = 0; i < candidates.length; i++) {
+        const m = candidates[i];
+        if (merger.appendWorldMesh(m, m.matrixWorld)) {
+          merged.push(m);
+          const isMoatDirect = moatGrp && m.parent === moatGrp;
+          if (isMoatDirect) moatMergedCount++;
+          const key = m.name || (m.parent && m.parent.name) || "pe-courtyard-static";
+          groupCounts[key] = (groupCounts[key] || 0) + 1;
+        }
+      }
     }
-    return merged.length;
+    if (merged.length < 4 && corgiRes.mergedCount === 0) return 0;
+
+    if (merged.length >= 4 && merger && merger.getVertexCount() > 0) {
+      const batchMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const batchMesh = merger.build("pe-phase1c-static-batch", batchMat);
+      protectVisibility(batchMesh);
+      scene.add(batchMesh);
+      for (let i = 0; i < merged.length; i++) {
+        const m = merged[i];
+        m.visible = false;
+        if (m.parent && typeof m.parent.remove === "function") m.parent.remove(m);
+        disposeMeshResources(m, disposeStats, disposedMatSet);
+      }
+      if (corgiRes.mergedCount > 0) groupCounts["v34-biscuit-rigid"] = corgiRes.mergedCount;
+      const worldDrawDelta = -(merged.length - 1);
+      const biscuitDrawDelta = -Math.max(0, corgiRes.mergedCount - corgiRes.batchMeshes);
+      const stats = {
+        mergedCount: merged.length,
+        moatMergedCount: moatMergedCount,
+        biscuitMergedCount: corgiRes.mergedCount,
+        biscuitBatchCount: corgiRes.batchMeshes,
+        totalMergedCount: merged.length + corgiRes.mergedCount,
+        worldDrawDelta: worldDrawDelta,
+        biscuitDrawDelta: biscuitDrawDelta,
+        drawDelta: worldDrawDelta + biscuitDrawDelta,
+        vertexCount: merger.getVertexCount() + corgiRes.vertexCount,
+        disposedGeometries: disposeStats.disposedGeometries,
+        disposedMaterials: disposeStats.disposedMaterials,
+        skippedSharedMaterials: disposeStats.skippedSharedMaterials,
+        groups: groupCounts
+      };
+      batchMesh.userData.mergedCount = stats.mergedCount;
+      batchMesh.userData.batchStats = stats;
+      api.lastBatchStats = stats;
+      if (root) root.__pePr2BatchStats = stats;
+      return merged.length + corgiRes.mergedCount;
+    }
+
+    if (corgiRes.mergedCount > 0) {
+      groupCounts["v34-biscuit-rigid"] = corgiRes.mergedCount;
+      const biscuitDrawDelta = -Math.max(0, corgiRes.mergedCount - corgiRes.batchMeshes);
+      const stats = {
+        mergedCount: 0,
+        moatMergedCount: 0,
+        biscuitMergedCount: corgiRes.mergedCount,
+        biscuitBatchCount: corgiRes.batchMeshes,
+        totalMergedCount: corgiRes.mergedCount,
+        worldDrawDelta: 0,
+        biscuitDrawDelta: biscuitDrawDelta,
+        drawDelta: biscuitDrawDelta,
+        vertexCount: corgiRes.vertexCount,
+        disposedGeometries: disposeStats.disposedGeometries,
+        disposedMaterials: disposeStats.disposedMaterials,
+        skippedSharedMaterials: disposeStats.skippedSharedMaterials,
+        groups: groupCounts
+      };
+      api.lastBatchStats = stats;
+      if (root) root.__pePr2BatchStats = stats;
+      return corgiRes.mergedCount;
+    }
+    return 0;
+  }
+
+  // JOH-112 self-fix: the Moat Swan Boats dock (care-swans) is built from ~47 small
+  // unbatched meshes and only exists once swans are owned, so the swan-exit landing
+  // (right beside the dock) sat at ~453 draws. Merge the static dock meshes into one
+  // vertex-coloured mesh on care-swans, and the parked boat's rigid Lambert / Phong
+  // parts into one mesh each on care-swan-boat (the boat group keeps its bob/sway).
+  // Wake, ripple, mapped/transparent/DoubleSide meshes and meshes with children stay.
+  function batchSwanDock(THREE, scene) {
+    if (!THREE || !scene || typeof scene.getObjectByName !== "function") return 0;
+    const g = scene.getObjectByName("care-swans");
+    if (!g || g.userData.peJoh112SwanBatch) return 0;
+    const boat = typeof g.getObjectByName === "function" ? g.getObjectByName("care-swan-boat") : null;
+    function chainVisible(o) { let p = o; while (p) { if (!p.visible) return false; p = p.parent; } return true; }
+    function eligible(m, allowPhong) {
+      if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !chainVisible(m)) return false;
+      if (m.children && m.children.length) return false;
+      const mat = m.material;
+      if (!mat || Array.isArray(mat)) return false;
+      if (!(mat.type === "MeshLambertMaterial" || (allowPhong && mat.type === "MeshPhongMaterial"))) return false;
+      if (mat.map || mat.transparent || mat.alphaTest || mat.side === 2 || !mat.color) return false;
+      const n = String(m.name || "");
+      if (n === "care-swan-wake" || n === "care-swan-ripple") return false;
+      return !!(m.geometry && m.geometry.attributes && m.geometry.attributes.position);
+    }
+    function mergeInto(parent, meshes, name, MaterialCtor) {
+      if (!parent || meshes.length < 2) return 0;
+      parent.updateWorldMatrix(true, true);
+      const inv = new THREE.Matrix4().copy(parent.matrixWorld).invert();
+      const pos = [], nor = [], col = [];
+      const c = new THREE.Color();
+      const nm = new THREE.Matrix3();
+      const v = new THREE.Vector3();
+      for (let k = 0; k < meshes.length; k++) {
+        const m = meshes[k];
+        const local = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+        nm.getNormalMatrix(local);
+        const gg = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        if (!gg.attributes.normal) gg.computeVertexNormals();
+        c.copy(m.material.color);
+        for (let i = 0; i < gg.attributes.position.count; i++) {
+          v.fromBufferAttribute(gg.attributes.position, i).applyMatrix4(local);
+          pos.push(v.x, v.y, v.z);
+          v.fromBufferAttribute(gg.attributes.normal, i).applyMatrix3(nm).normalize();
+          nor.push(v.x, v.y, v.z);
+          col.push(c.r, c.g, c.b);
+        }
+        gg.dispose();
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, new MaterialCtor({ vertexColors: true }));
+      mesh.name = name;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      mesh.userData.mergedCount = meshes.length;
+      parent.add(mesh);
+      for (let k = 0; k < meshes.length; k++) meshes[k].visible = false;
+      return meshes.length;
+    }
+    const dock = [], boatL = [], boatP = [];
+    g.traverse(function (o) {
+      if (!o.isMesh) return;
+      let inBoat = false;
+      for (let q = o; q && q !== g; q = q.parent) { if (q === boat) inBoat = true; }
+      if (inBoat) {
+        if (eligible(o, true)) (o.material.type === "MeshPhongMaterial" ? boatP : boatL).push(o);
+      } else if (o.parent === g || (o.parent && o.parent.parent === g)) {
+        if (eligible(o, false)) dock.push(o);
+      }
+    });
+    let merged = 0;
+    merged += mergeInto(g, dock, "pe-joh112-swandock-batch", THREE.MeshLambertMaterial);
+    if (boat) {
+      merged += mergeInto(boat, boatL, "pe-joh112-swanboat-batch", THREE.MeshLambertMaterial);
+      merged += mergeInto(boat, boatP, "pe-joh112-swanboat-phong-batch", THREE.MeshPhongMaterial);
+    }
+    g.userData.peJoh112SwanBatch = 1;
+    return merged;
+  }
+
+  function syncHomeBatch(scene, THREE) {
+    if (!scene) return null;
+    const indoors = isPlayerInCastle();
+    let batch = typeof scene.getObjectByName === "function" ? scene.getObjectByName("pe-phase1c-static-batch") : null;
+    if (!batch && !indoors && THREE) {
+      batchStaticCourtyardMeshes(THREE, scene);
+      batch = typeof scene.getObjectByName === "function" ? scene.getObjectByName("pe-phase1c-static-batch") : null;
+    }
+    if (batch) batch.visible = !indoors;
+    if (!indoors) batchSwanDock(THREE || (typeof PrincessExplorer !== "undefined" && PrincessExplorer.gfx43 && PrincessExplorer.gfx43.THREE), scene);
+    return batch;
   }
 
   function expandShadowFrustum(scene) {
@@ -957,6 +1244,7 @@
     disposeAndRemoveChildren,
     tagCourtyardStaticGroup,
     batchStaticCourtyardMeshes,
+    syncHomeBatch,
     lastBatchStats: null,
     upgradeRuntime,
     buildKeepGroup,

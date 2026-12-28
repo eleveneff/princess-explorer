@@ -386,8 +386,167 @@ assert.equal(fakeBacking.visible, false, "backing panel must hide when portculli
 assert.equal(upgrade.syncPortcullisBacking(fakeBacking, { visible: false, position: { y: gatehouse.portcullisClosedY } }), false);
 assert.equal(fakeBacking.visible, false, "backing panel must hide when portcullis is hidden");
 
+// 16. Stage 2 Cleanup: v52-sign-pivot subtree & userData.v52yaw ancestor stay strictly unbatched
+const signPivotChild = makeStaticMesh("sign-board", null, false, "#ffd447");
+const signPivotGrp = makeGroup("v52-sign-pivot", [signPivotChild]);
+const yawParent = makeGroup("custom-sign-wrap", [makeStaticMesh("sign-post", null, false, "#8b5a2b")]);
+yawParent.userData = { v52yaw: 1 };
+const yawMesh = makeStaticMesh("direct-yaw-mesh", null, false, "#cc8855");
+yawMesh.userData.v52yaw = 1;
+const v52WrapSceneChildren = [signPivotGrp, yawParent, yawMesh];
+const v52TestScene = {
+  children: v52WrapSceneChildren,
+  updateMatrixWorld() {},
+  add(c) { c.parent = this; v52WrapSceneChildren.push(c); },
+  remove(c) { const idx = v52WrapSceneChildren.indexOf(c); if (idx >= 0) v52WrapSceneChildren.splice(idx, 1); },
+  getObjectByName(n) { return v52WrapSceneChildren.find((c) => c.name === n) || null; }
+};
+// Wrap inside an allowlisted parent so visitNode actually evaluates them
+const wrapAllow = makeGroup("pe-courtyard-static", [signPivotGrp, yawParent, yawMesh]);
+for (let i = 0; i < 4; i++) wrapAllow.add(makeStaticMesh("ok-prop-" + i, wrapAllow, false, "#efe1ce"));
+v52WrapSceneChildren.length = 0;
+v52WrapSceneChildren.push(wrapAllow);
+const v52Merged = upgrade.batchStaticCourtyardMeshes(MockTHREE, v52TestScene);
+assert.equal(v52Merged, 4, `only 4 non-sign/non-yaw meshes should batch, got ${v52Merged}`);
+assert.equal(signPivotGrp.children.length, 1, "v52-sign-pivot child must stay unbatched");
+assert.equal(yawParent.children.length, 1, "userData.v52yaw ancestor child must stay unbatched");
+assert.equal(wrapAllow.children.includes(yawMesh), true, "userData.v52yaw mesh must stay unbatched");
+
+// 17. Stage 2 Cleanup: Extended v34-moat direct static + v34-biscuit rigid subgroup batching + clean disposal + stats
+function makeTrackedMesh(name, parent, withColor, opts = {}) {
+  const geo = new MockGeo(withColor);
+  geo.disposeCount = 0;
+  geo.dispose = function () { geo.disposeCount++; };
+  const mat = {
+    type: opts.matType || "MeshLambertMaterial",
+    color: opts.color || "#cc8855",
+    vertexColors: !!withColor,
+    transparent: !!opts.transparent,
+    map: opts.map || null,
+    userData: opts.shared ? { shared: true } : {},
+    disposeCount: 0,
+    dispose() { mat.disposeCount++; }
+  };
+  const m = new MockTHREE.Mesh(geo, mat);
+  m.name = name;
+  m.parent = parent;
+  m.matrix = {};
+  m.matrixWorld = {};
+  m.updateMatrix = () => {};
+  m.getWorldPosition = (out) => out.set(2, 0, 2);
+  if (opts.userData) Object.assign(m.userData, opts.userData);
+  return m;
+}
+const extChildren = [];
+const extScene = {
+  children: extChildren,
+  updateMatrixWorld() {},
+  add(c) { c.parent = this; extChildren.push(c); },
+  remove(c) { const idx = extChildren.indexOf(c); if (idx >= 0) extChildren.splice(idx, 1); },
+  getObjectByName(n) { return extChildren.find((c) => c.name === n) || null; }
+};
+const trackedSources = [];
+const postShared = makeTrackedMesh("v52-post", extScene, true, { shared: true });
+const postLocal = makeTrackedMesh("v52-post", extScene, true);
+const railLocal = makeTrackedMesh("v52-rail", extScene, true);
+extScene.add(postShared);
+extScene.add(postLocal);
+extScene.add(railLocal);
+trackedSources.push(postShared, postLocal, railLocal);
+
+const extMoat = makeGroup("v34-moat", []);
+const moatDirectNames = ["", "", "", "", "v34-courtyard-fountain", "v34-courtyard-fountain"];
+const moatStaticTracked = moatDirectNames.map((nm, i) => {
+  const m = makeTrackedMesh(nm, extMoat, i >= 4, { color: i % 2 ? "#f6e6c6" : "#7fd3f0" });
+  extMoat.add(m);
+  trackedSources.push(m);
+  return m;
+});
+// Excluded direct & nested nodes inside v34-moat
+extMoat.add(makeTrackedMesh("moat-water", extMoat, false, { matType: "MeshPhongMaterial", transparent: true }));
+extMoat.add(makeTrackedMesh("moat-ripple", extMoat, false, { matType: "MeshBasicMaterial", map: {}, transparent: true }));
+extMoat.add(makeTrackedMesh("v34-fountain-drop", extMoat, false, { userData: { ph: 0.5 } }));
+const unnamedSwanGrp = makeGroup("", [makeTrackedMesh("", null, false)]);
+const unnamedLilyGrp = makeGroup("", [makeTrackedMesh("", null, false)]);
+unnamedLilyGrp.userData = { ph: 1.2 };
+extMoat.add(unnamedSwanGrp);
+extMoat.add(unnamedLilyGrp);
+extScene.add(extMoat);
+
+// v34-biscuit rig matching chars.js fillCorgi (body: 5 meshes, head: 10 meshes + 1 muzzle w/ userData.part, 2 direct leg meshes)
+const extBiscuit = makeGroup("v34-biscuit", []);
+const bBody = makeGroup("", []);
+for (let i = 0; i < 5; i++) {
+  const m = makeTrackedMesh("", bBody, false, { color: i % 2 ? "#fff8ef" : "#e98e35" });
+  bBody.add(m);
+  trackedSources.push(m);
+}
+const bHead = makeGroup("", []);
+for (let i = 0; i < 10; i++) {
+  const m = makeTrackedMesh("", bHead, false, { color: i % 2 ? "#e98e35" : "#fff8ef" });
+  bHead.add(m);
+  trackedSources.push(m);
+}
+const bMuzzle = makeTrackedMesh("", bHead, false, { color: "#fff8ef", userData: { part: "muzzle" } });
+bHead.add(bMuzzle);
+const bLeg0 = makeTrackedMesh("", extBiscuit, false, { color: "#e98e35" });
+const bLeg1 = makeTrackedMesh("", extBiscuit, false, { color: "#e98e35" });
+extBiscuit.add(bBody);
+extBiscuit.add(bHead);
+extBiscuit.add(bLeg0);
+extBiscuit.add(bLeg1);
+extScene.add(extBiscuit);
+
+// Also add 1 pe-courtyard-static mesh so world count = 3 + 6 + 1 = 10
+const extCourt = makeGroup("pe-courtyard-static", []);
+const courtM = makeTrackedMesh("", extCourt, false, { color: "#efe1ce" });
+extCourt.add(courtM);
+extScene.add(extCourt);
+trackedSources.push(courtM);
+
+const extTotal = upgrade.batchStaticCourtyardMeshes(MockTHREE, extScene);
+const extStats = sandbox.__pePr2BatchStats;
+assert.ok(extStats && upgrade.lastBatchStats === extStats, "window.__pePr2BatchStats and api.lastBatchStats must be populated");
+assert.equal(extStats.mergedCount, 10, `expected 10 world-space merged meshes, got ${extStats.mergedCount}`);
+assert.equal(extStats.moatMergedCount, 6, `expected 6 direct static v34-moat meshes merged, got ${extStats.moatMergedCount}`);
+assert.equal(extStats.biscuitMergedCount, 15, `expected 15 v34-biscuit rigid meshes merged (5 body + 10 head), got ${extStats.biscuitMergedCount}`);
+assert.equal(extStats.biscuitBatchCount, 2, "expected 2 local rigid corgi batch meshes (body & head)");
+assert.equal(extTotal, 25, "total merged count must be 10 world + 15 corgi = 25");
+assert.equal(extStats.worldDrawDelta, -9);
+assert.equal(extStats.biscuitDrawDelta, -13);
+assert.equal(extStats.drawDelta, -22);
+// Excluded moat & corgi nodes untouched
+assert.equal(unnamedSwanGrp.children.length, 1, "unnamed swan Group inside v34-moat must stay untouched");
+assert.equal(unnamedLilyGrp.children.length, 1, "unnamed bobbing lily Group inside v34-moat must stay untouched");
+assert.equal(bHead.children.includes(bMuzzle), true, "muzzle with userData.part must stay untouched");
+assert.equal(extBiscuit.children.includes(bLeg0) && extBiscuit.children.includes(bLeg1), true, "direct biscuit legs must stay untouched");
+// Verify disposal counts
+assert.equal(postShared.material.disposeCount, 0, "userData.shared material must NOT be disposed");
+assert.equal(postShared.geometry.disposeCount, 1, "merged shared-material mesh geometry MUST be disposed");
+assert.equal(postLocal.material.disposeCount, 1, "merged v52-post non-shared material MUST be disposed");
+assert.equal(railLocal.material.disposeCount, 1, "merged v52-rail non-shared material MUST be disposed");
+assert.equal(extStats.disposedGeometries, 25, "all 25 merged geometries must be disposed");
+assert.equal(extStats.disposedMaterials, 24, "all 24 non-shared merged materials must be disposed");
+assert.equal(extStats.skippedSharedMaterials, 1, "1 shared material must be skipped from disposal");
+// Verify local corgi batch meshes exist inside body/head
+assert.equal(bBody.children.length, 1, "corgi body should contain 1 merged batch mesh");
+assert.equal(bBody.children[0].name, "pe-phase1c-biscuit-batch-0");
+assert.equal(bHead.children.length, 2, "corgi head should contain 1 merged batch mesh + muzzle");
+
+// 18. Stage 2 Cleanup: pe-phase1c-static-batch stays hidden whenever inCastle is true
+let castleFlag = false;
+const testBatchMesh = { name: "pe-phase1c-static-batch", visible: true };
+upgrade.protectVisibility(testBatchMesh, () => castleFlag);
+assert.equal(testBatchMesh.visible, true, "static batch must be visible outdoors");
+castleFlag = true;
+testBatchMesh.visible = !castleFlag;
+assert.equal(testBatchMesh.visible, false, "static batch must stay hidden whenever inCastle is true");
+castleFlag = false;
+assert.equal(testBatchMesh.visible, true, "static batch must reappear when exiting castle");
+assert.ok(/if\s*\(\s*staticBatch\s*\)\s*staticBatch\.visible\s*=\s*!isPlayerInCastle\(\)/.test(castleSrc), "rAF tick must sync staticBatch.visible = !isPlayerInCastle()");
+
 console.log(
-  `PASS pe-phase1c-castle r5 + PR 2 (merged=${mergedActual}, delta=-${mergedActual - 1} draws): keep=${keep.finialTopY}u, showShell guard ok, markers jump<=0.02u/frame, ` +
+  `PASS pe-phase1c-castle r5 + PR 2 + Stage 2 (merged=${mergedActual}, extWorld=${extStats.mergedCount}[moat=${extStats.moatMergedCount}]+corgi=${extStats.biscuitMergedCount}, extDelta=${extStats.drawDelta}, disp=${extStats.disposedGeometries}g/${extStats.disposedMaterials}m/${extStats.skippedSharedMaterials}shared): keep=${keep.finialTopY}u, showShell guard ok, markers jump<=0.02u/frame, ` +
   `gatehouse=${gatehouse.totalWidth}x${gatehouse.totalHeight}u (backing ${gatehouse.backingWidth}x${gatehouse.backingHeight}u @ z=${gatehouse.backingZ}, merlonTop ${merlonTop.toFixed(2)} < spireBase ${gatehouse.spireBaseY}), ` +
   `side lancets ok, non-shared disposal ok, draws ${drawBudget.baselineDecorativeDraws}->${drawBudget.upgradedDecorativeDraws} (${drawBudget.deltaDraws}), ` +
   `projected home=${drawBudget.projectedHomeDraws}/return=${drawBudget.projectedCastleReturnDraws} (<=385), precheck wired, 0 WebGPU, v54 locked`

@@ -334,6 +334,32 @@
     });
   }
 
+  function restoreAtmosphere() {
+    if (PE.renderer && PE.renderer.shadowMap && prevShadow != null) {
+      PE.renderer.shadowMap.enabled = prevShadow;
+      prevShadow = null;
+    }
+    if (prevFog !== undefined && prevFog !== null && PE.scene) {
+      PE.scene.fog = prevFog;
+      prevFog = null;
+    }
+    if (prevBg != null && PE.scene) {
+      PE.scene.background = prevBg;
+      prevBg = null;
+    }
+    if (PE.renderer && PE.renderer.setClearColor && prevClearColor) {
+      PE.renderer.setClearColor(prevClearColor, prevClearAlpha);
+      prevClearColor = null;
+    }
+  }
+
+  function syncHomeAfterReturn() {
+    if (PE.fixes && PE.fixes.prepHome) PE.fixes.prepHome();
+    if (typeof window !== "undefined" && window.PECastleUpgrade && typeof window.PECastleUpgrade.syncHomeBatch === "function") {
+      window.PECastleUpgrade.syncHomeBatch(PE.scene, (PE.gfx43 && PE.gfx43.THREE) || THREE);
+    }
+  }
+
   function restoreHome() {
     if (!parked) return;
     const gateNames = new Set(["v34-gatehouse", "v55-home-gate", "v55-gate-ring", "v57-home-gate"]);
@@ -1887,6 +1913,8 @@
       restoreHome();
       const d = dock();
       if (PE.princess) PE.princess.position.set(d.x, 0.1, d.z);
+      restoreAtmosphere();
+      syncHomeAfterReturn();
     }
   }
 
@@ -2391,19 +2419,8 @@
 
     }
 
-    if (PE.renderer && PE.renderer.shadowMap && prevShadow != null) {
-      PE.renderer.shadowMap.enabled = prevShadow;
-      prevShadow = null;
-    }
-    if (prevFog !== undefined && prevFog !== null) {
-      PE.scene.fog = prevFog;
-      prevFog = null;
-    }
-    if (prevBg != null) PE.scene.background = prevBg;
-    if (PE.renderer && PE.renderer.setClearColor && prevClearColor) {
-      PE.renderer.setClearColor(prevClearColor, prevClearAlpha);
-      prevClearColor = null;
-    }
+    restoreAtmosphere();
+    syncHomeAfterReturn();
 
     if (PE.renderer && PE.camera) {
       const hiddenFlags = [];
@@ -2513,6 +2530,8 @@
           restoreHome();
           const d = dock();
           if (PE.princess) PE.princess.position.set(d.x, 0.1, d.z);
+          restoreAtmosphere();
+          syncHomeAfterReturn();
         }
       } else if (w55 === "home" && w56 === "home" && w57 === "home") {
         restoreHome();

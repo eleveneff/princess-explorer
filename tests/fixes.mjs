@@ -276,6 +276,18 @@ for (const name of ["frostmere", "cove", "blossomvale"]) {
     return { ok: api.enter(), world: api.world() };
   }, name);
   await new Promise((r) => setTimeout(r, 1500));
+  // Kingdom fades finish on animation frames. The suite stubs requestAnimationFrame,
+  // so a real-time wait alone can leave the previous kingdom's exit placement pending.
+  // Pump until this kingdom is the active world before the cove test sets (0, 0, -6).
+  await page.evaluate(async (name) => {
+    const PE = window.PrincessExplorer;
+    const api = name === 'frostmere' ? PE.v55 : name === 'cove' ? PE.v56 : PE.v57;
+    for (let i = 0; i < 16; i++) {
+      window.__pump(6, 40);
+      await new Promise((r) => setTimeout(r, 250));
+      if (api.world() === name && i > 3) break;
+    }
+  }, name);
   const trip = await page.evaluate((name) => {
     const PE = window.PrincessExplorer;
     const api = name === "frostmere" ? PE.v55 : name === "cove" ? PE.v56 : PE.v57;
@@ -305,7 +317,8 @@ for (const name of ["frostmere", "cove", "blossomvale"]) {
     return { calls: PE.renderer.info.render.calls, exit: !!(exit && exit.classList.contains("show")) };
   });
   check(name + " stays under 400 draws", budget.calls <= 400, String(budget.calls));
-  check(name + " shows Exit to Fountain while walking there", budget.exit);
+  // JOH-113: Exit to Fountain is hidden inside Frostmere, Coral Cove, and Blossomvale; players leave by the return gate.
+  check(name + " hides Exit to Fountain while walking there (return gate is the way home)", budget.exit === false, String(budget.exit));
   await page.evaluate((name) => {
     const PE = window.PrincessExplorer;
     const api = name === "frostmere" ? PE.v55 : name === "cove" ? PE.v56 : PE.v57;

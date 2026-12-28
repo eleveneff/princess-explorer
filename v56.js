@@ -1223,6 +1223,7 @@
           });
         });
       }
+      hookGate();
       adoptObstacles();
       if (savedFog === undefined && PE.scene) {
         savedFog = PE.scene.fog && PE.scene.fog.clone ? PE.scene.fog.clone() : (PE.scene.fog || null);
@@ -1576,7 +1577,7 @@
       "#v56-card.show,#v56-lesson.show,#v56-log.show{display:block}",
       "#v56-log h2,#v56-card h2,#v56-lesson h2{margin:0 0 6px;font-size:26px}",
       "#v56-log p,#v56-card p,#v56-lesson p{margin:4px 0}",
-      "#v56-card button,#v56-lesson button,#v56-log button{display:block;width:100%;margin:5px 0;min-height:46px;border:3px solid #1f6f8a;background:#fff;border-radius:12px;font:700 18px Trebuchet MS,sans-serif;color:#14344a}",
+      "#v56-card button,#v56-lesson button,#v56-log button{display:block;width:100%;margin:5px 0;min-height:48px;border:3px solid #1f6f8a;background:#fff;border-radius:12px;font:700 18px Trebuchet MS,sans-serif;color:#14344a}",
       "#v56-map{position:fixed;inset:0;z-index:40;background:rgba(20,50,70,.35);display:none;align-items:center;justify-content:center}",
       "#v56-map canvas{touch-action:none}",
       "#v56-map.show{display:flex}",
@@ -1893,9 +1894,13 @@
     if (hint && label && (mode === "cove" || nearDock())) hint.textContent = label;
     const exit = document.getElementById("castle-exit-btn");
     if (exit) {
-      if (mode === "cove") exit.classList.add("show");
-      else if (exit.dataset.v56on === "1") exit.classList.remove("show");
-      if (mode === "cove") exit.dataset.v56on = "1";
+      if (mode === "cove") {
+        exit.classList.remove("show");
+        exit.dataset.v56on = "";
+      } else if (exit.dataset.v56on === "1") {
+        exit.classList.remove("show");
+        exit.dataset.v56on = "";
+      }
     }
     const bar = document.getElementById("prompt");
     if (mode === "cove" && !interior && PE.princess) {
@@ -1908,7 +1913,28 @@
     updateCompass();
   }
 
+  function hookGate() {
+    const gate = PE.gate;
+    if (!gate) return;
+    if (typeof gate.collide === "function" && !gate._v56collide) {
+      const prevCollide = gate.collide.bind(gate);
+      gate.collide = function (pos, prevX, prevZ) {
+        if (mode === "cove") return;
+        return prevCollide(pos, prevX, prevZ);
+      };
+      gate._v56collide = 1;
+    }
+    if (typeof gate.liftAt === "function" && !gate._v56lift) {
+      const prevLift = gate.liftAt.bind(gate);
+      gate.liftAt = function (x, z) {
+        if (mode === "cove") return 0;
+        return prevLift(x, z);
+      };
+      gate._v56lift = 1;
+    }
+  }
   css();
+  hookGate();
   hookRender();
   window.addEventListener("keydown", (ev) => {
     if (ev.key !== "e" && ev.key !== "E") return;
