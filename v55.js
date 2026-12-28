@@ -690,6 +690,28 @@
     next.position.y = 0.2;
     next.name = "v55-next";
     root.add(next);
+    const FROST_PC_SPOTS = [
+      { id: "fm_snowflake", x: 0, z: -44 },
+      { id: "fm_penguin", x: -8, z: -28 },
+      { id: "fm_aurora", x: 18, z: -8 }
+    ];
+    if (THREE.InstancedMesh && THREE.OctahedronGeometry) {
+      const pcGeo = new THREE.OctahedronGeometry(0.32, 0);
+      const pcMat = new THREE.MeshBasicMaterial({ color: "#ffe680" });
+      const pcMarks = new THREE.InstancedMesh(pcGeo, pcMat, FROST_PC_SPOTS.length);
+      pcMarks.name = "v55-postcard-markers";
+      pcMarks.userData.spots = FROST_PC_SPOTS;
+      const pmDummy = new THREE.Object3D();
+      FROST_PC_SPOTS.forEach((sp, i) => {
+        pmDummy.position.set(sp.x, snowH(sp.x, sp.z) + 1.35, sp.z);
+        pmDummy.scale.set(1, 1, 1);
+        pmDummy.updateMatrix();
+        pcMarks.setMatrixAt(i, pmDummy.matrix);
+      });
+      pcMarks.instanceMatrix.needsUpdate = true;
+      pcMarks.frustumCulled = false;
+      root.add(pcMarks);
+    }
     root.userData.sky = sky;
     for (let i = 0; i < 4; i++) {
       col(15.8, -9.3 + i * 0.75, 0.48, "wall");
@@ -1771,9 +1793,30 @@
       const v = bag();
       if (v && v.world === "frostmere") v.pos = { x: p.x, y: p.y, z: p.z };
       if (!interior) {
-        if (Math.hypot(p.x, p.z + 42) < 9.5) collectPostcard("fm_snowflake");
+        if (Math.hypot(p.x, p.z + 44) < 5.0) collectPostcard("fm_snowflake");
         if (Math.hypot(p.x + 8, p.z + 28) < 6.5) collectPostcard("fm_penguin");
         if (Math.hypot(p.x - 18, p.z + 8) < 6.5) collectPostcard("fm_aurora");
+        const pcMarks = world && world.getObjectByName("v55-postcard-markers");
+        if (pcMarks && pcMarks.userData && pcMarks.userData.spots) {
+          const pcApi = window.PrincessExplorer && window.PrincessExplorer.postcards;
+          const t = motionPaused() ? 0 : (typeof performance !== "undefined" ? performance.now() : Date.now()) * 0.003;
+          const dmy = new THREE.Object3D();
+          pcMarks.userData.spots.forEach((sp, i) => {
+            const got = !!(pcApi && typeof pcApi.has === "function" && pcApi.has(sp.id));
+            if (got) {
+              dmy.position.set(sp.x, -40, sp.z);
+              dmy.scale.set(0.001, 0.001, 0.001);
+              dmy.rotation.set(0, 0, 0);
+            } else {
+              dmy.position.set(sp.x, snowH(sp.x, sp.z) + 1.35 + Math.sin(t + i * 1.7) * 0.14, sp.z);
+              dmy.scale.set(1, 1, 1);
+              dmy.rotation.set(0, t * 0.8 + i, 0);
+            }
+            dmy.updateMatrix();
+            pcMarks.setMatrixAt(i, dmy.matrix);
+          });
+          pcMarks.instanceMatrix.needsUpdate = true;
+        }
       }
       fadePines();
       bobHerds(world);
@@ -2698,7 +2741,11 @@
       frameCam();
       if (PE.renderer && PE.renderer._v54raw) PE.renderer._v54raw(PE.scene, PE.camera);
     },
-    release: () => { camLock = null; if (PE.v54.release) PE.v54.release(); },
+    release: () => {
+      camLock = null;
+      if (PE.v54.release) PE.v54.release();
+      if (mode === "frostmere") frameCam();
+    },
     dispose: () => {
       if (world) {
         const sky = world.userData && world.userData.sky;

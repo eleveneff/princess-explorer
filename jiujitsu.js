@@ -3,6 +3,120 @@
    No strikes, no locks, and no match score. */
 (function () {
   const MOVES = ["Grip", "Sweep", "Pin"];
+  const _listeners = [];
+  const _ownedTex = [];
+  const _ownedInst = [];
+  const _ownedObjs = [];
+  let _prevDyn = null;
+  let _prevArena = null;
+  let _disposed = false;
+  let _onOppPickRef = null;
+  function addTracked(target, type, fn, opts) {
+    if (!target || typeof target.addEventListener !== "function") return;
+    target.addEventListener(type, fn, opts);
+    _listeners.push([target, type, fn, opts]);
+  }
+  function clearListeners() {
+    for (let i = _listeners.length - 1; i >= 0; i--) {
+      const [target, type, fn, opts] = _listeners[i];
+      try { if (target && target.removeEventListener) target.removeEventListener(type, fn, opts); } catch (_) { /* ignore */ }
+    }
+    _listeners.length = 0;
+  }
+  function reducedMotion() {
+    try {
+      if (typeof window !== "undefined") {
+        if (window.__videoPause) return true;
+        if (window.__reduceMotion || window.__peReducedMotion) return true;
+        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+        const PE = window.PrincessExplorer;
+        const st = PE && typeof PE.state === "function" ? PE.state() : null;
+        if (st && (st.reducedMotion === true || st.reduceMotion === true)) return true;
+      }
+    } catch (_) { /* ignore media/state access errors */ }
+    return false;
+  }
+  function isMuted() {
+    try {
+      if (typeof window === "undefined") return true;
+      const PE = window.PrincessExplorer;
+      const st = PE && typeof PE.state === "function" ? PE.state() : null;
+      if (st && (st.sound === false || st.muted === true)) return true;
+      if (window.PESfx && typeof window.PESfx.muted === "function" && window.PESfx.muted()) return true;
+      if (typeof document !== "undefined") {
+        const btn = document.getElementById("sound");
+        if (btn && /off/i.test(btn.textContent || "")) return true;
+      }
+    } catch (_) { /* ignore audio state access errors */ }
+    return false;
+  }
+  function playSfx(name) {
+    if (isMuted()) return false;
+    try {
+      if (window.PESfx && typeof window.PESfx.play === "function") return !!window.PESfx.play(name);
+    } catch (_) { /* benign: autoplay or missing audio */ }
+    return false;
+  }
+  function ensurePhoneCss() {
+    if (typeof document === "undefined" || !document.head) return;
+    if (document.getElementById("v-jiu-phone-css")) return;
+    const style = document.createElement("style");
+    style.id = "v-jiu-phone-css";
+    style.textContent = "@media (max-width:560px){"
+      + "#v-jiu-bar{max-width:calc(100vw - 16px)!important;width:calc(100vw - 16px)!important;flex-wrap:wrap!important;gap:4px 10px!important;font-size:14px!important;padding:6px 10px!important;box-sizing:border-box!important}"
+      + "#v-jiu-meter{width:calc(100vw - 24px)!important;max-width:calc(100vw - 24px)!important;bottom:118px!important;padding:8px 12px 10px!important;font-size:16px!important;box-sizing:border-box!important}"
+      + "#v-jiu-recap{max-width:calc(100vw - 24px)!important;font-size:14px!important;box-sizing:border-box!important;word-break:break-word}"
+      + "#a35-hud{max-width:calc(100vw - 12px)!important;box-sizing:border-box!important}"
+      + "#a35-hud .a35-acts,#a35-hud button{flex-wrap:wrap!important;max-width:100%!important;box-sizing:border-box!important}"
+      + "#sport-pill{max-width:calc(100vw - 16px)!important;font-size:13px!important;padding:5px 10px!important;white-space:normal!important;box-sizing:border-box!important}"
+      + "}";
+    document.head.appendChild(style);
+  }
+  function disposeDyn() {
+    if (_prevDyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
+      window.PEMatch.disposeObjectGpu(_prevDyn);
+    }
+    _prevDyn = null;
+  }
+  function disposeOwned() {
+    disposeDyn();
+    while (_ownedObjs.length) {
+      const obj = _ownedObjs.pop();
+      try {
+        if (obj && window.PEMatch && window.PEMatch.disposeObjectGpu) window.PEMatch.disposeObjectGpu(obj);
+        if (obj && typeof obj.dispose === "function") obj.dispose();
+        if (obj && obj.parent && typeof obj.parent.remove === "function") obj.parent.remove(obj);
+        else if (obj && _prevArena && typeof _prevArena.remove === "function") _prevArena.remove(obj);
+      } catch (_) { /* ignore double dispose */ }
+    }
+    while (_ownedInst.length) {
+      const mesh = _ownedInst.pop();
+      try {
+        if (mesh && window.PEMatch && window.PEMatch.disposeObjectGpu) window.PEMatch.disposeObjectGpu(mesh);
+        if (mesh && typeof mesh.dispose === "function") mesh.dispose();
+        if (mesh && mesh.parent) mesh.parent.remove(mesh);
+      } catch (_) { /* ignore double dispose */ }
+    }
+    while (_ownedTex.length) {
+      const tex = _ownedTex.pop();
+      try { if (tex && typeof tex.dispose === "function") tex.dispose(); } catch (_) { /* ignore double dispose */ }
+    }
+    if (_prevArena && _prevArena.userData) {
+      _prevArena.userData.dust = null;
+      _prevArena.userData._w7bJiuDressed = false;
+    }
+    _prevArena = null;
+  }
+  function dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    disposeOwned();
+    const M = window.PEMatch;
+    if (M && _onOppPickRef && M.onOppPick === _onOppPickRef) M.onOppPick = null;
+    _onOppPickRef = null;
+    clearListeners();
+    if (window.PEJiu) window.PEJiu._vMatch = 0;
+  }
   function freshSession(name) {
     return { name: name || "Lila", step: 0, log: [], phase: "bow" };
   }
@@ -40,6 +154,7 @@
     g.strokeRect(30, 30, 196, 196);
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    _ownedTex.push(tex);
     return tex;
   }
   function dressMats(THREE, arena) {
@@ -48,6 +163,7 @@
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), new THREE.MeshLambertMaterial({ map: matTex(THREE) }));
     mat.rotation.x = -Math.PI / 2;
     mat.position.y = 0.2;
+    _ownedObjs.push(mat);
     arena.add(mat);
     const jDust = new THREE.InstancedMesh(
       new THREE.SphereGeometry(0.11, 6, 5),
@@ -56,12 +172,17 @@
     );
     jDust.name = "v-jiu-dust";
     jDust.visible = false;
+    _ownedInst.push(jDust);
+    _ownedObjs.push(jDust);
     arena.add(jDust);
     arena.userData.dust = jDust;
     const warmGlow = new THREE.PointLight("#ffd6a1", 0.55, 14);
     warmGlow.position.set(0, 3.6, -2.5);
     warmGlow.name = "v-jiu-warm-glow";
+    _ownedObjs.push(warmGlow);
     arena.add(warmGlow);
+    if (arena.userData) arena.userData._w7bJiuDressed = true;
+    _prevArena = arena;
     const roster = M.fillRoster(THREE, arena, M.sportLooks("gi"), -1.4);
     roster.forEach((mesh) => M.contact(THREE, mesh, 0.38));
   }
@@ -69,6 +190,9 @@
     const game = window.PEJiu;
     if (!game || game._vMatch) return;
     game._vMatch = 1;
+    _disposed = false;
+    ensurePhoneCss();
+    addTracked(window, "pagehide", dispose);
     const baseBuild = game.build;
     const baseInit = game.init;
     game.tagline = "Bow, then time a grip, a sweep, and a pin.";
@@ -79,13 +203,23 @@
       dressMats(shell.THREE, arena);
     };
     game.init = function (state, shell) {
+      _disposed = false;
+      game._vMatch = 1;
+      if (!_listeners.some((l) => l[1] === "pagehide")) addTracked(window, "pagehide", dispose);
+      if (_prevDyn && _prevDyn !== state.dyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
+        window.PEMatch.disposeObjectGpu(_prevDyn);
+        _prevDyn = null;
+      }
       baseInit.call(game, state, shell);
+      _prevDyn = state.dyn || null;
       const M = window.PEMatch;
       const PE = window.PrincessExplorer;
       const bag = PE && PE.state ? PE.state() : null;
       const idx = M.rotate(bag, "jiuOpp");
       const look = M.sportLooks("gi")[idx];
       const arena = state.dyn && state.dyn.parent;
+      if (arena && arena.userData && !arena.userData._w7bJiuDressed) dressMats(shell.THREE, arena);
+      _prevArena = arena || _prevArena;
       if (arena && M.parkScene) M.parkScene(arena);
       if (arena && !arena.userData.roster) {
         const rebuilt = M.fillRoster(shell.THREE, arena, M.sportLooks("gi"), -1.4);
@@ -106,7 +240,7 @@
       if (shell.say) shell.say(M.clip("Bow with " + look.name), 900);
       M.paintLine("v-jiu-bar", "#2a6b8a", "Grip", "Bow", look.name, false);
       M.meter("Bow", 0.5);
-      M.onOppPick = function (nextIdx, sportId) {
+      _onOppPickRef = function (nextIdx, sportId) {
         if (sportId !== "jiujitsu") return;
         const r2 = arena && arena.userData.roster;
         const nextLook = M.sportLooks("gi")[nextIdx];
@@ -117,6 +251,7 @@
           if (shell.say) shell.say(M.clip("Bow with " + nextLook.name), 900);
         }
       };
+      M.onOppPick = _onOppPickRef;
       if (M.mountLobbyPicker) M.mountLobbyPicker("jiujitsu", "jiuOpp");
     };
     game.update = function (state, dt, input, shell) {
@@ -133,7 +268,8 @@
       const princess = shell.princess;
       state.poseT = Math.max(0, (state.poseT || 0) - dt);
       const lean = state.poseT > 0 ? Math.sin((state.poseT / 0.45) * Math.PI) : 0;
-      const breath = Math.sin((state.t || 0) * 2.4) * 0.014;
+      const rm = reducedMotion();
+      const breath = rm ? 0 : Math.sin((state.t || 0) * 2.4) * 0.014;
       if (princess) {
         princess.rotation.x = session.phase === "bow" ? 0.22 : (state.pose === "Pin" ? 0.16 * lean : 0.06 * lean);
         princess.scale.y = 1 + breath;
@@ -147,7 +283,10 @@
       if (arms) arms.rotation.x = state.pose === "Grip" ? -1.2 : -0.35;
       const jDust = _jArena && _jArena.userData.dust;
       if (jDust) {
-        if (state.dustT > 0) {
+        if (rm) {
+          state.dustT = 0;
+          jDust.visible = false;
+        } else if (state.dustT > 0) {
           state.dustT = Math.max(0, state.dustT - dt);
           const dp = 1 - state.dustT / 0.34;
           jDust.visible = true;
@@ -192,6 +331,7 @@
             state.pose = move;
             state.poseT = 0.45;
             state.dustT = 0.34;
+            playSfx("right");
             shell.stat(move === "Pin" ? "flow" : "perfect");
             shell.best("combo", session.log.length);
             shell.add(move === "Pin" ? 2 : 1, label, s.x, 1.6, s.z, "#3ddc84");
@@ -216,7 +356,15 @@
       const mid = (pz + oz) / 2;
       return [4.4, 1.85, mid, 0, 1.15, mid];
     };
+    game.dispose = dispose;
     game.onFinish = function (state) {
+      if (_prevDyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
+        window.PEMatch.disposeObjectGpu(_prevDyn);
+        _prevDyn = null;
+      }
+      const M = window.PEMatch;
+      if (M && _onOppPickRef && M.onOppPick === _onOppPickRef) M.onOppPick = null;
+      _onOppPickRef = null;
       const chars = window.PrincessExplorer && window.PrincessExplorer.chars;
       if (chars) chars.restorePrincess();
       const session = state && state.session;
@@ -228,7 +376,7 @@
     };
     window.PEMatch.watchClose();
   }
-  window.PEJiuRules = { freshSession: freshSession, inWindow: inWindow, moves: MOVES };
+  window.PEJiuRules = { freshSession: freshSession, inWindow: inWindow, moves: MOVES, reducedMotion: reducedMotion, isMuted: isMuted, playSfx: playSfx, dispose: dispose };
   if (document.readyState === "complete") boot();
-  else window.addEventListener("load", boot);
+  else addTracked(window, "load", function onLoad() { clearListeners(); boot(); });
 })();

@@ -533,6 +533,49 @@
   }
   var princessWasVisible = true;
   var welcomeTimer = null;
+  var lastFrameMs = 0;
+
+  function reducedMotion() {
+    if (typeof window !== "undefined" && window.__videoPause) return true;
+    try {
+      if (PE && PE.reduceMotion) return true;
+      var s = PE && PE.state && PE.state();
+      if (s && s.reduceMotion) return true;
+    } catch (_) {}
+    try {
+      if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function isMuted() {
+    try {
+      if (typeof window !== "undefined" && window.PESfx && typeof window.PESfx.muted === "function" && window.PESfx.muted()) return true;
+    } catch (_) {}
+    try {
+      var btn = document.getElementById("sound");
+      if (btn && /off/i.test(btn.textContent || "")) return true;
+    } catch (_) {}
+    try {
+      var s = PE && PE.state && PE.state();
+      if (s && s.sound === false) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function playSfx(name) {
+    if (isMuted() || !name) return false;
+    try {
+      if (PE && PE.shell && typeof PE.shell.sfx === "function") {
+        PE.shell.sfx(name);
+        return true;
+      }
+      if (typeof window !== "undefined" && window.PESfx && typeof window.PESfx.play === "function") {
+        return !!window.PESfx.play(name);
+      }
+    } catch (_) {}
+    return false;
+  }
 
   function injectSunridgeCss() {
     if (document.getElementById("sunridge-ui-css")) return;
@@ -559,7 +602,11 @@
       "#sunridge-souvenir.show{display:flex}",
       "#sunridge-souvenir .sv-card{width:min(520px,92vw);background:linear-gradient(180deg,#fffdf5,#f8ead0);border:4px solid #c99224;border-radius:24px;padding:24px;text-align:center;color:#2c2530;box-shadow:0 16px 46px rgba(0,0,0,.36)}",
       "#sunridge-souvenir .sv-stamp{display:inline-block;margin:8px 0 12px;padding:6px 14px;border-radius:999px;border:3px dashed #2f5b8a;color:#2f5b8a;font:800 13px/1.2 system-ui,sans-serif;letter-spacing:.6px;transform:rotate(-2deg)}",
-      "#sunridge-souvenir .sv-btn{margin-top:14px;min-height:48px;padding:10px 24px;border-radius:14px;border:3px solid #2f5b8a;background:#2f5b8a;color:#fff;font:800 16px/1 system-ui,sans-serif;cursor:pointer}"
+      "#sunridge-souvenir .sv-btn{margin-top:14px;min-height:48px;padding:10px 24px;border-radius:14px;border:3px solid #2f5b8a;background:#2f5b8a;color:#fff;font:800 16px/1 system-ui,sans-serif;cursor:pointer}",
+      /* Reduced motion guard for Sunridge overlays */
+      "@media (prefers-reduced-motion:reduce){#sunridge-souvenir{backdrop-filter:none}#sunridge-souvenir .sv-stamp{transform:none}}",
+      /* Phone HUD wrap so controls never clip or overlap on 390x844 */
+      "@media (max-width:560px){body.sunridge-active #castle-exit-btn{top:64px !important;right:56px !important;left:auto !important;height:40px !important;padding:0 12px 0 10px !important;font-size:13px !important;max-width:calc(100vw - 66px)}#sunridge-tracker{top:112px;left:10px;right:auto;max-width:calc(100vw - 66px);padding:6px 12px;font-size:12px;white-space:normal;line-height:1.25}#sunridge-welcome{top:158px;left:50%;width:min(360px,calc(100vw - 20px));max-width:calc(100vw - 20px);padding:8px 12px;font-size:13px}#sunridge-prompt{bottom:262px !important;max-width:calc(100vw - 20px) !important;padding:8px 14px !important;font-size:14px !important;box-sizing:border-box !important}#sunridge-souvenir{padding:12px}#sunridge-souvenir .sv-card{width:min(366px,calc(100vw - 24px));padding:18px 14px;border-radius:18px}}"
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -621,7 +668,9 @@
     welcomeEl.innerHTML = "👑 <b>Welcome to Sunridge!</b> Visit the 8 glowing rings to learn our story.";
     welcomeEl.classList.add("show");
     clearTimeout(welcomeTimer);
+    welcomeTimer = null;
     welcomeTimer = setTimeout(function () {
+      welcomeTimer = null;
       if (welcomeEl) welcomeEl.classList.remove("show");
     }, 6500);
   }
@@ -1007,7 +1056,7 @@
     }
   }
 
-  function frameCam(instant) {
+  function frameCam(instant, dt) {
     if (mode !== "sunridge") return;
     var p = PE.princess.position;
     if (camLock === "gate") {
@@ -1067,8 +1116,12 @@
       targetPos.set(p.x, p.y + 4.8, p.z + 11.8);
       lookAtPos.set(0, 5.0, -19.5);
     }
-    if (instant) PE.camera.position.copy(targetPos);
-    else PE.camera.position.lerp(targetPos, 0.14);
+    if (instant || reducedMotion()) PE.camera.position.copy(targetPos);
+    else {
+      var stepDt = typeof dt === "number" && isFinite(dt) && dt > 0 ? Math.min(dt, 0.05) : 1 / 60;
+      var alpha = 1 - Math.pow(1 - 0.14, stepDt * 60);
+      PE.camera.position.lerp(targetPos, alpha);
+    }
     camLookAt(lookAtPos.x, lookAtPos.y, lookAtPos.z);
   }
 
@@ -1188,7 +1241,7 @@
     return false;
   }
 
-  function poll() {
+  function poll(dt) {
     if (window.__videoPause || lesson.isOpen() || (souvenirEl && souvenirEl.classList.contains("show"))) {
       setGateNear(false);
       setPrompt("");
@@ -1227,7 +1280,7 @@
       if (ft) ft.textContent = "Exit Sunridge";
     }
 
-    frameCam(false);
+    frameCam(false, dt);
     var p = PE.princess.position;
     // Clamp gently inside Sunridge town + wharf edge (right beside tea ship)
     if (p.x > 19.6) p.x = 19.6;
@@ -1327,10 +1380,14 @@
   }
   ensureRenderHook();
 
-  function loop() {
+  function loop(ts) {
     if (disposed) return;
+    var now = typeof ts === "number" ? ts : (typeof performance !== "undefined" ? performance.now() : Date.now());
+    var rawDt = lastFrameMs ? (now - lastFrameMs) / 1000 : 1 / 60;
+    lastFrameMs = now;
+    var dt = Math.max(0, Math.min(rawDt, 0.05));
     if (mode === "home") homeGateMesh();
-    poll();
+    poll(dt);
     if (!disposed) rafId = requestAnimationFrame(loop);
   }
   rafId = requestAnimationFrame(loop);
@@ -1416,6 +1473,8 @@
       clearTimeout(reloadTimerId);
       reloadTimerId = 0;
       clearTimeout(welcomeTimer);
+      welcomeTimer = null;
+      lastFrameMs = 0;
       unlistenAll();
       if (exitBtnEl) delete exitBtnEl._sunridge;
       if (worldGroup) {
@@ -1435,6 +1494,9 @@
     },
     souvenir: function () { return !!(bag() && bag().souvenir); },
     wordCount: LessonEngine.wordCount,
+    reducedMotion: reducedMotion,
+    muted: isMuted,
+    playSfx: playSfx,
     paused: function () { return lesson.isOpen() || !!(Video && Video.isOpen()) || !!window.__videoPause || !!(souvenirEl && souvenirEl.classList.contains("show")); }
   };
 })();

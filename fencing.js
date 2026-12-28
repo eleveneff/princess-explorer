@@ -2,6 +2,121 @@
    First to 5 touches. Advance, retreat, lunge, and parry.
    No right-of-way rules. */
 (function () {
+  const _listeners = [];
+  const _ownedTex = [];
+  const _ownedInst = [];
+  const _ownedObjs = [];
+  let _prevDyn = null;
+  let _prevArena = null;
+  let _disposed = false;
+  let _onOppPickRef = null;
+  function addTracked(target, type, fn, opts) {
+    if (!target || typeof target.addEventListener !== "function") return;
+    target.addEventListener(type, fn, opts);
+    _listeners.push([target, type, fn, opts]);
+  }
+  function clearListeners() {
+    for (let i = _listeners.length - 1; i >= 0; i--) {
+      const [target, type, fn, opts] = _listeners[i];
+      try { if (target && target.removeEventListener) target.removeEventListener(type, fn, opts); } catch (_) { /* ignore */ }
+    }
+    _listeners.length = 0;
+  }
+  function reducedMotion() {
+    try {
+      if (typeof window !== "undefined") {
+        if (window.__videoPause) return true;
+        if (window.__reduceMotion || window.__peReducedMotion) return true;
+        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+        const PE = window.PrincessExplorer;
+        const st = PE && typeof PE.state === "function" ? PE.state() : null;
+        if (st && (st.reducedMotion === true || st.reduceMotion === true)) return true;
+      }
+    } catch (_) { /* ignore media/state access errors */ }
+    return false;
+  }
+  function isMuted() {
+    try {
+      if (typeof window === "undefined") return true;
+      const PE = window.PrincessExplorer;
+      const st = PE && typeof PE.state === "function" ? PE.state() : null;
+      if (st && (st.sound === false || st.muted === true)) return true;
+      if (window.PESfx && typeof window.PESfx.muted === "function" && window.PESfx.muted()) return true;
+      if (typeof document !== "undefined") {
+        const btn = document.getElementById("sound");
+        if (btn && /off/i.test(btn.textContent || "")) return true;
+      }
+    } catch (_) { /* ignore audio state access errors */ }
+    return false;
+  }
+  function playSfx(name) {
+    if (isMuted()) return false;
+    try {
+      if (window.PESfx && typeof window.PESfx.play === "function") return !!window.PESfx.play(name);
+    } catch (_) { /* benign: autoplay or missing audio */ }
+    return false;
+  }
+  function ensurePhoneCss() {
+    if (typeof document === "undefined" || !document.head) return;
+    if (document.getElementById("v-fence-phone-css")) return;
+    const style = document.createElement("style");
+    style.id = "v-fence-phone-css";
+    style.textContent = "@media (max-width:560px){"
+      + "#v-fence-bar{max-width:calc(100vw - 16px)!important;width:calc(100vw - 16px)!important;flex-wrap:wrap!important;gap:4px 10px!important;font-size:14px!important;padding:6px 10px!important;box-sizing:border-box!important}"
+      + "#v-fence-recap{max-width:calc(100vw - 24px)!important;font-size:14px!important;box-sizing:border-box!important;word-break:break-word}"
+      + "#a35-hud{max-width:calc(100vw - 12px)!important;box-sizing:border-box!important}"
+      + "#a35-hud .a35-acts,#a35-hud button{flex-wrap:wrap!important;max-width:100%!important;box-sizing:border-box!important}"
+      + "#sport-pill{max-width:calc(100vw - 16px)!important;font-size:13px!important;padding:5px 10px!important;white-space:normal!important;box-sizing:border-box!important}"
+      + "}";
+    document.head.appendChild(style);
+  }
+  function disposeDyn() {
+    if (_prevDyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
+      window.PEMatch.disposeObjectGpu(_prevDyn);
+    }
+    _prevDyn = null;
+  }
+  function disposeOwned() {
+    disposeDyn();
+    while (_ownedObjs.length) {
+      const obj = _ownedObjs.pop();
+      try {
+        if (obj && window.PEMatch && window.PEMatch.disposeObjectGpu) window.PEMatch.disposeObjectGpu(obj);
+        if (obj && typeof obj.dispose === "function") obj.dispose();
+        if (obj && obj.parent && typeof obj.parent.remove === "function") obj.parent.remove(obj);
+        else if (obj && _prevArena && typeof _prevArena.remove === "function") _prevArena.remove(obj);
+      } catch (_) { /* ignore double dispose */ }
+    }
+    while (_ownedInst.length) {
+      const mesh = _ownedInst.pop();
+      try {
+        if (mesh && window.PEMatch && window.PEMatch.disposeObjectGpu) window.PEMatch.disposeObjectGpu(mesh);
+        if (mesh && typeof mesh.dispose === "function") mesh.dispose();
+        if (mesh && mesh.parent) mesh.parent.remove(mesh);
+      } catch (_) { /* ignore double dispose */ }
+    }
+    while (_ownedTex.length) {
+      const tex = _ownedTex.pop();
+      try { if (tex && typeof tex.dispose === "function") tex.dispose(); } catch (_) { /* ignore double dispose */ }
+    }
+    if (_prevArena && _prevArena.userData) {
+      _prevArena.userData.line = null;
+      _prevArena.userData.spark = null;
+      _prevArena.userData.dust = null;
+      _prevArena.userData._w7bFenceDressed = false;
+    }
+    _prevArena = null;
+  }
+  function dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    disposeOwned();
+    const M = window.PEMatch;
+    if (M && _onOppPickRef && M.onOppPick === _onOppPickRef) M.onOppPick = null;
+    _onOppPickRef = null;
+    clearListeners();
+    if (window.PEFencing) window.PEFencing._vMatch = 0;
+  }
   function freshBout(name) {
     return { you: 0, opp: 0, log: [], over: false, winner: null, name: name || "Lila", target: 5 };
   }
@@ -49,6 +164,7 @@
     g.stroke();
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    _ownedTex.push(tex);
     return tex;
   }
   function dressPiste(THREE, arena) {
@@ -64,6 +180,7 @@
     sheen.rotation.x = -Math.PI / 2;
     sheen.position.set(0, 0.21, 0);
     sheen.name = "v-fence-sheen";
+    _ownedObjs.push(sheen);
     arena.add(sheen);
     const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshBasicMaterial({ color: "#fff9d6", transparent: true, opacity: 0.95 }));
     spark.position.set(0, 1.2, 0);
@@ -81,12 +198,14 @@
     sg.fillRect(0, 0, 32, 128);
     const shaftTex = new THREE.CanvasTexture(shaft);
     if (THREE.SRGBColorSpace) shaftTex.colorSpace = THREE.SRGBColorSpace;
+    _ownedTex.push(shaftTex);
     const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.FrontSide, color: "#fff4d2" });
     [-4.8, 4.8].forEach((x) => {
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 4.2), shaftMat);
       pane.position.set(x, 2.6, -2.6);
       pane.rotation.z = x < 0 ? -0.22 : 0.22;
       pane.name = "v-fence-shaft";
+      _ownedObjs.push(pane);
       arena.add(pane);
     });
     const dustGeo = new THREE.SphereGeometry(0.11, 6, 5);
@@ -94,11 +213,15 @@
     const dustPuffs = new THREE.InstancedMesh(dustGeo, dustMat, 4);
     dustPuffs.name = "v-fence-dust";
     dustPuffs.visible = false;
+    _ownedInst.push(dustPuffs);
+    _ownedObjs.push(dustPuffs, strip, line, spark);
     arena.add(dustPuffs);
     arena.add(strip, line, spark);
     arena.userData.line = line;
     arena.userData.spark = spark;
     arena.userData.dust = dustPuffs;
+    if (arena.userData) arena.userData._w7bFenceDressed = true;
+    _prevArena = arena;
     const roster = M.fillRoster(THREE, arena, M.sportLooks("fencing"), -3.1);
     roster.forEach((mesh) => M.contact(THREE, mesh, 0.38));
   }
@@ -111,6 +234,9 @@
     const game = window.PEFencing;
     if (!game || game._vMatch) return;
     game._vMatch = 1;
+    _disposed = false;
+    ensurePhoneCss();
+    addTracked(window, "pagehide", dispose);
     const baseBuild = game.build;
     const baseInit = game.init;
     game.tagline = "First to 5 touches. Lunge and parry.";
@@ -121,13 +247,23 @@
       dressPiste(shell.THREE, arena);
     };
     game.init = function (state, shell) {
+      _disposed = false;
+      game._vMatch = 1;
+      if (!_listeners.some((l) => l[1] === "pagehide")) addTracked(window, "pagehide", dispose);
+      if (_prevDyn && _prevDyn !== state.dyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
+        window.PEMatch.disposeObjectGpu(_prevDyn);
+        _prevDyn = null;
+      }
       baseInit.call(game, state, shell);
+      _prevDyn = state.dyn || null;
       const M = window.PEMatch;
       const PE = window.PrincessExplorer;
       const bag = PE && PE.state ? PE.state() : null;
       const idx = M.rotate(bag, "fenceOpp");
       const look = M.sportLooks("fencing")[idx];
       const arena = state.dyn && state.dyn.parent;
+      if (arena && arena.userData && !arena.userData._w7bFenceDressed) dressPiste(shell.THREE, arena);
+      _prevArena = arena || _prevArena;
       if (arena && M.parkScene) M.parkScene(arena);
       if (arena && !arena.userData.roster) {
         const rebuilt = M.fillRoster(shell.THREE, arena, M.sportLooks("fencing"), -3.1);
@@ -151,7 +287,7 @@
       M.setMask(state.actor, true);
       if (shell.say) shell.say(M.clip(look.name + " salutes"), 900);
       paint(state.match, false);
-      M.onOppPick = function (nextIdx, sportId) {
+      _onOppPickRef = function (nextIdx, sportId) {
         if (sportId !== "fencing") return;
         const r2 = arena && arena.userData.roster;
         const nextLook = M.sportLooks("fencing")[nextIdx];
@@ -163,6 +299,7 @@
           if (shell.say) shell.say(M.clip(nextLook.name + " salutes"), 900);
         }
       };
+      M.onOppPick = _onOppPickRef;
       if (M.mountLobbyPicker) M.mountLobbyPicker("fencing", "fenceOpp");
     };
     game.update = function (state, dt, input, shell) {
@@ -179,10 +316,11 @@
       const lunge = input.hit.act || input.hit.right || input.hit.up;
       const actor = state.actor;
       const line = state.dyn && state.dyn.parent && state.dyn.parent.userData.line;
+      const rm = reducedMotion();
       const spark = _fArena && _fArena.userData.spark;
       if (spark) {
-        spark.visible = state.flash > 0;
-        if (state.flash > 0) {
+        spark.visible = !rm && state.flash > 0;
+        if (!rm && state.flash > 0) {
           const fp = 1 - state.flash / 0.22;
           spark.scale.setScalar(0.75 + fp * 1.45);
           spark.rotation.y += dt * 12;
@@ -192,25 +330,30 @@
       state.flash = Math.max(0, (state.flash || 0) - dt);
       const dust = _fArena && _fArena.userData.dust;
       if (dust) {
-        if (lunge) state.dustT = 0.35;
-        if (state.dustT > 0) {
-          state.dustT = Math.max(0, state.dustT - dt);
-          const p = 1 - state.dustT / 0.35;
-          dust.visible = true;
-          const m4 = state._dustM4 || (state._dustM4 = new shell.THREE.Matrix4());
-          const v3 = state._dustV3 || (state._dustV3 = new shell.THREE.Vector3());
-          for (let i = 0; i < 4; i++) {
-            const ox = (i - 1.5) * 0.22 * (1 + p);
-            const oz = s.z + 0.25 + p * 0.65;
-            const sc = Math.max(0.01, (1 - p) * (0.9 + (i % 2) * 0.3));
-            m4.makeTranslation(ox, 0.26 + p * 0.28, oz);
-            v3.set(sc, sc * 0.7, sc);
-            m4.scale(v3);
-            dust.setMatrixAt(i, m4);
-          }
-          dust.instanceMatrix.needsUpdate = true;
-        } else {
+        if (rm) {
+          state.dustT = 0;
           dust.visible = false;
+        } else {
+          if (lunge) state.dustT = 0.35;
+          if (state.dustT > 0) {
+            state.dustT = Math.max(0, state.dustT - dt);
+            const p = 1 - state.dustT / 0.35;
+            dust.visible = true;
+            const m4 = state._dustM4 || (state._dustM4 = new shell.THREE.Matrix4());
+            const v3 = state._dustV3 || (state._dustV3 = new shell.THREE.Vector3());
+            for (let i = 0; i < 4; i++) {
+              const ox = (i - 1.5) * 0.22 * (1 + p);
+              const oz = s.z + 0.25 + p * 0.65;
+              const sc = Math.max(0.01, (1 - p) * (0.9 + (i % 2) * 0.3));
+              m4.makeTranslation(ox, 0.26 + p * 0.28, oz);
+              v3.set(sc, sc * 0.7, sc);
+              m4.scale(v3);
+              dust.setMatrixAt(i, m4);
+            }
+            dust.instanceMatrix.needsUpdate = true;
+          } else {
+            dust.visible = false;
+          }
         }
       }
       const bulbs = state.dyn && state.dyn.parent && state.dyn.parent.userData.scoreLamps;
@@ -285,6 +428,7 @@
           spark.position.set(0, 1.25, (s.z + (actor ? actor.position.z : 0)) * 0.5);
         }
         if (who === "you") {
+          playSfx("hit");
           shell.stat("touch");
           shell.add(2, "Touch", s.x, 1.8, s.z, "#ff5fa2");
         }
@@ -308,6 +452,7 @@
         if (parry && windowOpen) {
           state.phase = "open";
           state.rt = 0.8;
+          playSfx("right");
           shell.stat("parry");
           shell.add(1, "Parry", s.x, 1.6, s.z, "#4fa3ff");
           if (shell.say) shell.say(M.clip("Parry. Now lunge"), 700);
@@ -333,7 +478,15 @@
       const mid = (pz + oz) / 2;
       return [5.1, 2.05, mid, 0, 1.2, mid];
     };
+    game.dispose = dispose;
     game.onFinish = function (state) {
+      if (_prevDyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
+        window.PEMatch.disposeObjectGpu(_prevDyn);
+        _prevDyn = null;
+      }
+      const M = window.PEMatch;
+      if (M && _onOppPickRef && M.onOppPick === _onOppPickRef) M.onOppPick = null;
+      _onOppPickRef = null;
       const chars = window.PrincessExplorer && window.PrincessExplorer.chars;
       if (chars) chars.restorePrincess();
       const m = state && state.match;
@@ -346,7 +499,7 @@
     };
     window.PEMatch.watchClose();
   }
-  window.PEFenceRules = { freshBout: freshBout, touch: touch };
+  window.PEFenceRules = { freshBout: freshBout, touch: touch, reducedMotion: reducedMotion, isMuted: isMuted, playSfx: playSfx, dispose: dispose };
   if (document.readyState === "complete") boot();
-  else window.addEventListener("load", boot);
+  else addTracked(window, "load", function onLoad() { clearListeners(); boot(); });
 })();

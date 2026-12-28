@@ -970,6 +970,28 @@
     sky.name = "v57-sky";
     sky.renderOrder = -1;
     root.add(sky);
+    const VALE_PC_SPOTS = [
+      { id: "bv_honey", x: POND.x, z: POND.z },
+      { id: "bv_blossom", x: BED.x, z: BED.z },
+      { id: "bv_bunny", x: -16, z: 10 }
+    ];
+    if (THREE.InstancedMesh && THREE.OctahedronGeometry) {
+      const pcGeo = new THREE.OctahedronGeometry(0.32, 0);
+      const pcMat = new THREE.MeshBasicMaterial({ color: "#ffd86b" });
+      const pcMarks = new THREE.InstancedMesh(pcGeo, pcMat, VALE_PC_SPOTS.length);
+      pcMarks.name = "v57-postcard-markers";
+      pcMarks.userData.spots = VALE_PC_SPOTS;
+      const pmDummy = new THREE.Object3D();
+      VALE_PC_SPOTS.forEach((sp, i) => {
+        pmDummy.position.set(sp.x, 1.35, sp.z);
+        pmDummy.scale.set(1, 1, 1);
+        pmDummy.updateMatrix();
+        pcMarks.setMatrixAt(i, pmDummy.matrix);
+      });
+      pcMarks.instanceMatrix.needsUpdate = true;
+      pcMarks.frustumCulled = false;
+      root.add(pcMarks);
+    }
     root.userData.cols = cols;
     root.userData.sky = sky;
     root.userData.outdoor = outdoor;
@@ -1827,6 +1849,27 @@
         if (Math.hypot(p.x - POND.x, p.z - POND.z) < 6.0) collectPostcard("bv_honey");
         if (Math.hypot(p.x - BED.x, p.z - BED.z) < 5.5) collectPostcard("bv_blossom");
         if (Math.hypot(p.x + 16, p.z - 10) < 4.5) collectPostcard("bv_bunny");
+        const pcMarks = world && world.getObjectByName("v57-postcard-markers");
+        if (pcMarks && pcMarks.userData && pcMarks.userData.spots) {
+          const pcApi = window.PrincessExplorer && window.PrincessExplorer.postcards;
+          const t = motionPaused() ? 0 : (typeof performance !== "undefined" ? performance.now() : Date.now()) * 0.003;
+          const dmy = new THREE.Object3D();
+          pcMarks.userData.spots.forEach((sp, i) => {
+            const got = !!(pcApi && typeof pcApi.has === "function" && pcApi.has(sp.id));
+            if (got) {
+              dmy.position.set(sp.x, -40, sp.z);
+              dmy.scale.set(0.001, 0.001, 0.001);
+              dmy.rotation.set(0, 0, 0);
+            } else {
+              dmy.position.set(sp.x, 1.35 + Math.sin(t + i * 1.7) * 0.14, sp.z);
+              dmy.scale.set(1, 1, 1);
+              dmy.rotation.set(0, t * 0.8 + i, 0);
+            }
+            dmy.updateMatrix();
+            pcMarks.setMatrixAt(i, dmy.matrix);
+          });
+          pcMarks.instanceMatrix.needsUpdate = true;
+        }
       }
       const quest = document.getElementById("v57-quest");
       if (quest) {
@@ -1836,8 +1879,12 @@
           const next = QUEST_CHAIN.find((id) => !qState[id]);
           const doneCount = QUEST_CHAIN.filter((id) => qState[id]).length;
           const stepBar = QUEST_CHAIN.map((id) => (qState[id] ? "●" : id === next ? "◉" : "○")).join(" ");
+          const NEXT_POSTCARD = { bees: "bv_honey", cycle: "bv_blossom", burrow: "bv_bunny" };
+          const pcApi = window.PrincessExplorer && window.PrincessExplorer.postcards;
+          const nearPcId = next && NEXT_POSTCARD[next];
+          const pcHint = nearPcId && pcApi && typeof pcApi.has === "function" && !pcApi.has(nearPcId) ? " · postcard nearby" : "";
           quest.style.display = "block";
-          quest.textContent = (next ? (next === "read" ? questLabel(next) : "Next: " + questLabel(next)) : "Master Gardener! Garden complete.") + " (" + doneCount + "/6) " + stepBar;
+          quest.textContent = (next ? (next === "read" ? questLabel(next) : "Next: " + questLabel(next)) : "Master Gardener! Garden complete.") + " (" + doneCount + "/6) " + stepBar + pcHint;
         }
       }
     }

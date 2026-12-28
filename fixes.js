@@ -220,7 +220,13 @@
           const curNear = PE.scene.fog && PE.scene.fog.near != null ? PE.scene.fog.near : 36;
           const curFar = PE.scene.fog && PE.scene.fog.far != null ? PE.scene.fog.far : 110;
           if (!PE.scene.fog || !PE.scene.fog.color || PE.scene.fog.color.getHexString() !== hex.slice(1).toLowerCase()) {
-            PE.scene.fog = new THREE.Fog(hex, curNear, curFar);
+            if (PE.scene.fog && typeof PE.scene.fog.clone === "function") {
+              const nextFog = PE.scene.fog.clone();
+              if (nextFog.color && typeof nextFog.color.set === "function") nextFog.color.set(hex);
+              PE.scene.fog = nextFog;
+            } else {
+              PE.scene.fog = new THREE.Fog(hex, curNear, curFar);
+            }
           }
         } else if (homeFog) {
           PE.scene.fog = homeFog.clone ? homeFog.clone() : homeFog;
@@ -508,7 +514,7 @@
       }
       const exit = document.getElementById("castle-exit-btn");
       if (exit && !(castle && castle.inCastle)) exit.classList.remove("show");
-      if (PE.scene && THREE && THREE.Color) PE.scene.background = new THREE.Color("#5aa6ea");
+      if (PE.scene && THREE && THREE.Color && (!PE.scene.background || PE.scene.background.isColor || PE.scene.background instanceof THREE.Color)) PE.scene.background = new THREE.Color("#5aa6ea");
       if (PE.renderer && PE.renderer.setClearColor) PE.renderer.setClearColor("#5aa6ea");
     }
     function softDot() {

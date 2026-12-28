@@ -4,6 +4,79 @@
 (function () {
   const POINTS = ["Love", "15", "30", "40"];
   const OPPONENTS = window.PEMatch.looks;
+  const _texCache = { court: null, net: null, ball: null, sky: null };
+  const _fxCache = { arena: null, impactRing: null, impactSparks: null, bounceRing: null };
+  const _listeners = [];
+  let _recapTimer = null;
+  let _oppPickFn = null;
+
+  function reducedMotion() {
+    if (typeof window === "undefined") return false;
+    if (window.__videoPause) return true;
+    const PE = window.PrincessExplorer;
+    if (PE && PE.reduceMotion) return true;
+    if (PE && PE.state && PE.state().reduceMotion) return true;
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    } catch (_e) { /* matchMedia optional in Node */ }
+    return false;
+  }
+  function trackListener(target, type, fn, opts) {
+    if (!target || !target.addEventListener) return;
+    target.addEventListener(type, fn, opts);
+    _listeners.push([target, type, fn, opts]);
+  }
+  function removeAllListeners() {
+    for (let i = _listeners.length - 1; i >= 0; i--) {
+      const entry = _listeners[i];
+      if (entry[0] && entry[0].removeEventListener) entry[0].removeEventListener(entry[1], entry[2], entry[3]);
+    }
+    _listeners.length = 0;
+  }
+  function clearFxCache() {
+    _fxCache.arena = null;
+    _fxCache.impactRing = null;
+    _fxCache.impactSparks = null;
+    _fxCache.bounceRing = null;
+  }
+  function getFxRefs(arena) {
+    if (!arena) return _fxCache;
+    if (_fxCache.arena !== arena) {
+      _fxCache.arena = arena;
+      _fxCache.impactRing = arena.getObjectByName("v-tennis-impact-ring") || null;
+      _fxCache.impactSparks = arena.getObjectByName("v-tennis-impact-sparks") || null;
+      _fxCache.bounceRing = arena.getObjectByName("v-tennis-bounce-ring") || null;
+    } else {
+      if (!_fxCache.impactRing) _fxCache.impactRing = arena.getObjectByName("v-tennis-impact-ring") || null;
+      if (!_fxCache.impactSparks) _fxCache.impactSparks = arena.getObjectByName("v-tennis-impact-sparks") || null;
+      if (!_fxCache.bounceRing) _fxCache.bounceRing = arena.getObjectByName("v-tennis-bounce-ring") || null;
+    }
+    return _fxCache;
+  }
+  function disposeSharedTextures() {
+    ["court", "net", "ball", "sky"].forEach((k) => {
+      const tex = _texCache[k];
+      if (tex) {
+        if (tex.userData) tex.userData.shared = false;
+        if (tex.dispose) tex.dispose();
+        _texCache[k] = null;
+      }
+    });
+  }
+  function ensurePhoneStyle() {
+    if (typeof document === "undefined" || !document.head) return;
+    if (document.getElementById("v-tennis-phone-style")) return;
+    const style = document.createElement("style");
+    style.id = "v-tennis-phone-style";
+    style.textContent =
+      "@media (max-width:560px){" +
+      "#v-tennis-bar{min-width:0!important;max-width:calc(100vw - 16px)!important;width:auto!important;flex-wrap:wrap!important;justify-content:center!important;gap:4px 10px!important;padding:6px 12px!important;font-size:14px!important;line-height:1.2!important;bottom:max(140px,calc(env(safe-area-inset-bottom,0px) + 140px))!important;pointer-events:none!important;border-width:3px!important;border-radius:16px!important;box-sizing:border-box!important;text-align:center!important}" +
+      "#v-tennis-recap{font-size:13px!important;max-height:42vh!important;overflow-y:auto!important}" +
+      "#v-match-picker{max-width:calc(100vw - 24px)!important;gap:4px!important;padding:6px 8px!important;font-size:11px!important}" +
+      "}" +
+      "@media (prefers-reduced-motion:reduce){#v-tennis-bar,#v-tennis-recap{transition:none!important;animation:none!important}}";
+    document.head.appendChild(style);
+  }
 
   function clip(text) {
     const s = String(text || "");
@@ -65,6 +138,7 @@
   }
 
   function paintCourt(THREE) {
+    if (_texCache.court) return _texCache.court;
     const c = document.createElement("canvas");
     c.width = 720;
     c.height = 1280;
@@ -140,9 +214,11 @@
     tex.anisotropy = 8;
     tex.userData = tex.userData || {};
     tex.userData.shared = true;
-    return tex;
+    _texCache.court = tex;
+    return _texCache.court;
   }
   function paintNet(THREE) {
+    if (_texCache.net) return _texCache.net;
     const c = document.createElement("canvas");
     c.width = 256;
     c.height = 128;
@@ -169,11 +245,11 @@
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     tex.userData = tex.userData || {};
     tex.userData.shared = true;
-    return tex;
+    _texCache.net = tex;
+    return _texCache.net;
   }
-  let _ballTex = null;
   function ballTex(THREE) {
-    if (_ballTex) return _ballTex;
+    if (_texCache.ball) return _texCache.ball;
     const c = document.createElement("canvas");
     c.width = 256;
     c.height = 256;
@@ -195,8 +271,8 @@
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     tex.userData = tex.userData || {};
     tex.userData.shared = true;
-    _ballTex = tex;
-    return _ballTex;
+    _texCache.ball = tex;
+    return _texCache.ball;
   }
   function buildRoster(THREE, arena) {
     const chars = window.PrincessExplorer && window.PrincessExplorer.chars;
@@ -220,6 +296,12 @@
       if (p.height != null && p.height < 0.2) o.visible = false;
       if (p.height != null && p.height > 0.6 && p.height < 1.1 && p.depth != null && p.depth < 0.1) o.visible = false;
     });
+    if (arena.getObjectByName("v-tennis-floor")) {
+      dressSky(THREE, arena);
+      dressCrowd(THREE, arena);
+      if (window.PEMatch && window.PEMatch.addDaylightRig) window.PEMatch.addDaylightRig(THREE, arena);
+      return;
+    }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 28), new THREE.MeshLambertMaterial({ map: paintCourt(THREE) }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.11;
@@ -245,30 +327,35 @@
     if (window.PEMatch && window.PEMatch.addDaylightRig) window.PEMatch.addDaylightRig(THREE, arena);
   }
   function dressSky(THREE, arena) {
-    const c = document.createElement("canvas");
-    c.width = 1024;
-    c.height = 512;
-    const g = c.getContext("2d");
-    const sky = g.createLinearGradient(0, 0, 0, 512);
-    sky.addColorStop(0, "#4a96dc");
-    sky.addColorStop(0.28, "#77bdf2");
-    sky.addColorStop(0.48, "#bfe2fa");
-    sky.addColorStop(0.62, "#f3ece0");
-    sky.addColorStop(1, "#e8d2b6");
-    g.fillStyle = sky;
-    g.fillRect(0, 0, 1024, 512);
-    [[90, 168], [280, 150], [500, 176], [720, 146], [910, 170]].forEach((cloud, n) => {
-      g.fillStyle = "rgba(255,255,255,0.82)";
-      [[0, 0, 78, 26], [-46, 8, 48, 20], [50, 10, 54, 22], [16, -16, 40, 18]].forEach((puff) => {
-        g.beginPath();
-        g.ellipse(cloud[0] + puff[0], cloud[1] + puff[1] + (n % 2) * 8, puff[2], puff[3], 0, 0, 7);
-        g.fill();
+    if (arena.getObjectByName("v-tennis-sky")) return;
+    let tex = _texCache.sky;
+    if (!tex) {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 512;
+      const g = c.getContext("2d");
+      const sky = g.createLinearGradient(0, 0, 0, 512);
+      sky.addColorStop(0, "#4a96dc");
+      sky.addColorStop(0.28, "#77bdf2");
+      sky.addColorStop(0.48, "#bfe2fa");
+      sky.addColorStop(0.62, "#f3ece0");
+      sky.addColorStop(1, "#e8d2b6");
+      g.fillStyle = sky;
+      g.fillRect(0, 0, 1024, 512);
+      [[90, 168], [280, 150], [500, 176], [720, 146], [910, 170]].forEach((cloud, n) => {
+        g.fillStyle = "rgba(255,255,255,0.82)";
+        [[0, 0, 78, 26], [-46, 8, 48, 20], [50, 10, 54, 22], [16, -16, 40, 18]].forEach((puff) => {
+          g.beginPath();
+          g.ellipse(cloud[0] + puff[0], cloud[1] + puff[1] + (n % 2) * 8, puff[2], puff[3], 0, 0, 7);
+          g.fill();
+        });
       });
-    });
-    const tex = new THREE.CanvasTexture(c);
-    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-    tex.userData = tex.userData || {};
-    tex.userData.shared = true;
+      tex = new THREE.CanvasTexture(c);
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      tex.userData = tex.userData || {};
+      tex.userData.shared = true;
+      _texCache.sky = tex;
+    }
     const dome = new THREE.Mesh(new THREE.SphereGeometry(42, 48, 32), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false, fog: false }));
     dome.name = "v-tennis-sky";
     dome.frustumCulled = false;
@@ -344,8 +431,11 @@
       bRing.renderOrder = 9;
       arena.add(bRing);
     }
+    clearFxCache();
+    getFxRefs(arena);
   }
   function paintBar(m) {
+    ensurePhoneStyle();
     window.PEMatch.paintTennis(m);
   }
   function recapHtml(m) {
@@ -360,17 +450,38 @@
     const baseBuild = game.build;
     const baseInit = game.init;
     let _prevDyn = null;
+    const _disposedDyns = typeof WeakSet !== "undefined" ? new WeakSet() : null;
+    function disposeDynOnce(dyn) {
+      if (!dyn) return;
+      const disposeGpu = window.PEMatch && window.PEMatch.disposeObjectGpu;
+      if (!disposeGpu) return;
+      if (_disposedDyns) {
+        if (_disposedDyns.has(dyn)) return;
+        _disposedDyns.add(dyn);
+      } else {
+        if (dyn.userData && dyn.userData._peDisposed) return;
+        dyn.userData = dyn.userData || {};
+        dyn.userData._peDisposed = true;
+      }
+      disposeGpu(dyn);
+    }
+    ensurePhoneStyle();
     game.tagline = "A short match with real scoring.";
     game.build = function (shell, arena) {
+      clearFxCache();
       baseBuild.call(game, shell, arena);
       const THREE = shell.THREE;
       dressCourt(THREE, arena);
       buildRoster(THREE, arena);
     };
     game.init = function (state, shell) {
+      if (_recapTimer) {
+        clearTimeout(_recapTimer);
+        _recapTimer = null;
+      }
       // Dispose any orphaned previous session dyn group (e.g. lobby init replaced by start())
-      if (_prevDyn && _prevDyn !== state.dyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
-        window.PEMatch.disposeObjectGpu(_prevDyn);
+      if (_prevDyn && _prevDyn !== state.dyn) {
+        disposeDynOnce(_prevDyn);
         _prevDyn = null;
       }
       baseInit.call(game, state, shell);
@@ -443,7 +554,7 @@
       state.trailGold = false;
       if (shell.say) shell.say(clip(look.name + ": " + look.line), 1200);
       paintBar(state.match);
-      window.PEMatch.onOppPick = function (nextIdx, sportId) {
+      _oppPickFn = function (nextIdx, sportId) {
         if (sportId !== "tennis") return;
         const r2 = arena && arena.userData.roster;
         const nextActor = r2 && r2[nextIdx];
@@ -463,15 +574,21 @@
           if (shell.say) shell.say(clip(nextLook.name + ": " + nextLook.line), 900);
         }
       };
+      window.PEMatch.onOppPick = _oppPickFn;
       if (window.PEMatch.mountLobbyPicker) window.PEMatch.mountLobbyPicker("tennis", "tennisOpp");
     };
     game.update = function (state, dt, input, shell) {
+      if (typeof window !== "undefined" && window.__videoPause) return;
+      const rm = reducedMotion();
       const m = state.match || (state.match = freshMatch("Pip"));
       const _tArena = state.dyn && state.dyn.parent;
       if (_tArena && window.PEMatch && window.PEMatch.parkScene) window.PEMatch.parkScene(_tArena);
       if (state.hitStop > 0) {
-        state.hitStop = Math.max(0, state.hitStop - dt);
-        return;
+        if (rm) state.hitStop = 0;
+        else {
+          state.hitStop = Math.max(0, state.hitStop - dt);
+          return;
+        }
       }
       const s = shell.P;
       shell.walk(state, input, dt, shell.D(6.2, 6, 6), { x0: -5.8, x1: 5.8, z0: 6.6, z1: 10.2 });
@@ -489,7 +606,10 @@
         state.swing -= dt;
         const d = 1 - state.swing / 0.3;
         const sq = Math.sin(d * Math.PI);
-        if (shell.princess) shell.princess.scale.set(1 + sq * 0.05, 1 - sq * 0.04, 1 + sq * 0.05);
+        if (shell.princess) {
+          if (rm) shell.princess.scale.set(1, 1, 1);
+          else shell.princess.scale.set(1 + sq * 0.05, 1 - sq * 0.04, 1 + sq * 0.05);
+        }
         if (arm) {
           arm.rotation.x = -1.2 + sq * -0.8;
           arm.rotation.z = 0.9 - d * 1.6;
@@ -505,8 +625,13 @@
       if (actor) {
         if (state.tumble > 0) {
           state.tumble -= dt;
-          actor.rotation.y += dt * 8;
-          actor.position.y = Math.sin((1 - state.tumble) * Math.PI) * 0.35;
+          if (rm) {
+            actor.rotation.y = 0;
+            actor.position.y = 0;
+          } else {
+            actor.rotation.y += dt * 8;
+            actor.position.y = Math.sin((1 - state.tumble) * Math.PI) * 0.35;
+          }
         } else {
           actor.rotation.y = 0;
           let aim = 0;
@@ -524,9 +649,10 @@
       // Golden power-shot impact ring/sparkle animation
       const fxArena = state.dyn && state.dyn.parent;
       if (fxArena) {
-        const iRing = fxArena.getObjectByName("v-tennis-impact-ring");
-        const iSparks = fxArena.getObjectByName("v-tennis-impact-sparks");
-        if (state.impactT > 0) {
+        const fx = getFxRefs(fxArena);
+        const iRing = fx.impactRing;
+        const iSparks = fx.impactSparks;
+        if (!rm && state.impactT > 0) {
           state.impactT = Math.max(0, state.impactT - dt);
           const p = 1 - state.impactT / 0.38;
           if (iRing) {
@@ -540,18 +666,20 @@
             iSparks.material.opacity = (1 - p) * 0.95;
           }
         } else {
+          if (rm) state.impactT = 0;
           if (iRing) iRing.visible = false;
           if (iSparks) iSparks.visible = false;
         }
-        const bRing = fxArena.getObjectByName("v-tennis-bounce-ring");
+        const bRing = fx.bounceRing;
         if (bRing) {
-          if (state.bounceT > 0) {
+          if (!rm && state.bounceT > 0) {
             state.bounceT = Math.max(0, state.bounceT - dt);
             const bp = 1 - state.bounceT / 0.28;
             bRing.visible = state.bounceT > 0;
             bRing.scale.setScalar(0.6 + bp * 1.4);
             bRing.material.opacity = (1 - bp) * 0.72;
           } else {
+            if (rm) state.bounceT = 0;
             bRing.visible = false;
           }
         }
@@ -559,12 +687,13 @@
         if (fxArena.userData.cheerMeshes && fxArena.userData.cheerBaseY) {
           const cm = fxArena.userData.cheerMeshes;
           const by = fxArena.userData.cheerBaseY;
-          if (state.cheerT > 0) {
+          if (!rm && state.cheerT > 0) {
             state.cheerT = Math.max(0, state.cheerT - dt);
             const fade = Math.min(1, state.cheerT / 0.4);
             const hop = Math.abs(Math.sin(state.cheerT * 13.0)) * 0.28 * fade;
             for (let i = 0; i < cm.length; i++) cm[i].position.y = by[i] + hop;
           } else {
+            if (rm) state.cheerT = 0;
             for (let i = 0; i < cm.length; i++) cm[i].position.y = by[i];
           }
         }
@@ -608,7 +737,7 @@
         state.hist.unshift([x, y, z]);
         if (state.hist.length > 12) state.hist.pop();
         (state.trail || []).forEach((puff, i) => {
-          const sample = state.hist[(i + 1) * 2];
+          const sample = !rm && state.hist[(i + 1) * 2];
           if (sample) {
             puff.position.set(sample[0], sample[1], sample[2]);
             puff.material.color.set(state.trailGold ? "#ffd84a" : "#e4ff7a");
@@ -628,7 +757,7 @@
       if (state.timingRing && flight.dir === 1) {
         state.timingRing.visible = true;
         state.timingRing.position.set(flight.tx, 0.08, flight.tz);
-        state.timingRing.scale.setScalar(Math.max(0.55, 1.85 - Math.min(1.15, c) * 0.95));
+        state.timingRing.scale.setScalar(rm ? 1 : Math.max(0.55, 1.85 - Math.min(1.15, c) * 0.95));
         state.timingRing.material.color.set(c >= 0.78 ? "#ffd84a" : "#ffffff");
       } else if (state.timingRing) {
         state.timingRing.visible = false;
@@ -654,18 +783,18 @@
           state.swingHeld = 0;
           state.swingTier = null;
           state.trailGold = power;
-          const hitArenaB = state.dyn && state.dyn.parent;
-          if (hitArenaB) {
-            const br = hitArenaB.getObjectByName("v-tennis-bounce-ring");
+          const hitArena = state.dyn && state.dyn.parent;
+          if (!rm && hitArena) {
+            const br = getFxRefs(hitArena).bounceRing;
             if (br) { br.position.set(flight.tx, 0.06, flight.tz); br.visible = true; br.scale.setScalar(0.6); state.bounceT = 0.28; }
           }
-          if (power) {
+          if (power && !rm) {
             state.hitStop = 0.055;
             state.impactT = 0.38;
-            const hitArena = state.dyn && state.dyn.parent;
             if (hitArena) {
-              const iRing = hitArena.getObjectByName("v-tennis-impact-ring");
-              const iSparks = hitArena.getObjectByName("v-tennis-impact-sparks");
+              const fxHit = getFxRefs(hitArena);
+              const iRing = fxHit.impactRing;
+              const iSparks = fxHit.impactSparks;
               if (iRing) { iRing.position.set(s.x, 1.2, s.z); iRing.visible = true; iRing.scale.setScalar(0.8); }
               if (iSparks) { iSparks.position.set(s.x, 1.2, s.z); iSparks.visible = true; iSparks.scale.setScalar(0.85); }
             }
@@ -737,18 +866,47 @@
       }
       paintBar(m);
     };
-    game.onFinish = function (state) {
-      if (_prevDyn && window.PEMatch && window.PEMatch.disposeObjectGpu) {
-        window.PEMatch.disposeObjectGpu(_prevDyn);
-        _prevDyn = null;
+    game.dispose = function (state, opts) {
+      if (_recapTimer) {
+        clearTimeout(_recapTimer);
+        _recapTimer = null;
       }
+      removeAllListeners();
+      if (window.PEMatch && _oppPickFn && window.PEMatch.onOppPick === _oppPickFn) {
+        window.PEMatch.onOppPick = null;
+      }
+      _oppPickFn = null;
+      const disposeGpu = window.PEMatch && window.PEMatch.disposeObjectGpu;
+      if (_prevDyn) {
+        disposeDynOnce(_prevDyn);
+      }
+      if (state && state.dyn && state.dyn !== _prevDyn) {
+        disposeDynOnce(state.dyn);
+      }
+      _prevDyn = null;
+      if (opts && opts.arena) {
+        if (disposeGpu) disposeGpu(opts.arena);
+        if (opts.arena.userData) {
+          opts.arena.userData.cheerMeshes = null;
+          opts.arena.userData.cheerBaseY = null;
+        }
+      }
+      // Dispose shared textures only alongside arena teardown so live persistent meshes never reference disposed textures.
+      if (opts && (opts.textures || opts.arena)) {
+        disposeSharedTextures();
+      }
+      clearFxCache();
+    };
+    game.onFinish = function (state) {
+      game.dispose(state);
       if (window.PrincessExplorer.chars) window.PrincessExplorer.chars.restorePrincess();
       if (window.PEMatch && window.PEMatch.hushWorld) window.PEMatch.hushWorld(null, false);
       const m = state && state.match;
       if (!m) return;
       const bar = document.getElementById("v-tennis-bar");
       if (bar) bar.style.display = "none";
-      setTimeout(function () {
+      _recapTimer = setTimeout(function () {
+        _recapTimer = null;
         const card = document.getElementById("a35-card");
         if (!card || document.getElementById("v-tennis-recap")) return;
         card.insertAdjacentHTML("beforeend", recapHtml(m));
@@ -759,7 +917,11 @@
     };
     window.PEMatch.watchClose();
   }
-  window.PETennisRules = { freshMatch, scorePoint, pointText, statusLine, opponentReturns, clip, OPPONENTS };
+  window.PETennisRules = { freshMatch, scorePoint, pointText, statusLine, opponentReturns, clip, reducedMotion, OPPONENTS };
+  function onLoad() {
+    removeAllListeners();
+    boot();
+  }
   if (document.readyState === "complete") boot();
-  else window.addEventListener("load", boot);
+  else trackListener(window, "load", onLoad);
 })();

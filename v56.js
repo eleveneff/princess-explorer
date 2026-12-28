@@ -1494,7 +1494,6 @@
       if (Math.hypot(PE.princess.position.x - POOLS.x, PE.princess.position.z - POOLS.z) < 6.5) {
         questDone("compass");
         collectPostcard("cc_tide");
-        collectPostcard("cc_compass");
         openTide();
         return true;
       }
@@ -1588,7 +1587,7 @@
       "#v56-compass svg{width:22px;height:22px;flex:0 0 22px;display:block}",
       "#v56-compass span{overflow-wrap:anywhere}",
       "@media (max-width:480px){#v56-compass{top:74px;max-width:calc(100vw - 16px);padding:5px 10px;font-size:12px;border-radius:16px}}",
-      "@media (max-width:1100px) and (min-height:500px){#castle-exit-btn.show{top:auto !important;bottom:16px !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;height:56px !important;width:max-content !important}}",
+      "@media (max-width:560px) and (min-height:500px){#castle-exit-btn.show{top:auto !important;bottom:174px !important;left:auto !important;right:10px !important;transform:none !important;height:44px !important;font-size:14px !important;padding:0 12px !important;width:max-content !important;max-width:calc(100vw - 20px) !important}}",
       "@media (max-height:450px){#castle-exit-btn.show{top:auto !important;bottom:8px !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;height:40px !important;width:max-content !important;max-width:240px !important;margin:0 !important}}"
     ].join("");
     document.head.appendChild(s);
@@ -1903,7 +1902,7 @@
       const p = PE.princess.position;
       if (Math.hypot(p.x - SHELLS.x, p.z - SHELLS.z) < 4.5) collectPostcard("cc_shell");
       if (Math.hypot(p.x - POOLS.x, p.z - POOLS.z) < 6.5) collectPostcard("cc_tide");
-      if (Math.hypot(p.x - 2.4, p.z + 0.2) < 3.8) collectPostcard("cc_compass");
+      if (Math.hypot(p.x - 2.4, p.z + 0.2) < 2.0 && Math.hypot(p.x - 1.8, p.z - 0.2) > 0.35) collectPostcard("cc_compass");
     }
     if (mode === "cove" && bar && bar.dataset.play !== "1") bar.classList.add("hidden");
     updateCompass();
