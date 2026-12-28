@@ -185,13 +185,17 @@ const forbiddenMeshes = [
   makeMockMesh("biscuit-body", "MeshLambertMaterial", "v34-biscuit"),
   makeMockMesh("moat-swan", "MeshLambertMaterial", "v34-moat"),
   makeMockMesh("v4-plot-garden", "MeshLambertMaterial", "v4-build-plots"),
-  makeMockMesh("unlit-sign", "MeshBasicMaterial", "pe-phase1c-courtyard-static"),
-  makeMockMesh("pbr-trim", "MeshStandardMaterial", "pe-phase1c-courtyard-static")
+  makeMockMesh("unlit-sign", "MeshBasicMaterial", "pe-courtyard-static"),
+  makeMockMesh("pbr-trim", "MeshStandardMaterial", "pe-courtyard-static"),
+  makeMockMesh("stream-drops", "MeshLambertMaterial", "v46-stream"),
+  makeMockMesh("pe-phase1c-portcullis-shield", "MeshLambertMaterial", "pe-phase1c-portcullis-backing"),
+  makeMockMesh("v54-chunk", "MeshLambertMaterial", "v54-world"),
+  makeMockMesh("pe-contact", "MeshLambertMaterial", "")
 ];
 const fakeScene = {
   getObjectByName(n) {
     if (n === "pe-phase1c-static-batch") return null;
-    if (n === "pe-phase1c-courtyard-static") {
+    if (n === "pe-courtyard-static") {
       return {
         name: n,
         traverse(fn) { forbiddenMeshes.forEach(fn); }
@@ -201,10 +205,175 @@ const fakeScene = {
   }
 };
 const batchedCount = upgrade.batchStaticCourtyardMeshes({ Vector3: null }, fakeScene);
-assert.equal(batchedCount, 0, "allowlist batching must NOT touch biscuit, moat, v4 plots, Basic, or Standard meshes");
+assert.equal(batchedCount, 0, "allowlist batching must NOT touch biscuit, moat, v4 plots, stream-drops, shield, v54-world, pe-contact, Basic, or Standard meshes");
 assert.equal(batching.allowedMaterialType, "MeshLambertMaterial");
-assert.ok(Array.isArray(batching.allowlistGroups) && batching.allowlistGroups.length >= 1);
+assert.deepEqual(
+  Array.from(batching.allowlistGroups),
+  ["pe-courtyard-static", "v52-post", "v52-rail", "v45-posts", "v46-skirt"],
+  "allowlistGroups must target real live courtyard/fence group names"
+);
 assert.ok(!/scene\.traverse\(/.test(castleSrc.slice(castleSrc.indexOf("function batchStaticCourtyardMeshes"), castleSrc.indexOf("function expandShadowFrustum"))), "batchStaticCourtyardMeshes must NOT blindly traverse PE.scene");
+
+// 14b. PR 2: Verify pe-phase1c-static-batch is ACTUALLY created from real allowlisted meshes,
+//      preserves vertex colors, names unnamed courtyard group, and excludes protected/animated nodes.
+class MockVec3 {
+  constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+  set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  fromBufferAttribute(attr, i) { this.x = attr.array[i * 3]; this.y = attr.array[i * 3 + 1]; this.z = attr.array[i * 3 + 2]; return this; }
+  applyMatrix4() { return this; }
+  applyMatrix3() { return this; }
+  normalize() { return this; }
+}
+class MockColor {
+  constructor(hex = 0xffffff) { this.r = 1; this.g = 1; this.b = 1; this.set(hex); }
+  set(hex) {
+    if (typeof hex === "number") {
+      this.r = ((hex >> 16) & 255) / 255;
+      this.g = ((hex >> 8) & 255) / 255;
+      this.b = (hex & 255) / 255;
+    } else if (typeof hex === "string" && hex.startsWith("#") && hex.length === 7) {
+      this.r = parseInt(hex.slice(1, 3), 16) / 255;
+      this.g = parseInt(hex.slice(3, 5), 16) / 255;
+      this.b = parseInt(hex.slice(5, 7), 16) / 255;
+    }
+    return this;
+  }
+}
+class MockAttr {
+  constructor(array, itemSize) { this.array = array; this.itemSize = itemSize; this.count = array.length / itemSize; }
+  getX(i) { return this.array[i * this.itemSize]; }
+  getY(i) { return this.array[i * this.itemSize + 1]; }
+  getZ(i) { return this.array[i * this.itemSize + 2]; }
+}
+class MockGeo {
+  constructor(withColor = false) {
+    this.attributes = {
+      position: new MockAttr(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3),
+      normal: new MockAttr(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3)
+    };
+    if (withColor) {
+      this.attributes.color = new MockAttr(new Float32Array([0.2, 0.4, 0.6, 0.2, 0.4, 0.6, 0.2, 0.4, 0.6]), 3);
+    }
+    this.boundingSphere = { radius: 1.0 };
+  }
+  clone() {
+    const g = new MockGeo(!!this.attributes.color);
+    g.attributes.position = new MockAttr(new Float32Array(this.attributes.position.array), 3);
+    g.attributes.normal = new MockAttr(new Float32Array(this.attributes.normal.array), 3);
+    if (this.attributes.color) g.attributes.color = new MockAttr(new Float32Array(this.attributes.color.array), 3);
+    return g;
+  }
+  setAttribute(k, v) { this.attributes[k] = v; }
+  computeBoundingBox() {}
+  computeBoundingSphere() { this.boundingSphere = { radius: 2.0 }; }
+  dispose() {}
+}
+const MockTHREE = {
+  Vector3: MockVec3,
+  Color: MockColor,
+  Quaternion: class { setFromEuler() { return this; } },
+  Euler: class { set() { return this; } },
+  Matrix4: class { compose() { return this; } },
+  Matrix3: class { getNormalMatrix() { return this; } },
+  Float32BufferAttribute: MockAttr,
+  BufferGeometry: MockGeo,
+  MeshLambertMaterial: class { constructor(o = {}) { this.type = "MeshLambertMaterial"; Object.assign(this, o); } },
+  Mesh: class { constructor(geo, mat) { this.isMesh = true; this.geometry = geo; this.material = mat; this.visible = true; this.userData = {}; } }
+};
+function makeStaticMesh(name, parent, withVertexColors = false, color = "#cc8855") {
+  const m = new MockTHREE.Mesh(
+    new MockGeo(withVertexColors),
+    { type: "MeshLambertMaterial", color, vertexColors: withVertexColors }
+  );
+  m.name = name;
+  m.parent = parent;
+  m.matrixWorld = {};
+  m.getWorldPosition = (out) => out.set(4, 0, 4);
+  return m;
+}
+function makeGroup(name, children = []) {
+  const g = {
+    name,
+    isGroup: true,
+    visible: true,
+    children,
+    parent: null,
+    add(c) { c.parent = this; this.children.push(c); },
+    remove(c) { this.children = this.children.filter((x) => x !== c); },
+    traverse(fn) { fn(this); this.children.slice().forEach((c) => c.traverse ? c.traverse(fn) : fn(c)); }
+  };
+  children.forEach((c) => { c.parent = g; });
+  return g;
+}
+
+const liveChildren = [];
+const liveScene = {
+  children: liveChildren,
+  updateMatrixWorld() {},
+  add(c) { c.parent = this; liveChildren.push(c); },
+  remove(c) { const idx = liveChildren.indexOf(c); if (idx >= 0) liveChildren.splice(idx, 1); },
+  getObjectByName(n) { return liveChildren.find((c) => c.name === n) || null; }
+};
+
+// Unnamed static courtyard <Group> (6 eligible static Lambert meshes)
+const unnamedCourtyard = makeGroup("", []);
+for (let i = 0; i < 6; i++) unnamedCourtyard.add(makeStaticMesh("", unnamedCourtyard, false, "#efe1ce"));
+liveScene.add(unnamedCourtyard);
+
+// 23 vertex-colored v52-post + 6 vertex-colored v52-rail directly on scene
+for (let i = 0; i < 23; i++) liveScene.add(makeStaticMesh("v52-post", liveScene, true));
+for (let i = 0; i < 6; i++) liveScene.add(makeStaticMesh("v52-rail", liveScene, true));
+
+// 4 v45-posts (each: 3 static Lambert meshes + 1 textured transparent face plane that must be skipped)
+const v45Posts = makeGroup("v45-posts", []);
+for (let i = 0; i < 4; i++) {
+  const post = makeGroup("", []);
+  post.add(makeStaticMesh("", post, false, "#8b5a2b"));
+  post.add(makeStaticMesh("", post, false, "#f8efe2"));
+  post.add(makeStaticMesh("", post, false, "#ffd447"));
+  const face = makeStaticMesh("", post, false, "#ffffff");
+  face.material.map = {};
+  face.material.transparent = true;
+  post.add(face);
+  v45Posts.add(post);
+}
+liveScene.add(v45Posts);
+
+// Excluded protected groups that must remain untouched
+const biscuitGrp = makeGroup("v34-biscuit", [makeStaticMesh("biscuit-head", null, false)]);
+const moatGrp = makeGroup("v34-moat", [makeStaticMesh("moat-water", null, false)]);
+const v54Grp = makeGroup("v54-world", [makeStaticMesh("v54-chunk", null, false)]);
+liveScene.add(biscuitGrp);
+liveScene.add(moatGrp);
+liveScene.add(v54Grp);
+
+const expectedMerged = 6 + 23 + 6 + 12; // 47 exact eligible static meshes
+const mergedActual = upgrade.batchStaticCourtyardMeshes(MockTHREE, liveScene);
+assert.equal(mergedActual, expectedMerged, `expected exactly ${expectedMerged} merged static meshes, got ${mergedActual}`);
+assert.equal(unnamedCourtyard.name, "pe-courtyard-static", "unnamed courtyard group must be named pe-courtyard-static");
+const staticBatch = liveScene.getObjectByName("pe-phase1c-static-batch");
+assert.ok(staticBatch, "pe-phase1c-static-batch MUST be created at runtime");
+assert.equal(staticBatch.userData.mergedCount, expectedMerged);
+assert.equal(staticBatch.geometry.attributes.position.count, expectedMerged * 3);
+// Check vertex colors from first v52-post (after the 6 courtyard meshes) were preserved verbatim
+const postColOffset = 6 * 3 * 3;
+assert.ok(Math.abs(staticBatch.geometry.attributes.color.array[postColOffset] - 0.2) < 1e-5, "vertex color R preserved");
+assert.ok(Math.abs(staticBatch.geometry.attributes.color.array[postColOffset + 1] - 0.4) < 1e-5, "vertex color G preserved");
+assert.ok(Math.abs(staticBatch.geometry.attributes.color.array[postColOffset + 2] - 0.6) < 1e-5, "vertex color B preserved");
+// Excluded groups untouched & textured v45-posts face planes kept
+assert.equal(biscuitGrp.children.length, 1, "v34-biscuit must be untouched");
+assert.equal(moatGrp.children.length, 1, "v34-moat must be untouched");
+assert.equal(v54Grp.children.length, 1, "v54-world must be untouched");
+assert.equal(v45Posts.children.reduce((n, p) => n + p.children.length, 0), 4, "all 4 textured v45-posts face planes must remain");
+
+// 14c. Verify pe-phase1c-portcullis-shield is parented to retractable pe-phase1c-portcullis-backing
+assert.ok(/shield\.name\s*=\s*"pe-phase1c-portcullis-shield"/.test(castleSrc));
+assert.ok(/mesh\.add\(shield\)/.test(castleSrc), "pe-phase1c-portcullis-shield must be parented to pe-phase1c-portcullis-backing");
+
+// 14d. Verify pe-core.js + pe-world-scale.js wired in index.html
+const idxHtml = read("index.html");
+assert.ok(idxHtml.includes('<script src="pe-core.js"></script>'), "pe-core.js must be wired in index.html");
+assert.ok(idxHtml.includes('<script src="pe-world-scale.js"></script>'), "pe-world-scale.js must be wired in index.html");
 
 // 15. r5 BLOCKER #2: Retractable pe-phase1c-portcullis-backing synchronized with v34-portcullis
 assert.ok(/name = "pe-phase1c-portcullis-backing"/.test(castleSrc), "backing panel must be its own separate mesh");
@@ -218,7 +387,7 @@ assert.equal(upgrade.syncPortcullisBacking(fakeBacking, { visible: false, positi
 assert.equal(fakeBacking.visible, false, "backing panel must hide when portcullis is hidden");
 
 console.log(
-  `PASS pe-phase1c-castle r5: keep=${keep.finialTopY}u, showShell guard ok, markers jump<=0.02u/frame, ` +
+  `PASS pe-phase1c-castle r5 + PR 2 (merged=${mergedActual}, delta=-${mergedActual - 1} draws): keep=${keep.finialTopY}u, showShell guard ok, markers jump<=0.02u/frame, ` +
   `gatehouse=${gatehouse.totalWidth}x${gatehouse.totalHeight}u (backing ${gatehouse.backingWidth}x${gatehouse.backingHeight}u @ z=${gatehouse.backingZ}, merlonTop ${merlonTop.toFixed(2)} < spireBase ${gatehouse.spireBaseY}), ` +
   `side lancets ok, non-shared disposal ok, draws ${drawBudget.baselineDecorativeDraws}->${drawBudget.upgradedDecorativeDraws} (${drawBudget.deltaDraws}), ` +
   `projected home=${drawBudget.projectedHomeDraws}/return=${drawBudget.projectedCastleReturnDraws} (<=385), precheck wired, 0 WebGPU, v54 locked`

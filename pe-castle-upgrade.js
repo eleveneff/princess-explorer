@@ -106,9 +106,10 @@
       maxSphereRadius: 6.0,
       maxVertsPerMesh: 2500,
       maxWorldDist: 55,
-      allowlistGroups: Object.freeze(["pe-phase1c-courtyard-static", "v34-courtyard-masonry", "pe-courtyard-trim", "v46-skirt-static"]),
+      allowlistGroups: Object.freeze(["pe-courtyard-static", "v52-post", "v52-rail", "v45-posts", "v46-skirt"]),
       allowedMaterialType: "MeshLambertMaterial",
-      maxBatchedMeshes: 120,
+      allowVertexColors: true,
+      maxBatchedMeshes: 220,
       estimatedPostReturnSavings: 60
     }),
     drawBudget: Object.freeze({
@@ -130,6 +131,13 @@
 
   function isMotionPaused() {
     if (root && root.__videoPause) return true;
+    if (root && root.PECore && typeof root.PECore.motionPaused === "function") {
+      try {
+        if (root.PECore.motionPaused()) return true;
+      } catch (err) {
+        if (typeof console !== "undefined" && console.debug) console.debug("PECore.motionPaused probe skipped:", err);
+      }
+    }
     if (root && typeof root.reducedMotion === "function") {
       try {
         if (root.reducedMotion()) return true;
@@ -200,7 +208,10 @@
       if (!gSrc || !gSrc.attributes || !gSrc.attributes.position) return false;
       const g = gSrc.index ? gSrc.toNonIndexed() : gSrc.clone();
       if (!g.attributes.normal) g.computeVertexNormals();
-      const matColor = mesh.material && mesh.material.color ? mesh.material.color : null;
+      const mat = mesh.material;
+      const useVertexColors = !!(mat && mat.vertexColors && g.attributes.color);
+      const vColAttr = useVertexColors ? g.attributes.color : null;
+      const matColor = mat && mat.color ? mat.color : null;
       tmpColor.set(matColor || 0xffffff);
       normalMat.getNormalMatrix(worldMat);
 
@@ -211,7 +222,11 @@
         positions.push(v.x, v.y, v.z);
         v.fromBufferAttribute(nAttr, i).applyMatrix3(normalMat).normalize();
         normals.push(v.x, v.y, v.z);
-        colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+        if (vColAttr) {
+          colors.push(vColAttr.getX(i), vColAttr.getY(i), vColAttr.getZ(i));
+        } else {
+          colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+        }
       }
       g.dispose();
       return true;
@@ -650,14 +665,16 @@
         n === "v34-biscuit" || n === "v34-moat" || n === "v34-portcullis" || n === "v34-drawbridge" ||
         n === "v54-world" || n === "v53-inside" || n === "v53-panorama" ||
         n === "v55-world" || n === "v56-world" || n === "v57-world" ||
-        n === "sunridge-world" || n === "stream-drops" ||
+        n === "sunridge-world" || n === "stream-drops" || n === "pe-contact" ||
+        n === "pe-phase1c-portcullis-shield" || n === "pe-phase1c-portcullis-backing" ||
+        n === "v52-sign-pivot" ||
         n.indexOf("pe-phase1c-") === 0 || n.indexOf("v4-") === 0 || n.indexOf("plot") >= 0 ||
         n.indexOf("swan") >= 0 || n.indexOf("duck") >= 0 || n.indexOf("fish") >= 0 ||
         n.indexOf("chain") >= 0 || n.indexOf("build") >= 0
       ) {
         return true;
       }
-      if (p.userData && (p.userData.flag || p.userData.ph != null || p.userData.bob || p.userData.anim || p.userData.fxJitter || p.userData.v54shell)) {
+      if (p.userData && (p.userData.flag || p.userData.ph != null || p.userData.bob || p.userData.anim || p.userData.fxJitter || p.userData.v54shell || p.userData.v52yaw)) {
         return true;
       }
       p = p.parent;
@@ -665,69 +682,144 @@
     return false;
   }
 
-  // Strictly allowlisted batching: only merges MeshLambertMaterial static meshes inside known allowlist groups.
+  function isBatchEligibleMesh(o, princess, B, tmpPos) {
+    if (!o || !o.isMesh || !o.visible) return false;
+    if (o.isInstancedMesh || o.isSkinnedMesh || o.isSprite || o.isLine || o.isPoints) return false;
+    if (isBatchExcludedNode(o, princess)) return false;
+
+    const mat = o.material;
+    if (!mat || Array.isArray(mat)) return false;
+    // Strict material matching: MeshLambertMaterial ONLY (never convert Basic, Phong, Shader, or Standard/PBR).
+    if (mat.type !== B.allowedMaterialType) return false;
+    if (mat.map || mat.emissiveMap || mat.transparent || mat.alphaTest || mat.uniforms) return false;
+    if (mat.vertexColors && !B.allowVertexColors) return false;
+    if (mat.side === 2) return false;
+    if (mat.emissive && ((mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.05)) return false;
+
+    const g = o.geometry;
+    if (!g || !g.attributes || !g.attributes.position) return false;
+    if (mat.vertexColors && !g.attributes.color) return false;
+    const vCount = g.index ? g.index.count : g.attributes.position.count;
+    if (vCount <= 0 || vCount > B.maxVertsPerMesh) return false;
+
+    if (typeof g.computeBoundingSphere === "function" && !g.boundingSphere) g.computeBoundingSphere();
+    if (!g.boundingSphere || g.boundingSphere.radius > B.maxSphereRadius) return false;
+
+    if (tmpPos && typeof o.getWorldPosition === "function") {
+      o.getWorldPosition(tmpPos);
+      if (Math.hypot(tmpPos.x, tmpPos.z) > B.maxWorldDist) return false;
+    }
+    return true;
+  }
+
+  // Safely identifies & names unnamed static courtyard <Group> containers in scene.children
+  // without touching locked v54.js or animated/player groups.
+  function tagCourtyardStaticGroup(scene, princess) {
+    const tagged = [];
+    if (!scene || !Array.isArray(scene.children)) return tagged;
+    const B = SPEC.batching;
+    for (let i = 0; i < scene.children.length; i++) {
+      const ch = scene.children[i];
+      if (!ch || !ch.isGroup || ch.name || ch === princess) continue;
+      if (isBatchExcludedNode(ch, princess)) continue;
+      if (typeof ch.traverse !== "function") continue;
+      let hasForbidden = false;
+      let eligibleCount = 0;
+      ch.traverse(function (o) {
+        if (!o || o === ch) return;
+        if (o === princess || o.name === "pe-contact") { hasForbidden = true; return; }
+        if (isBatchEligibleMesh(o, princess, B, null)) eligibleCount++;
+      });
+      if (!hasForbidden && eligibleCount >= 4) {
+        ch.name = "pe-courtyard-static";
+        tagged.push(ch);
+      }
+    }
+    return tagged;
+  }
+
+  // Strictly allowlisted batching: merges static MeshLambertMaterial meshes from real live allowlisted
+  // groups & top-level v52-post / v52-rail meshes into pe-phase1c-static-batch.
   function batchStaticCourtyardMeshes(THREE, scene) {
     if (!scene || scene.getObjectByName("pe-phase1c-static-batch")) return 0;
     const PE = root && root.PrincessExplorer;
     const princess = PE ? PE.princess : null;
     const B = SPEC.batching;
     if (typeof scene.updateMatrixWorld === "function") scene.updateMatrixWorld(true);
+    tagCourtyardStaticGroup(scene, princess);
+
+    const allowSet = {};
+    for (let gi = 0; gi < B.allowlistGroups.length; gi++) {
+      allowSet[B.allowlistGroups[gi]] = true;
+    }
     const tmpPos = THREE.Vector3 ? new THREE.Vector3() : null;
     const candidates = [];
+    const seen = new Set();
+    const visitNode = function (o) {
+      if (candidates.length >= B.maxBatchedMeshes) return;
+      if (seen.has(o)) return;
+      if (!isBatchEligibleMesh(o, princess, B, tmpPos)) return;
+      seen.add(o);
+      candidates.push(o);
+    };
 
-    for (let gi = 0; gi < B.allowlistGroups.length; gi++) {
-      const grp = scene.getObjectByName ? scene.getObjectByName(B.allowlistGroups[gi]) : null;
-      if (!grp || typeof grp.traverse !== "function") continue;
-      grp.traverse(function (o) {
-        if (candidates.length >= B.maxBatchedMeshes) return;
-        if (!o || !o.isMesh || !o.visible) return;
-        if (o.isInstancedMesh || o.isSkinnedMesh || o.isSprite || o.isLine || o.isPoints) return;
-        if (isBatchExcludedNode(o, princess)) return;
+    const roots = [];
+    if (Array.isArray(scene.children)) {
+      for (let i = 0; i < scene.children.length; i++) {
+        const ch = scene.children[i];
+        if (ch && allowSet[ch.name]) roots.push(ch);
+      }
+    } else if (typeof scene.getObjectByName === "function") {
+      for (let gi = 0; gi < B.allowlistGroups.length; gi++) {
+        const grp = scene.getObjectByName(B.allowlistGroups[gi]);
+        if (grp) roots.push(grp);
+      }
+    }
 
-        const mat = o.material;
-        if (!mat || Array.isArray(mat)) return;
-        // Strict material matching: MeshLambertMaterial ONLY (never convert Basic or Standard/PBR).
-        if (mat.type !== B.allowedMaterialType) return;
-        if (mat.map || mat.emissiveMap || mat.transparent || mat.alphaTest || mat.vertexColors || mat.uniforms) return;
-        if (mat.side === 2) return;
-        if (mat.emissive && ((mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.05)) return;
-
-        const g = o.geometry;
-        if (!g || !g.attributes || !g.attributes.position) return;
-        const vCount = g.index ? g.index.count : g.attributes.position.count;
-        if (vCount <= 0 || vCount > B.maxVertsPerMesh) return;
-
-        if (typeof g.computeBoundingSphere === "function" && !g.boundingSphere) g.computeBoundingSphere();
-        if (!g.boundingSphere || g.boundingSphere.radius > B.maxSphereRadius) return;
-
-        if (tmpPos && typeof o.getWorldPosition === "function") {
-          o.getWorldPosition(tmpPos);
-          if (Math.hypot(tmpPos.x, tmpPos.z) > B.maxWorldDist) return;
-        }
-
-        candidates.push(o);
-      });
+    for (let ri = 0; ri < roots.length; ri++) {
+      const node = roots[ri];
+      if (!node) continue;
+      if (node.isMesh) {
+        visitNode(node);
+      } else if (typeof node.traverse === "function") {
+        node.traverse(visitNode);
+      }
     }
 
     if (candidates.length < 4) return 0;
 
     const merger = createColorMerger(THREE, false);
     const merged = [];
+    const groupCounts = {};
     for (let i = 0; i < candidates.length; i++) {
       const m = candidates[i];
-      if (merger.appendWorldMesh(m, m.matrixWorld)) merged.push(m);
+      if (merger.appendWorldMesh(m, m.matrixWorld)) {
+        merged.push(m);
+        const key = m.name || (m.parent && m.parent.name) || "pe-courtyard-static";
+        groupCounts[key] = (groupCounts[key] || 0) + 1;
+      }
     }
     if (merged.length < 4 || merger.getVertexCount() === 0) return 0;
 
     const batchMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const batchMesh = merger.build("pe-phase1c-static-batch", batchMat);
+    const stats = {
+      mergedCount: merged.length,
+      drawDelta: -(merged.length - 1),
+      vertexCount: merger.getVertexCount(),
+      groups: groupCounts
+    };
+    batchMesh.userData.mergedCount = stats.mergedCount;
+    batchMesh.userData.batchStats = stats;
+    api.lastBatchStats = stats;
+    if (root) root.__pePr2BatchStats = stats;
     protectVisibility(batchMesh);
     scene.add(batchMesh);
 
     for (let i = 0; i < merged.length; i++) {
       const m = merged[i];
       m.visible = false;
-      if (m.parent) m.parent.remove(m);
+      if (m.parent && typeof m.parent.remove === "function") m.parent.remove(m);
       if (m.geometry && typeof m.geometry.dispose === "function") m.geometry.dispose();
     }
     return merged.length;
@@ -805,8 +897,9 @@
       syncPortcullisBacking(portcullisBacking, portcullisObj);
     }
 
-    // 3. Batch redundant static un-textured courtyard/home meshes so spawn & castle-return stay < 400.
+    // 3. Batch redundant static courtyard/fence meshes into pe-phase1c-static-batch.
     batchStaticCourtyardMeshes(THREE, scene);
+    const staticBatch = scene.getObjectByName("pe-phase1c-static-batch");
 
     // 4. Shift castle zone sign sprite (21.2 u) & earned star (23.8 u) synchronously above the 19.2 u finial.
     if (PE.zones && PE.zones.castle) {
@@ -827,6 +920,7 @@
       let rafId = 0;
       const tick = function (now) {
         if (portcullisBacking) syncPortcullisBacking(portcullisBacking, portcullisObj);
+        if (staticBatch) staticBatch.visible = !isPlayerInCastle();
         if (!isMotionPaused()) {
           const t = (now || 0) * 0.001;
           for (let i = 0; i < anchors.length; i++) {
@@ -859,7 +953,9 @@
     liftMarkerHeight,
     isSharedMaterial,
     disposeAndRemoveChildren,
+    tagCourtyardStaticGroup,
     batchStaticCourtyardMeshes,
+    lastBatchStats: null,
     upgradeRuntime,
     buildKeepGroup,
     buildGatehouseDecor,
