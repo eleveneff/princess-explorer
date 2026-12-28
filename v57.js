@@ -976,21 +976,48 @@
       { id: "bv_bunny", x: -16, z: 10 }
     ];
     if (THREE.InstancedMesh && THREE.OctahedronGeometry) {
-      const pcGeo = new THREE.OctahedronGeometry(0.32, 0);
-      const pcMat = new THREE.MeshBasicMaterial({ color: "#ffd86b" });
+      const pcGeo = new THREE.OctahedronGeometry(0.58, 0);
+      const pcMat = new THREE.MeshBasicMaterial({ color: "#ffbe24" });
       const pcMarks = new THREE.InstancedMesh(pcGeo, pcMat, VALE_PC_SPOTS.length);
       pcMarks.name = "v57-postcard-markers";
       pcMarks.userData.spots = VALE_PC_SPOTS;
+      const outMat = new THREE.MeshBasicMaterial({ color: "#2a1c0e", side: THREE.BackSide !== undefined ? THREE.BackSide : 1 });
+      const pcOut = new THREE.InstancedMesh(pcGeo, outMat, VALE_PC_SPOTS.length);
+      pcOut.name = "v57-postcard-markers-outline";
       const pmDummy = new THREE.Object3D();
+      pcMarks.userData.dummy = pmDummy;
+      pcMarks.userData.outline = pcOut;
+      const pcApiInit = window.PrincessExplorer && window.PrincessExplorer.postcards;
+      let initMask = 0;
       VALE_PC_SPOTS.forEach((sp, i) => {
-        pmDummy.position.set(sp.x, 1.35, sp.z);
-        pmDummy.scale.set(1, 1, 1);
-        pmDummy.updateMatrix();
-        pcMarks.setMatrixAt(i, pmDummy.matrix);
+        const got = !!(pcApiInit && typeof pcApiInit.has === "function" && pcApiInit.has(sp.id));
+        if (got) {
+          initMask |= (1 << i);
+          pmDummy.position.set(sp.x, -40, sp.z);
+          pmDummy.scale.set(0.001, 0.001, 0.001);
+          pmDummy.rotation.set(0, 0, 0);
+          pmDummy.updateMatrix();
+          pcMarks.setMatrixAt(i, pmDummy.matrix);
+          pcOut.setMatrixAt(i, pmDummy.matrix);
+        } else {
+          pmDummy.position.set(sp.x, 2.25, sp.z);
+          pmDummy.scale.set(1, 1, 1);
+          pmDummy.rotation.set(0, i, 0);
+          pmDummy.updateMatrix();
+          pcMarks.setMatrixAt(i, pmDummy.matrix);
+          pmDummy.scale.set(1.18, 1.18, 1.18);
+          pmDummy.updateMatrix();
+          pcOut.setMatrixAt(i, pmDummy.matrix);
+        }
       });
+      pcMarks.userData.lastCollectedMask = initMask;
+      pcMarks.userData.initialized = true;
       pcMarks.instanceMatrix.needsUpdate = true;
+      pcOut.instanceMatrix.needsUpdate = true;
       pcMarks.frustumCulled = false;
+      pcOut.frustumCulled = false;
       root.add(pcMarks);
+      root.add(pcOut);
     }
     root.userData.cols = cols;
     root.userData.sky = sky;
@@ -1852,23 +1879,47 @@
         const pcMarks = world && world.getObjectByName("v57-postcard-markers");
         if (pcMarks && pcMarks.userData && pcMarks.userData.spots) {
           const pcApi = window.PrincessExplorer && window.PrincessExplorer.postcards;
-          const t = motionPaused() ? 0 : (typeof performance !== "undefined" ? performance.now() : Date.now()) * 0.003;
-          const dmy = new THREE.Object3D();
-          pcMarks.userData.spots.forEach((sp, i) => {
-            const got = !!(pcApi && typeof pcApi.has === "function" && pcApi.has(sp.id));
-            if (got) {
-              dmy.position.set(sp.x, -40, sp.z);
-              dmy.scale.set(0.001, 0.001, 0.001);
-              dmy.rotation.set(0, 0, 0);
-            } else {
-              dmy.position.set(sp.x, 1.35 + Math.sin(t + i * 1.7) * 0.14, sp.z);
-              dmy.scale.set(1, 1, 1);
-              dmy.rotation.set(0, t * 0.8 + i, 0);
+          const spots = pcMarks.userData.spots;
+          let mask = 0;
+          for (let i = 0; i < spots.length; i++) {
+            if (pcApi && typeof pcApi.has === "function" && pcApi.has(spots[i].id)) mask |= (1 << i);
+          }
+          const allDone = mask === (1 << spots.length) - 1;
+          const paused = motionPaused();
+          const changed = !pcMarks.userData.initialized || mask !== pcMarks.userData.lastCollectedMask;
+          if (changed || (!allDone && !paused)) {
+            const t = paused ? 0 : (typeof performance !== "undefined" ? performance.now() : Date.now()) * 0.003;
+            const pmDummy = pcMarks.userData.dummy || (pcMarks.userData.dummy = new THREE.Object3D());
+            const pcOut = pcMarks.userData.outline || (world && world.getObjectByName("v57-postcard-markers-outline"));
+            for (let i = 0; i < spots.length; i++) {
+              const sp = spots[i];
+              if (mask & (1 << i)) {
+                pmDummy.position.set(sp.x, -40, sp.z);
+                pmDummy.scale.set(0.001, 0.001, 0.001);
+                pmDummy.rotation.set(0, 0, 0);
+                pmDummy.updateMatrix();
+                pcMarks.setMatrixAt(i, pmDummy.matrix);
+                if (pcOut) pcOut.setMatrixAt(i, pmDummy.matrix);
+              } else {
+                const dist = Math.hypot(p.x - sp.x, p.z - sp.z);
+                const pulse = !paused && dist < 10.0 ? 1 + Math.sin(t * 2.4 + i) * 0.14 : 1;
+                pmDummy.position.set(sp.x, 2.25 + (paused ? 0 : Math.sin(t + i * 1.7) * 0.16), sp.z);
+                pmDummy.scale.set(pulse, pulse, pulse);
+                pmDummy.rotation.set(0, t * 0.8 + i, 0);
+                pmDummy.updateMatrix();
+                pcMarks.setMatrixAt(i, pmDummy.matrix);
+                if (pcOut) {
+                  pmDummy.scale.set(pulse * 1.18, pulse * 1.18, pulse * 1.18);
+                  pmDummy.updateMatrix();
+                  pcOut.setMatrixAt(i, pmDummy.matrix);
+                }
+              }
             }
-            dmy.updateMatrix();
-            pcMarks.setMatrixAt(i, dmy.matrix);
-          });
-          pcMarks.instanceMatrix.needsUpdate = true;
+            pcMarks.userData.lastCollectedMask = mask;
+            pcMarks.userData.initialized = true;
+            pcMarks.instanceMatrix.needsUpdate = true;
+            if (pcOut) pcOut.instanceMatrix.needsUpdate = true;
+          }
         }
       }
       const quest = document.getElementById("v57-quest");

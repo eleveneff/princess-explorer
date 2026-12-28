@@ -29,9 +29,34 @@
 
   function motionPaused() {
     if (typeof window === "undefined") return true;
-    if (window.__videoPause) return true;
+    if (window.__videoPause || window.__reduceMotion || window.__peReducedMotion) return true;
+    try {
+      const pe = window.PrincessExplorer;
+      if (pe && pe.reduceMotion) return true;
+      const st = pe && pe.state && pe.state();
+      if (st && (st.reduceMotion === true || st.reducedMotion === true)) return true;
+    } catch (_) { /* ignore */ }
     try {
       if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    } catch (_) { /* ignore */ }
+    return false;
+  }
+
+  function isAudioMuted() {
+    if (typeof window === "undefined") return true;
+    try {
+      if (window.PESfx && typeof window.PESfx.muted === "function" && window.PESfx.muted()) return true;
+    } catch (_) { /* ignore */ }
+    try {
+      if (typeof document !== "undefined") {
+        const btn = document.getElementById("sound");
+        if (btn && /off/i.test(btn.textContent || "")) return true;
+      }
+    } catch (_) { /* ignore */ }
+    try {
+      const pe = window.PrincessExplorer;
+      const st = pe && pe.state && pe.state();
+      if (st && st.sound === false) return true;
     } catch (_) { /* ignore */ }
     return false;
   }
@@ -70,6 +95,10 @@
   let state = loadState();
   let toastTimer = 0;
   let crownTimer = 0;
+  let crownAutoCloseTimer = 0;
+  let sparkleTimer = 0;
+  let crownAudioTimer = 0;
+  let crownAudioCtx = null;
   let disposed = false;
   const listeners = [];
   let exitObs = null;
@@ -104,6 +133,10 @@
     style.textContent = [
       "#pe-postcards-btn{position:fixed;top:12px;right:198px;z-index:20;height:48px;padding:0 14px;border-radius:999px;border:3px solid #f0b840;background:#fffaf0;color:#4f3518;font:700 15px/1 Trebuchet MS,sans-serif;display:inline-flex;align-items:center;gap:6px;box-shadow:0 3px 0 rgba(0,0,0,.14);cursor:pointer;box-sizing:border-box}",
       "#pe-postcards-btn.done{background:#fff3c4;border-color:#d89010}",
+      "#pe-postcards-btn.pe-sparkle{animation:pePostcardBtnPop .55s ease-out both}",
+      "#pe-postcards-btn.pe-sparkle::after{content:\"✨\";position:absolute;top:-10px;right:-6px;font-size:18px;line-height:1;pointer-events:none;animation:pePostcardSparkle .7s ease-out both}",
+      "@keyframes pePostcardBtnPop{0%{transform:scale(1);box-shadow:0 3px 0 rgba(0,0,0,.14),0 0 0 0 rgba(255,210,77,.85)}40%{transform:scale(1.1);box-shadow:0 3px 0 rgba(0,0,0,.14),0 0 0 10px rgba(255,210,77,0)}100%{transform:scale(1);box-shadow:0 3px 0 rgba(0,0,0,.14),0 0 0 0 rgba(255,210,77,0)}}",
+      "@keyframes pePostcardSparkle{0%{transform:scale(.4) translateY(6px) rotate(-20deg);opacity:0}35%{transform:scale(1.25) translateY(-4px) rotate(12deg);opacity:1}100%{transform:scale(.85) translateY(-14px) rotate(28deg);opacity:0}}",
       "body.a35 #pe-postcards-btn{display:none!important}",
       "@media (min-width:1101px){body:has(#castle-exit-btn.show) #pe-postcards-btn,body.pe-has-exit #pe-postcards-btn{right:442px}}",
       "@media (max-width:480px){#pe-postcards-btn{top:auto;bottom:210px;left:8px;right:auto;min-height:44px;height:44px;padding:0 10px;font-size:13px;border-width:2px;white-space:nowrap}}",
@@ -129,11 +162,15 @@
       "#pe-postcards-toast.show{display:block}",
       "#pe-postcards-crown{position:fixed;inset:0;z-index:60;background:rgba(44,24,60,.52);display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}",
       "#pe-postcards-crown.show{display:flex}",
-      "#pe-postcards-crown .panel{background:#fff8e1;border:6px solid #e0a820;border-radius:22px;padding:20px 24px;max-width:360px;text-align:center;color:#4f3518;font-family:Trebuchet MS,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.28)}",
+      "#pe-postcards-crown .panel{background:#fff8e1;border:6px solid #e0a820;border-radius:22px;padding:20px 24px;max-width:min(360px,calc(100vw - 32px));box-sizing:border-box;text-align:center;color:#4f3518;font-family:Trebuchet MS,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.28)}",
+      "#pe-postcards-crown .ribbon{display:inline-block;margin-bottom:8px;padding:3px 12px;border-radius:999px;background:#ffd966;border:2px solid #c98f18;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#4f3518}",
       "#pe-postcards-crown .big{font-size:56px;line-height:1.1;margin-bottom:6px}",
-      "#pe-postcards-crown.motion .big{animation:peCrownPop .6s ease-out both}",
+      "#pe-postcards-crown.motion .panel{animation:peCrownPanelIn .35s ease-out both}",
+      "#pe-postcards-crown.motion .big{animation:peCrownPop .65s ease-out both}",
+      "@keyframes peCrownPanelIn{0%{transform:scale(.92) translateY(10px);opacity:0}100%{transform:scale(1) translateY(0);opacity:1}}",
       "@keyframes peCrownPop{0%{transform:scale(.6) rotate(-10deg);opacity:.2}70%{transform:scale(1.12) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0deg);opacity:1}}",
-      "#pe-postcards-crown button{margin-top:12px;min-height:44px;padding:0 18px;border-radius:12px;border:3px solid #a06b22;background:#ffd966;color:#3d2b1f;font:700 16px Trebuchet MS,sans-serif;cursor:pointer}"
+      "#pe-postcards-crown button{margin-top:12px;min-height:44px;padding:0 18px;border-radius:12px;border:3px solid #a06b22;background:#ffd966;color:#3d2b1f;font:700 16px Trebuchet MS,sans-serif;cursor:pointer}",
+      "@media (prefers-reduced-motion:reduce){#pe-postcards-btn.pe-sparkle,#pe-postcards-btn.pe-sparkle::after,#pe-postcards-crown.motion .panel,#pe-postcards-crown.motion .big{animation:none!important}}"
     ].join("");
     document.head.appendChild(style);
 
@@ -193,6 +230,9 @@
     crown.setAttribute("aria-label", "Royal Explorer Crown Unlocked");
     const panel = document.createElement("div");
     panel.className = "panel";
+    const ribbon = document.createElement("div");
+    ribbon.className = "ribbon";
+    ribbon.textContent = "9/9 Postcards Complete";
     const big = document.createElement("div");
     big.className = "big";
     big.setAttribute("aria-hidden", "true");
@@ -205,6 +245,7 @@
     okBtn.type = "button";
     okBtn.id = "pe-postcards-crown-ok";
     okBtn.textContent = "Yay!";
+    panel.appendChild(ribbon);
     panel.appendChild(big);
     panel.appendChild(cTitle);
     panel.appendChild(cBody);
@@ -213,8 +254,7 @@
     document.body.appendChild(crown);
     track(crown, "click", (ev) => {
       if (ev.target === crown || (ev.target && ev.target.id === "pe-postcards-crown-ok")) {
-        crown.classList.remove("show");
-        crown.classList.remove("motion");
+        hideCrown();
       }
     });
 
@@ -330,16 +370,104 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), motionPaused() ? 1600 : 2600);
   }
 
-  function showCrown() {
+  function triggerBtnSparkle() {
+    if (disposed || motionPaused() || typeof document === "undefined") return false;
+    const btn = document.getElementById("pe-postcards-btn");
+    if (!btn || !btn.classList) return false;
+    clearTimeout(sparkleTimer);
+    btn.classList.remove("pe-sparkle");
+    try { void btn.offsetWidth; } catch (_) { /* ignore */ }
+    btn.classList.add("pe-sparkle");
+    sparkleTimer = setTimeout(() => {
+      sparkleTimer = 0;
+      if (btn && btn.classList) btn.classList.remove("pe-sparkle");
+    }, 750);
+    return true;
+  }
+
+  function closeCrownAudio() {
+    clearTimeout(crownAudioTimer);
+    crownAudioTimer = 0;
+    if (crownAudioCtx) {
+      const ctx = crownAudioCtx;
+      crownAudioCtx = null;
+      try {
+        if (typeof ctx.close === "function" && ctx.state !== "closed") {
+          const p = ctx.close();
+          if (p && typeof p.catch === "function") p.catch(() => { /* ignore */ });
+        }
+      } catch (_) { /* ignore */ }
+    }
+  }
+
+  function playCrownChime() {
+    if (disposed || isAudioMuted() || typeof window === "undefined") return false;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (typeof AudioCtx !== "function") return false;
+    try {
+      closeCrownAudio();
+      const ctx = new AudioCtx();
+      crownAudioCtx = ctx;
+      if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+        const p = ctx.resume();
+        if (p && typeof p.catch === "function") p.catch(() => { /* ignore */ });
+      }
+      const now = typeof ctx.currentTime === "number" ? ctx.currentTime : 0;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      for (let i = 0; i < notes.length; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t0 = now + i * 0.11;
+        osc.type = i === notes.length - 1 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(notes[i], t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.075, t0 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.36);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.38);
+      }
+      crownAudioTimer = setTimeout(closeCrownAudio, 1200);
+      return true;
+    } catch (_) {
+      closeCrownAudio();
+      return false;
+    }
+  }
+
+  function hideCrown() {
+    clearTimeout(crownTimer);
+    crownTimer = 0;
+    clearTimeout(crownAutoCloseTimer);
+    crownAutoCloseTimer = 0;
     if (typeof document === "undefined") return;
     const el = document.getElementById("pe-postcards-crown");
+    if (el && el.classList) {
+      el.classList.remove("show");
+      el.classList.remove("motion");
+    }
+  }
+
+  function showCrown() {
+    if (disposed || typeof document === "undefined") return;
+    const el = document.getElementById("pe-postcards-crown");
     if (!el) return;
-    el.classList.toggle("motion", !motionPaused());
+    const paused = motionPaused();
+    el.classList.toggle("motion", !paused);
     el.classList.add("show");
     clearTimeout(crownTimer);
-    if (!motionPaused()) {
-      crownTimer = setTimeout(() => el.classList.remove("motion"), 800);
+    clearTimeout(crownAutoCloseTimer);
+    if (!paused) {
+      crownTimer = setTimeout(() => {
+        crownTimer = 0;
+        el.classList.remove("motion");
+      }, 800);
     }
+    crownAutoCloseTimer = setTimeout(() => {
+      hideCrown();
+    }, 6500);
+    playCrownChime();
   }
 
   function collect(id) {
@@ -355,6 +483,7 @@
     }
     saveState(state);
     render();
+    triggerBtnSparkle();
     showToast("Postcard found: " + item.icon + " " + item.title + " (" + s.count + "/" + s.total + ")");
     if (unlockedCrown) showCrown();
     return { ok: true, already: false, unlockedCrown, item: { ...item }, ...stats() };
@@ -383,21 +512,29 @@
   function reset() {
     state = { collected: {}, crownShown: 0 };
     saveState(state);
-    render();
+    clearTimeout(sparkleTimer);
+    sparkleTimer = 0;
     if (typeof document !== "undefined") {
-      const crown = document.getElementById("pe-postcards-crown");
-      if (crown) {
-        crown.classList.remove("show");
-        crown.classList.remove("motion");
-      }
+      const btn = document.getElementById("pe-postcards-btn");
+      if (btn && btn.classList) btn.classList.remove("pe-sparkle");
     }
+    hideCrown();
+    closeCrownAudio();
+    render();
     return stats();
   }
 
   function dispose() {
     disposed = true;
     clearTimeout(toastTimer);
+    toastTimer = 0;
     clearTimeout(crownTimer);
+    crownTimer = 0;
+    clearTimeout(crownAutoCloseTimer);
+    crownAutoCloseTimer = 0;
+    clearTimeout(sparkleTimer);
+    sparkleTimer = 0;
+    closeCrownAudio();
     for (let i = 0; i < listeners.length; i++) {
       const [t, type, fn, opts] = listeners[i];
       try { t.removeEventListener(type, fn, opts); } catch (_) { /* ignore */ }

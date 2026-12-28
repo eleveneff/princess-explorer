@@ -1587,7 +1587,7 @@
       "#v56-compass svg{width:22px;height:22px;flex:0 0 22px;display:block}",
       "#v56-compass span{overflow-wrap:anywhere}",
       "@media (max-width:480px){#v56-compass{top:74px;max-width:calc(100vw - 16px);padding:5px 10px;font-size:12px;border-radius:16px}}",
-      "@media (max-width:560px) and (min-height:500px){#castle-exit-btn.show{top:auto !important;bottom:174px !important;left:auto !important;right:10px !important;transform:none !important;height:44px !important;font-size:14px !important;padding:0 12px !important;width:max-content !important;max-width:calc(100vw - 20px) !important}}",
+      "@media (max-width:560px) and (min-height:500px){#castle-exit-btn.show{top:auto !important;bottom:214px !important;left:auto !important;right:10px !important;transform:none !important;height:44px !important;font-size:14px !important;padding:0 12px !important;width:max-content !important;max-width:calc(100vw - 20px) !important}}",
       "@media (max-height:450px){#castle-exit-btn.show{top:auto !important;bottom:8px !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;height:40px !important;width:max-content !important;max-width:240px !important;margin:0 !important}}"
     ].join("");
     document.head.appendChild(s);

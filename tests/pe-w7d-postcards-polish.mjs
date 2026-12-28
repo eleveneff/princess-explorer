@@ -234,17 +234,172 @@ check("JOH-84: sunridge.js dispose() leaves 0 tracked listeners and cancels RAF"
   assert.ok(cancelledRafs.length > 0, "Expected cancelAnimationFrame() to be called");
 });
 
-// 5. Targeted static checks for JOH-54, JOH-55, JOH-84, JOH-59
-check("JOH-54/55/84/59: targeted polish checks", () => {
-  assert.ok(/Math\.hypot\(p\.x,\s*p\.z\s*\+\s*44\)\s*<\s*5\.0/.test(v55), "v55 fm_snowflake radius should be 5.0 at (0,-44)");
-  assert.ok(/v55-postcard-markers/.test(v55), "v55 should create v55-postcard-markers");
+// 5. Targeted checks for JOH-54, JOH-55, JOH-84, JOH-59 (incl. PE-W8 marker readability & phone exit clearance)
+check("JOH-54/55/84/59: targeted polish & phone 390x844 exit checks", () => {
+  assert.ok(/Math\.hypot\(p\.x,\s*p\.z\s*\+\s*45\.5\)\s*<\s*4\.5/.test(v55), "v55 fm_snowflake trigger should be at (0,-45.5) radius 4.5 (clear of spawn (0,-40))");
+  assert.ok(Math.hypot(0, -40 + 45.5) >= 4.5, "Frostmere land spawn (0,-40) must not auto-collect fm_snowflake");
+  assert.ok(/v55-postcard-markers/.test(v55) && /v55-postcard-markers-outline/.test(v55), "v55 should create v55-postcard-markers and outline");
+  assert.ok(/· postcard nearby/.test(v55), "v55 should append '· postcard nearby'");
   assert.ok(/release:\s*\(\)\s*=>\s*\{[\s\S]{0,120}frameCam\(\)/.test(v55), "v55 release() should call frameCam()");
-  assert.ok(/v57-postcard-markers/.test(v57), "v57 should create v57-postcard-markers");
+  assert.ok(/v57-postcard-markers/.test(v57) && /v57-postcard-markers-outline/.test(v57), "v57 should create v57-postcard-markers and outline");
   assert.ok(/· postcard nearby/.test(v57), "v57 should append '· postcard nearby'");
   assert.ok(/isColor/.test(fixes), "fixes.js bootOutdoors() should guard THREE.Color replacement");
   assert.ok(/PE\.scene\.fog\.clone\(\)/.test(fixes), "fixes.js should clone fog to preserve fog type");
-  assert.ok(/@media \(max-width:560px\)/.test(v56) && /bottom:174px !important/.test(v56), "v56 should offset #castle-exit-btn on max-width:560px");
-  assert.ok(/bottom: 174px !important/.test(indexHtml), "index.html should offset #castle-exit-btn above E button on portrait phones");
+  assert.ok(/@media \(max-width:560px\)/.test(v56) && /bottom:214px !important/.test(v56), "v56 should offset #castle-exit-btn to bottom:214px on max-width:560px");
+  assert.ok(/bottom: 214px !important/.test(indexHtml), "index.html base mobile rule should offset #castle-exit-btn to bottom:214px");
+  assert.ok(/#castle-exit-btn\.show\{top:auto !important;bottom:214px !important;/.test(indexHtml), "index.html phone media rule should use bottom:214px without stale top:188px");
+  assert.ok(!/top:188px !important/.test(indexHtml), "index.html must not keep stale top:188px rule for #castle-exit-btn");
 });
 
-console.log(`pe-w7d-postcards-polish: ${passed}/6 passed`);
+// 6. PE-W8 VM checks: collapsed initial state, frustumCulled=false, hoisted pmDummy, pause/all-collected skip
+function makeThreeStub() {
+  const counts = { object3D: 0 };
+  class Vec3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; }
+  }
+  class Object3D {
+    constructor() {
+      counts.object3D++;
+      this.position = new Vec3();
+      this.scale = new Vec3(1, 1, 1);
+      this.rotation = new Vec3();
+      this.matrix = null;
+    }
+    updateMatrix() {
+      this.matrix = {
+        px: this.position.x, py: this.position.y, pz: this.position.z,
+        sx: this.scale.x, sy: this.scale.y, sz: this.scale.z,
+        ry: this.rotation.y
+      };
+    }
+  }
+  class InstancedMesh {
+    constructor(geo, mat, count) {
+      this.geometry = geo;
+      this.material = mat;
+      this.count = count;
+      this.name = "";
+      this.userData = {};
+      this.frustumCulled = true;
+      this.matrices = new Array(count).fill(null);
+      this.setMatrixCalls = 0;
+      this.needsUpdateCount = 0;
+      const self = this;
+      this.instanceMatrix = {
+        set needsUpdate(v) { if (v) self.needsUpdateCount++; },
+        get needsUpdate() { return false; }
+      };
+    }
+    setMatrixAt(i, m) { this.setMatrixCalls++; this.matrices[i] = { ...m }; }
+  }
+  class OctahedronGeometry { constructor(r, d) { this.radius = r; this.detail = d; } }
+  class MeshBasicMaterial { constructor(opts) { Object.assign(this, opts); } }
+  return {
+    counts,
+    THREE: { Object3D, InstancedMesh, OctahedronGeometry, MeshBasicMaterial, BackSide: 1 }
+  };
+}
+
+function testMarkerLifecycle(label, src, buildRe, tickRe, preCollectedId, extraCtx) {
+  const buildMatch = src.match(buildRe);
+  const tickMatch = src.match(tickRe);
+  assert.ok(buildMatch, `${label}: could not locate marker build block`);
+  assert.ok(tickMatch, `${label}: could not locate marker tick block`);
+  const { THREE, counts } = makeThreeStub();
+  const nodes = {};
+  const root = {
+    children: [],
+    add(o) { this.children.push(o); if (o && o.name) nodes[o.name] = o; },
+    getObjectByName(n) { return nodes[n] || null; }
+  };
+  const owned = new Set([preCollectedId]);
+  let paused = false;
+  let nowMs = 1000;
+  const ctx = {
+    THREE,
+    root,
+    world: root,
+    p: { x: 0, z: -40 },
+    Math,
+    Date,
+    performance: { now: () => nowMs },
+    motionPaused: () => paused,
+    window: {
+      PrincessExplorer: {
+        postcards: { has: (id) => owned.has(id) }
+      }
+    },
+    ...extraCtx
+  };
+  vm.runInNewContext(buildMatch[0], ctx);
+  const main = nodes[`${label}-postcard-markers`];
+  const outline = nodes[`${label}-postcard-markers-outline`];
+  assert.ok(main && outline, `${label}: main and outline meshes must be added`);
+  assert.equal(main.frustumCulled, false, `${label}: main frustumCulled must be false`);
+  assert.equal(outline.frustumCulled, false, `${label}: outline frustumCulled must be false`);
+  assert.ok(main.geometry.radius >= 0.55 && main.geometry.radius <= 0.65, `${label}: marker scale should be 0.55-0.65m`);
+
+  const preIdx = main.userData.spots.findIndex((s) => s.id === preCollectedId);
+  assert.ok(preIdx >= 0, `${label}: preCollectedId must exist in spots`);
+  assert.equal(main.matrices[preIdx].py, -40, `${label}: already-collected marker must start at y -40`);
+  assert.equal(main.matrices[preIdx].sx, 0.001, `${label}: already-collected marker must start at scale 0.001`);
+  assert.equal(outline.matrices[preIdx].py, -40, `${label}: already-collected outline must start at y -40`);
+  assert.equal(outline.matrices[preIdx].sx, 0.001, `${label}: already-collected outline must start at scale 0.001`);
+
+  const uncollectedIdx = main.userData.spots.findIndex((s) => s.id !== preCollectedId);
+  assert.ok(main.matrices[uncollectedIdx].py >= 2.1, `${label}: uncollected marker should be >= 2.1m high`);
+
+  // Hoisted pmDummy: ticks must allocate 0 new THREE.Object3D instances
+  const obj3DBeforeTick = counts.object3D;
+  const runTick = () => vm.runInNewContext(`(() => { ${tickMatch[0]} })()`, ctx);
+
+  // Paused tick with unchanged mask must skip writes/uploads
+  paused = true;
+  const callsBeforePaused = main.setMatrixCalls;
+  const uploadsBeforePaused = main.needsUpdateCount;
+  runTick();
+  assert.equal(main.setMatrixCalls, callsBeforePaused, `${label}: paused tick must skip setMatrixAt`);
+  assert.equal(main.needsUpdateCount, uploadsBeforePaused, `${label}: paused tick must skip needsUpdate`);
+  assert.equal(counts.object3D, obj3DBeforeTick, `${label}: tick must allocate 0 new Object3D instances`);
+
+  // Active tick updates matrices & allocates 0 new Object3D instances
+  paused = false;
+  nowMs = 1500;
+  const spot = main.userData.spots[uncollectedIdx];
+  ctx.p = { x: spot.x + 1, z: spot.z };
+  runTick();
+  assert.ok(main.setMatrixCalls > callsBeforePaused, `${label}: active tick must update matrices`);
+  assert.equal(counts.object3D, obj3DBeforeTick, `${label}: active tick must reuse hoisted pmDummy`);
+
+  // Collect all postcards: next tick collapses them, subsequent tick skips writes/uploads
+  main.userData.spots.forEach((s) => owned.add(s.id));
+  runTick();
+  const callsAfterAll = main.setMatrixCalls;
+  const uploadsAfterAll = main.needsUpdateCount;
+  nowMs = 2000;
+  runTick();
+  assert.equal(main.setMatrixCalls, callsAfterAll, `${label}: all-collected tick must skip setMatrixAt`);
+  assert.equal(main.needsUpdateCount, uploadsAfterAll, `${label}: all-collected tick must skip needsUpdate`);
+}
+
+check("PE-W8: v55 & v57 postcard markers collapsed init, frustumCulled=false, hoisted dummy, pause/done skip", () => {
+  testMarkerLifecycle(
+    "v55",
+    v55,
+    /const FROST_PC_SPOTS = \[[\s\S]*?root\.add\(pcOut\);\s*\}/,
+    /const pcMarks = world && world\.getObjectByName\("v55-postcard-markers"\);[\s\S]*?if \(pcOut\) pcOut\.instanceMatrix\.needsUpdate = true;\s*\}\s*\}/,
+    "fm_snowflake",
+    { snowH: () => 0 }
+  );
+  testMarkerLifecycle(
+    "v57",
+    v57,
+    /const VALE_PC_SPOTS = \[[\s\S]*?root\.add\(pcOut\);\s*\}/,
+    /const pcMarks = world && world\.getObjectByName\("v57-postcard-markers"\);[\s\S]*?if \(pcOut\) pcOut\.instanceMatrix\.needsUpdate = true;\s*\}\s*\}/,
+    "bv_honey",
+    { POND: { x: 10, z: 4 }, BED: { x: -10, z: -6 } }
+  );
+});
+
+console.log(`pe-w7d-postcards-polish: ${passed}/7 passed`);
