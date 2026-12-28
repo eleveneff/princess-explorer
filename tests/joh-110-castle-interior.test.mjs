@@ -103,11 +103,13 @@ assert.doesNotMatch(html, /score\s*=\s*[0-9].*JOH-110/);
 const goldenPath = path.join(root, "tests/golden/castle-throne.png");
 assert.ok(fs.existsSync(goldenPath), "tests/golden/castle-throne.png must exist");
 const stats = frameStats(decodePng(fs.readFileSync(goldenPath)));
-assert.ok(stats.unique >= 18, `castle-throne golden is too uniform (unique ${stats.unique})`);
-assert.ok(stats.variance >= 90, `castle-throne golden has blank-room variance ${stats.variance.toFixed(1)}`);
+assert.ok(stats.unique >= 800, `castle-throne golden is too uniform (unique ${stats.unique})`);
+assert.ok(stats.variance >= 12000, `castle-throne golden has blank-room variance ${stats.variance.toFixed(1)}`);
 
 const tip = read("tests/clean-tip-check.mjs");
 assert.match(tip, /blank\/low-variance throne frame/);
+assert.match(tip, /stats\.unique < 800/);
+assert.match(tip, /stats\.variance < 12000/);
 assert.match(tip, /golden castle-throne\.png is a blank\/low-variance frame/);
 
 console.log(

@@ -315,7 +315,9 @@ async function frameStats(page, pngBuf) {
   }, "data:image/png;base64," + Buffer.from(pngBuf).toString("base64"));
 }
 function frameIsBlank(stats) {
-  return !stats || stats.unique < 18 || stats.variance < 90;
+  // Old blank throne golden measured unique=538, variance=5844. A real interior is far richer
+  // (reframed throne golden unique=915, variance=27977). Reject anything at or below the blank frame.
+  return !stats || stats.unique < 800 || stats.variance < 12000;
 }
 async function golden(page, name) {
   const shot = await page.screenshot({ type: "png" });

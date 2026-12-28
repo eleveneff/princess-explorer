@@ -1293,7 +1293,7 @@
     throne: { x: 1.55, z: 1.65, yaw: Math.PI },
     trophy: { x: 9.3, z: 10.85, yaw: Math.PI / 2 },
     bedroom: { x: -11.0, z: 8.1, yaw: -Math.PI / 2 },
-    library: { x: 0, z: 8.4, yaw: 0 },
+    library: { x: 35.0, z: 8.2, yaw: -Math.PI / 2 },
     kitchen: { x: 11.0, z: 6.2, yaw: Math.PI / 2 },
     ballroom: { x: -11.0, z: 5.6, yaw: -Math.PI / 2 },
     biscuit: { x: -9.5, z: 10.9, yaw: Math.PI },
@@ -1698,7 +1698,7 @@
     const shots = {
       hall: [3.2, y + 3.35, 12.95, 0, y + 1.9, 6.5],
       stair: [3.4, y + 3.5, 13.02, -0.2, y + 2.35, 6.7],
-      throne: [2.7, y + 2.7, 5.15, 0.05, y + 1.15, 0.05],
+      throne: [-2.8, y + 2.8, -0.25, 0.2, y + 1.15, 2.5],
       ballroom: [-8.7, y + 2.5, 7.25, -14.4, y + 1.15, 4.7],
       kitchen: [7.4, y + 2.45, 4.45, 13.9, y + 0.75, 8.2],
       biscuit: [-8.2, y + 2.4, 12.5, -11.4, y + 0.9, 10.2],
@@ -2034,7 +2034,7 @@
         const spot = roomSpot(id);
         if (!spot) return prevTeleport(id);
         showInterior(true);
-        place(spot.x, id === "balcony" || id === "bedroom" ? FLOOR : 0, spot.z);
+        place(spot.x, id === "balcony" || id === "bedroom" ? FLOOR : (id === "library" ? -2.2 : 0), spot.z);
         if (PE.face) PE.face(spot.yaw);
         else if (PE.princess) PE.princess.rotation.y = spot.yaw;
         anchor = PE.princess.position.clone();
