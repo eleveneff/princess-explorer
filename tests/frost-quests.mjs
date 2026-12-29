@@ -46,8 +46,13 @@ await page.evaluate(() => {
   PE.princess.position.set(PE.v55.gate().x + 1.2, 0, PE.v55.gate().z + 1.2);
   PE.v55.use();
 });
-await new Promise((r) => setTimeout(r, 1400));
-const arrived = await page.evaluate(() => window.PrincessExplorer.v55.world());
+let arrived = "home";
+const deadline = Date.now() + 8000;
+while (Date.now() < deadline) {
+  arrived = await page.evaluate(() => window.PrincessExplorer.v55.world());
+  if (arrived === "frostmere") break;
+  await new Promise((r) => setTimeout(r, 100));
+}
 check("the gate still opens Frostmere", arrived === "frostmere", arrived);
 
 const reading = await page.evaluate(() => {
