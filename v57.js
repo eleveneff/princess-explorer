@@ -2009,7 +2009,10 @@
     });
   }
   function homeGateMesh() {
-    if (mode !== "home") return;
+    if (mode !== "home" || parked) return;
+    if (PE.sunridge && ((PE.sunridge.world && PE.sunridge.world() === "sunridge") || (PE.sunridge.isParked && PE.sunridge.isParked()))) return;
+    if (PE.v55 && PE.v55.parked && PE.v55.parked()) return;
+    if (PE.v56 && PE.v56.world && PE.v56.world() !== "home") return;
     let gate = PE.scene.getObjectByName("v57-home-gate");
     if (!gate) {
       gate = blossomArch();
@@ -2209,8 +2212,9 @@
   }, true);
   requestAnimationFrame(function loop() {
     const swanOn = PE.v63 && PE.v63.swan && ((PE.v63.swan.homeParked && PE.v63.swan.homeParked()) || (PE.v63.swan.active && PE.v63.swan.active()));
-    const sunridgeOn = PE.sunridge && PE.sunridge.world && PE.sunridge.world() === "sunridge";
-    if (mode === "home" && !swanOn && !sunridgeOn) homeGateMesh();
+    const sunridgeOn = PE.sunridge && ((PE.sunridge.world && PE.sunridge.world() === "sunridge") || (PE.sunridge.isParked && PE.sunridge.isParked()));
+    const frostOn = PE.v55 && ((PE.v55.world && PE.v55.world() === "frostmere") || (PE.v55.parked && PE.v55.parked()));
+    if (mode === "home" && !parked && !swanOn && !sunridgeOn && !frostOn) homeGateMesh();
     if (!swanOn) poll();
     requestAnimationFrame(loop);
   });
@@ -2277,6 +2281,7 @@
     closePlay,
     catch: catchFly,
     wingPay: () => WING_PAY.slice(),
+    parked: () => !!parked,
     paused: () => {
       const lessonEl = document.getElementById("v57-lesson");
       const playEl = document.getElementById("v57-play");

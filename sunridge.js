@@ -1537,6 +1537,8 @@
 
   PE.sunridge = {
     world: function () { return mode; },
+    isParked: function () { return zone.isParked(); },
+    parked: function () { return zone.isParked(); },
     gate: function () { return { x: GATE.x, z: GATE.z, y: PE.groundH ? +PE.groundH(GATE.x, GATE.z) || 0 : 0 }; },
     price: function () { return GATE_PRICE; },
     unlocked: gateOpen,

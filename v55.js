@@ -2622,6 +2622,10 @@
   }
 
   function homeGateMesh() {
+    if (mode !== "home" || parked) return;
+    if (PE.sunridge && ((PE.sunridge.world && PE.sunridge.world() === "sunridge") || (PE.sunridge.isParked && PE.sunridge.isParked()))) return;
+    if (PE.v57 && PE.v57.parked && PE.v57.parked()) return;
+    if (PE.v56 && PE.v56.world && PE.v56.world() !== "home") return;
     let gate = PE.scene.getObjectByName("v55-home-gate");
     if (!gate) {
       gate = crystalArch();
@@ -2721,8 +2725,9 @@
   }
   requestAnimationFrame(function loop() {
     const swanOn = PE.v63 && PE.v63.swan && ((PE.v63.swan.homeParked && PE.v63.swan.homeParked()) || (PE.v63.swan.active && PE.v63.swan.active()));
-    const sunridgeOn = PE.sunridge && PE.sunridge.world && PE.sunridge.world() === "sunridge";
-    if (mode === "home" && !swanOn && !sunridgeOn) homeGateMesh();
+    const sunridgeOn = PE.sunridge && ((PE.sunridge.world && PE.sunridge.world() === "sunridge") || (PE.sunridge.isParked && PE.sunridge.isParked()));
+    const blossomOn = PE.v57 && ((PE.v57.world && PE.v57.world() === "blossomvale") || (PE.v57.parked && PE.v57.parked()));
+    if (mode === "home" && !parked && !swanOn && !sunridgeOn && !blossomOn) homeGateMesh();
     const quest = document.getElementById("v55-quest");
     if (quest && mode !== "frostmere") quest.style.display = "none";
     if (!swanOn) poll();

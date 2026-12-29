@@ -918,4 +918,227 @@ test("11. fencing.js and jiujitsu.js play-state clock advances and freezes when 
   }
 });
 
+test("12. JOH-124: v55-home-gate & v57-home-gate stay <= 1 across Sunridge return and respect parked flags", () => {
+  const v55 = read("v55.js");
+  const v57 = read("v57.js");
+  const sr = read("sunridge.js");
+  assert.match(sr, /isParked:\s*function\s*\(\)\s*\{\s*return\s+zone\.isParked\(\);/, "sunridge.js must expose isParked()");
+  assert.match(sr, /parked:\s*function\s*\(\)\s*\{\s*return\s+zone\.isParked\(\);/, "sunridge.js must expose parked()");
+  assert.match(v55, /function homeGateMesh\(\)\s*\{\s*if\s*\(mode !== "home" \|\| parked\) return;/, "v55.js homeGateMesh() must bail when mode !== home or parked");
+  assert.match(v55, /PE\.sunridge\.isParked && PE\.sunridge\.isParked\(\)/, "v55.js must guard homeGateMesh rebuild on PE.sunridge.isParked()");
+  assert.match(v55, /if\s*\(mode === "home" && !parked && !swanOn && !sunridgeOn && !blossomOn\)\s*homeGateMesh\(\);/, "v55.js loop must guard rebuild on parked flags");
+  assert.match(v57, /function homeGateMesh\(\)\s*\{\s*if\s*\(mode !== "home" \|\| parked\) return;/, "v57.js homeGateMesh() must bail when mode !== home or parked");
+  assert.match(v57, /PE\.sunridge\.isParked && PE\.sunridge\.isParked\(\)/, "v57.js must guard homeGateMesh rebuild on PE.sunridge.isParked()");
+  assert.match(v57, /if\s*\(mode === "home" && !parked && !swanOn && !sunridgeOn && !frostOn\)\s*homeGateMesh\(\);/, "v57.js loop must guard rebuild on parked flags");
+  assert.match(v57, /parked:\s*\(\)\s*=>\s*!!parked,/, "v57.js must expose parked()");
+
+  // Simulate v54-world parked while Sunridge is active; assert count of v55/v57 gates stays <= 1 after return.
+  const scene = makeNode("scene");
+  const v54World = makeNode("v54-world");
+  const g55 = makeNode("v55-home-gate");
+  const g57 = makeNode("v57-home-gate");
+  v54World.add(g55, g57);
+  scene.add(v54World);
+  const countByName = (root, name) => { let n = 0; root.traverse((o) => { if (o.name === name) n++; }); return n; };
+  scene.getObjectByName = (nm) => { let f = null; scene.traverse((o) => { if (!f && o.name === nm) f = o; }); return f; };
+
+  const park = { sunridge: true };
+  const fakeHomeGateMesh = (gateName, selfParked) => {
+    if (selfParked || park.sunridge) return;
+    if (!scene.getObjectByName(gateName)) {
+      const host = scene.getObjectByName("v54-world") || scene;
+      host.add(makeNode(gateName));
+    }
+  };
+
+  scene.remove(v54World); // Sunridge parks home world
+  fakeHomeGateMesh("v55-home-gate", false);
+  fakeHomeGateMesh("v57-home-gate", false);
+  scene.add(v54World); // Sunridge restores home world
+  park.sunridge = false;
+  fakeHomeGateMesh("v55-home-gate", false);
+  fakeHomeGateMesh("v57-home-gate", false);
+
+  assert.equal(countByName(scene, "v55-home-gate"), 1, "v55-home-gate count must be <= 1 after Sunridge return");
+  assert.equal(countByName(scene, "v57-home-gate"), 1, "v57-home-gate count must be <= 1 after Sunridge return");
+});
+
+test("13. JOH-124: PE.renderer.info.memory stays flat across 3x Sunridge cycles", () => {
+  const mem = { geometries: 0, textures: 0 };
+  const trackGeo = (kind) => {
+    const g = { kind, userData: {}, _d: false, attributes: {}, setAttribute(k, v) { this.attributes[k] = v; }, getAttribute(k) { return this.attributes[k] || { count: 0 }; }, toNonIndexed() { return this; }, computeVertexNormals() {}, computeBoundingSphere() {}, rotateY() {} };
+    mem.geometries++;
+    g.dispose = () => { if (!g._d) { g._d = true; mem.geometries--; } };
+    return g;
+  };
+  const trackTex = () => {
+    const t = { isCanvasTexture: true, userData: {}, _d: false };
+    mem.textures++;
+    t.dispose = () => { if (!t._d) { t._d = true; mem.textures--; } };
+    return t;
+  };
+  const THREE = {
+    Color: class { setHex() { return this; } set() { return this; } },
+    Vector2: class { constructor(x = 0, y = 0) { this.x = x; this.y = y; } },
+    Vector3: class { constructor(x = 0, y = 0, z = 0) { const v = makeVec3(x, y, z); v.fromBufferAttribute = () => v; v.applyMatrix4 = () => v; v.applyMatrix3 = () => v; v.normalize = () => v; return v; } },
+    Quaternion: class { setFromEuler() { return this; } },
+    Euler: class {},
+    Matrix3: class { getNormalMatrix() { return this; } },
+    Matrix4: class { compose() { return this; } },
+    Float32BufferAttribute: class { constructor(a, n) { this.array = a; this.itemSize = n; this.count = a.length / n; } },
+    Object3D: class { constructor() { return makeNode("obj"); } lookAt() {} },
+    Group: class { constructor() { return makeNode("group"); } },
+    BufferGeometry: class { constructor() { return trackGeo("BufferGeometry"); } },
+    BoxGeometry: class { constructor() { return trackGeo("BoxGeometry"); } },
+    SphereGeometry: class { constructor() { return trackGeo("SphereGeometry"); } },
+    CylinderGeometry: class { constructor() { return trackGeo("CylinderGeometry"); } },
+    ConeGeometry: class { constructor() { return trackGeo("ConeGeometry"); } },
+    PlaneGeometry: class { constructor() { return trackGeo("PlaneGeometry"); } },
+    RingGeometry: class { constructor() { return trackGeo("RingGeometry"); } },
+    LatheGeometry: class { constructor() { return trackGeo("LatheGeometry"); } },
+    MeshBasicMaterial: class { constructor(c = {}) { Object.assign(this, c); this.userData = {}; } dispose() {} },
+    MeshStandardMaterial: class { constructor(c = {}) { Object.assign(this, c); this.userData = {}; } dispose() {} },
+    CanvasTexture: class { constructor() { return trackTex(); } },
+    Mesh: class { constructor(geo, mat) { const n = makeNode("mesh"); n.isMesh = true; n.geometry = geo; n.material = mat; return n; } },
+    InstancedMesh: class { constructor(geo, mat) { const n = makeNode("inst"); n.isMesh = true; n.isInstancedMesh = true; n.geometry = geo; n.material = mat; n.instanceMatrix = { needsUpdate: false }; n.instanceColor = { needsUpdate: false }; n.setMatrixAt = () => {}; n.setColorAt = () => {}; return n; } },
+    BackSide: 1, DoubleSide: 2, LinearFilter: 1, SRGBColorSpace: "srgb"
+  };
+  const makeCanvas = () => {
+    const c = { fillStyle: "", strokeStyle: "", lineWidth: 1, font: "", textAlign: "", textBaseline: "", fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, arc() {}, ellipse() {}, roundRect() {}, fill() {}, stroke() {}, fillText() {}, createLinearGradient() { return { addColorStop() {} }; } };
+    return { width: 0, height: 0, getContext: () => c };
+  };
+  const rafs = new Map();
+  let nextRaf = 1;
+  const scene = makeNode("scene");
+  scene.getObjectByName = (nm) => { let f = null; scene.traverse((o) => { if (!f && o.name === nm) f = o; }); return f; };
+  const camera = makeNode("camera");
+  const princess = makeNode("princess");
+  scene.add(princess);
+  const peState = { coins: 100, sunridge: { world: "home", gate: 1, reads: {}, proofs: {}, souvenir: 0, passport: 0 } };
+  const origConsoleError = console.error;
+  console.error = () => {};
+  try {
+    const ctx = {
+      console, Math, Date, Set, Map, Object, Array, Number, String, Boolean, isFinite,
+      performance: { now: () => 1000 },
+      setTimeout: (cb) => { if (typeof cb === "function") cb(); return 1; },
+      clearTimeout: () => {},
+      requestAnimationFrame: (cb) => { const id = nextRaf++; rafs.set(id, cb); return id; },
+      cancelAnimationFrame: (id) => { rafs.delete(id); },
+      queueMicrotask: (cb) => cb(),
+      document: { hidden: false, readyState: "complete", body: makeEl("body"), head: makeEl("head"), getElementById: () => null, createElement: (t) => (t === "canvas" ? makeCanvas() : makeEl(t)), addEventListener() {}, removeEventListener() {} },
+      window: null
+    };
+    const renderer = { render() {}, info: { memory: mem, render: { calls: 0, triangles: 0 }, reset() {} } };
+    ctx.window = {
+      innerWidth: 1194, innerHeight: 834, THREE, __videoPause: false,
+      matchMedia: () => ({ matches: false }),
+      addEventListener() {}, removeEventListener() {},
+      PrincessExplorer: { scene, camera, princess, obstacles: [], gfx43: { THREE }, renderer, state: () => peState, groundH: () => 0, snapCamera() {}, frostmereData: {}, coveData: {}, blossomvaleData: {} },
+      PEWallet: { persist() {}, hud() {}, canSpend: () => true, spend: () => ({ ok: true }), getCoins: () => 100 },
+      PELessonEngine: { create: () => ({ isOpen: () => false, recentlyClosed: () => false, close() {}, openReading() {}, openProof() {}, openTalk() {} }), wordCount: () => 0 }
+    };
+    for (const f of ["match.js", "pe-zone-kit.js", "pe-colonial-props.js", "pe-colonial-chars.js", "sunridge.js"]) {
+      vm.runInNewContext(read(f), ctx, { filename: f });
+    }
+    const PE = ctx.window.PrincessExplorer;
+    const step = (ts) => { const e = [...rafs.entries()]; rafs.clear(); for (const [, cb] of e) cb(ts); };
+    step(1016);
+    const baseMem = { geometries: PE.renderer.info.memory.geometries, textures: PE.renderer.info.memory.textures };
+    assert.ok(baseMem.geometries > 0 && baseMem.textures > 0, "baseline renderer.info.memory populated");
+    for (let i = 1; i <= 3; i++) {
+      PE.sunridge.enter();
+      step(1016 + i * 100);
+      assert.equal(PE.sunridge.isParked(), true, `cycle ${i} parks home world`);
+      PE.sunridge.leave(false);
+      step(1016 + i * 100 + 50);
+      assert.equal(PE.sunridge.isParked(), false, `cycle ${i} restores home world`);
+      assert.equal(PE.renderer.info.memory.geometries - baseMem.geometries, 0, `cycle ${i} renderer.info.memory.geometries must stay flat`);
+      assert.equal(PE.renderer.info.memory.textures - baseMem.textures, 0, `cycle ${i} renderer.info.memory.textures must stay flat`);
+    }
+  } finally {
+    console.error = origConsoleError;
+  }
+});
+
+test("14. JOH-124: Sunridge reload restore preserves save key and restores world === 'sunridge'", () => {
+  const SAVE_KEY = "princess-explorer-save-v1";
+  const store = new Map([[SAVE_KEY, JSON.stringify({ score: 100, sunridge: { world: "sunridge", gate: 1, reads: {}, proofs: {}, souvenir: 0, passport: 0 } })]]);
+  const peState = JSON.parse(store.get(SAVE_KEY));
+  const timeouts = new Map();
+  const rafs = new Map();
+  let nextT = 1, nextR = 1;
+  const scene = makeNode("scene");
+  scene.add(makeNode("home-ground"), makeNode("home-castle"), makeNode("home-trees"), makeNode("home-fountain"));
+  scene.getObjectByName = (nm) => { let f = null; scene.traverse((o) => { if (!f && o.name === nm) f = o; }); return f; };
+  const camera = makeNode("camera");
+  const princess = makeNode("princess");
+  scene.add(princess);
+  const THREE = {
+    Color: class { setHex() { return this; } set() { return this; } },
+    Vector2: class { constructor(x = 0, y = 0) { this.x = x; this.y = y; } },
+    Vector3: class { constructor(x = 0, y = 0, z = 0) { return makeVec3(x, y, z); } },
+    Object3D: class { constructor() { return makeNode("obj"); } lookAt() {} },
+    Group: class { constructor() { return makeNode("group"); } },
+    SphereGeometry: class { dispose() {} },
+    RingGeometry: class { dispose() {} },
+    MeshBasicMaterial: class { dispose() {} },
+    Mesh: class { constructor() { const n = makeNode("mesh"); n.isMesh = true; return n; } },
+    InstancedMesh: class { constructor() { const n = makeNode("inst"); n.isInstancedMesh = true; n.instanceMatrix = {}; n.instanceColor = {}; n.setMatrixAt = () => {}; n.setColorAt = () => {}; return n; } },
+    BackSide: 1, DoubleSide: 2
+  };
+  const ctx = {
+    console, Math, Date, Set, Map, Object, Array, Number, String, Boolean, isFinite,
+    performance: { now: () => 1000 },
+    setTimeout(cb) { const id = nextT++; timeouts.set(id, cb); return id; },
+    clearTimeout(id) { timeouts.delete(id); },
+    requestAnimationFrame(cb) { const id = nextR++; rafs.set(id, cb); return id; },
+    cancelAnimationFrame(id) { rafs.delete(id); },
+    document: { hidden: false, readyState: "complete", body: makeEl("body"), head: makeEl("head"), getElementById: () => null, createElement: (t) => makeEl(t), addEventListener() {}, removeEventListener() {} },
+    window: null
+  };
+  const saveFn = () => { store.set(SAVE_KEY, JSON.stringify(peState)); };
+  ctx.window = {
+    innerWidth: 1194, innerHeight: 834, __videoPause: false,
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {}, removeEventListener() {},
+    PEMatch: { disposeObjectGpu() {} },
+    PEWallet: { persist: saveFn, hud() {}, canSpend: () => true, spend: () => ({ ok: true }), getCoins: () => 100 },
+    PELessonEngine: { create: () => ({ isOpen: () => false, recentlyClosed: () => false, close() {}, openReading() {}, openProof() {}, openTalk() {} }), wordCount: () => 0 },
+    PEColonialChars: { buildColonialWoman: () => makeNode("martha"), buildColonialMan: () => makeNode("george"), buildTownCrowd: () => makeNode("crowd") },
+    PEColonialProps: { buildColonialTown: () => makeNode("town"), buildTrees: () => makeNode("trees"), buildEastGate: () => makeNode("gate") },
+    PrincessExplorer: { scene, camera, princess, obstacles: [], gfx43: { THREE }, renderer: { render() {} }, state: () => peState, save: saveFn, groundH: () => 0, snapCamera() {}, frostmereData: {}, coveData: {}, blossomvaleData: {} }
+  };
+  for (const f of ["pe-zone-kit.js", "sunridge.js"]) {
+    vm.runInNewContext(read(f), ctx, { filename: f });
+  }
+  const sr = ctx.window.PrincessExplorer.sunridge;
+  // Drive deferred reload restore timers & rAFs until stable scene count triggers enter(true).
+  for (let i = 0; i < 6 && sr.world() !== "sunridge"; i++) {
+    const ts = [...timeouts.values()]; timeouts.clear(); for (const cb of ts) cb();
+    const rs = [...rafs.values()]; rafs.clear(); for (const cb of rs) cb(1016 + i * 90);
+  }
+  assert.equal(sr.world(), "sunridge", "reload restore must enter sunridge when saved world === 'sunridge'");
+  assert.equal(sr.getDebugState().active, true, "sunridge debug state active after reload restore");
+  assert.equal(sr.isParked(), true, "home world parked after reload restore into sunridge");
+  assert.equal(JSON.parse(store.get(SAVE_KEY)).sunridge.world, "sunridge", "save key princess-explorer-save-v1 retains world === 'sunridge'");
+  sr.leave(false);
+  assert.equal(sr.world(), "home", "leaving sunridge after reload restore returns cleanly to home");
+  assert.equal(sr.isParked(), false, "leaving sunridge unparks home world");
+  assert.equal(JSON.parse(store.get(SAVE_KEY)).sunridge.world, "home", "save key updates to world === 'home' on leave");
+  sr.dispose();
+});
+
+test("15. JOH-124: index.html Home, Castle Gate LT(), and Wardrobe Mirror prompts are touch-aware", () => {
+  const html = read("index.html");
+  assert.match(html, /function LT\(\)\{let t=L2\(\);/, "LT() must check L2() for touch-aware Castle Gate prompt");
+  assert.match(html, /t\?"Tap to lower the drawbridge":"Press <kbd>E<\/kbd> or tap to lower the drawbridge"/, "Castle Gate pass prompt must be touch-aware");
+  assert.match(html, /t\?"Tap to pay 10 \\u\{1FA99\}, or get 3 right in a row/, "Castle Gate coin prompt must be touch-aware");
+  assert.match(html, /t\?"Tap to get 3 right in a row to walk in free!"/, "Castle Gate free prompt must be touch-aware");
+  assert.match(html, /L2\(\)\?"Tap Play to grow the garden":"Press <kbd>E<\/kbd> or tap Play to grow the garden"/, "Garden home prompt must be touch-aware");
+  assert.match(html, /L2\(\)\?"Tap here to practice!":"Press <kbd>E<\/kbd> or tap here to practice!"/, "Home spot prompt must be touch-aware");
+  assert.match(html, /Wardrobe Mirror<\/b><br>"\+\(L2\(\)\?"Tap Shop":"Press <kbd>E<\/kbd> or tap Shop"\)/, "Wardrobe Mirror prompt must be touch-aware");
+  assert.ok(html.includes(`(L2()?"":"<kbd>G</kbd> ")`), "unlocked mini-game hint must drop the G key badge on touch");
+});
+
 console.log(`ALL ${passed}/${passed} PR 3 ARENA LIFECYCLE TESTS PASSED`);
