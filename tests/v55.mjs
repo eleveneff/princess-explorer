@@ -38,7 +38,7 @@ async function boot(save) {
   page.on("pageerror", (e) => errors.push(String(e.message || e)));
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|404|Failed to load resource/i.test(m.text())) errors.push(m.text()); });
   page._errors = errors;
-  if (save) await page.evaluateOnNewDocument((payload) => localStorage.setItem("princess-explorer-save-v1", JSON.stringify(payload)), save);
+  if (save) await page.evaluateOnNewDocument((payload) => { if (location.protocol === "http:" || location.protocol === "https:") localStorage.setItem("princess-explorer-save-v1", JSON.stringify(payload)); }, save);
   await page.setViewport({ width: 1280, height: 720 });
   await page.goto("http://127.0.0.1:8833/index.html?quiet=1", { waitUntil: "networkidle0", timeout: 90000 });
   await page.waitForFunction(() => window.PrincessExplorer && window.PrincessExplorer.v55, { timeout: 30000 });
