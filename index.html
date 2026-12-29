@@ -7519,6 +7519,23 @@ body.touch #castle-exit-btn kbd{display:none}
       if (o) o.visible = true;
     });
   }
+  let legacyStableBoard = null;
+  function hideLegacyStableBoard() {
+    // JOH-114 self-fix: the barn moved 7.4 m, so v54's upright "Stable" board at (32, 2.4, 15.8)
+    // floats alone to the right of the stable care view. Hide it once the new stable is built.
+    if (!PE.scene.getObjectByName("care-stable")) return;
+    if (legacyStableBoard) { if (legacyStableBoard.visible) legacyStableBoard.visible = false; return; }
+    const root = PE.scene.getObjectByName("v54-world");
+    if (!root) return;
+    root.traverse((o) => {
+      if (legacyStableBoard || !o.isMesh) return;
+      const img = o.material && o.material.map && o.material.map.image;
+      if (!img || img.width !== 512 || img.height !== 256) return;
+      if (Math.abs(o.rotation.x) > 0.2) return;
+      if (Math.hypot(o.position.x - 32, o.position.z - 15.8) < 0.3 && Math.abs(o.position.y - 2.4) < 0.3) legacyStableBoard = o;
+    });
+    if (legacyStableBoard) legacyStableBoard.visible = false;
+  }
   function nudgeStableClearOfGate(g) {
     const group = g || PE.scene.getObjectByName("care-stable");
     if (!group) return;
@@ -8759,6 +8776,7 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
       nearId = nearestCare();
       nudgeStableClearOfGate();
       keepCareHeroesVisible();
+      hideLegacyStableBoard();
       aimRing();
       renderNear();
       hallSigns();
