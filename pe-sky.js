@@ -76,16 +76,16 @@
       name: "twilight",
       label: "Twilight",
       icon: "\uD83C\uDF06",
-      bg: "#4e6ea8",
-      fogColor: "#7d8bc4",
+      bg: "#6e82b8",
+      fogColor: "#d2bdd8",
       fogNear: 64,
       fogFar: 195,
       fogDensity: 0.0055,
-      hemiSky: "#9ab6f0",
-      hemiGround: "#6f8e7a",
-      hemiIntensity: 1.08,
+      hemiSky: "#ead8f2",
+      hemiGround: "#b7c48a",
+      hemiIntensity: 1.18,
       sunColor: "#ffbe8c",
-      sunIntensity: 1.45,
+      sunIntensity: 1.68,
       exposure: 1.16,
       twilightGlow: 1
     }
@@ -298,7 +298,6 @@
 
     function ensureGlowMesh(inst) {
       if (glowBuilt || disposed) return;
-      glowBuilt = true;
       if (!inst || !inst.scene || !inst.gfx43 || !inst.gfx43.THREE) return;
       var THREE = inst.gfx43.THREE;
       if (typeof THREE.BufferGeometry !== "function" || typeof THREE.MeshBasicMaterial !== "function" || typeof THREE.Mesh !== "function") {
@@ -344,6 +343,7 @@
       if (!parts.length) return;
       glowGeo = mergeGlowGeometries(THREE, parts);
       if (!glowGeo) return;
+      glowBuilt = true;
       glowMat = new THREE.MeshBasicMaterial({
         color: "#ffd980",
         transparent: true,
@@ -354,6 +354,9 @@
       glowMesh.name = "pe-sky-twilight-glow";
       glowMesh.visible = false;
       glowMesh.frustumCulled = false;
+      glowMesh.userData = glowMesh.userData || {};
+      glowMesh.userData.v54shell = 1;
+      glowMesh.userData.peSkyGlow = 1;
       inst.scene.add(glowMesh);
     }
 
@@ -407,7 +410,58 @@
       if (renderer && typeof renderer.toneMappingExposure === "number") {
         renderer.toneMappingExposure = state.exposure;
       }
+      if (renderer && typeof renderer.setClearColor === "function") {
+        renderer.setClearColor(state.bg);
+      }
+      tintHomeSkyDome(inst, state);
       applyGlow(inst, state.twilightGlow, activeZone === "home");
+    }
+
+    function tintHomeSkyDome(inst, state) {
+      if (!inst || !inst.scene || !state) return;
+      var dome = inst.scene.userData && inst.scene.userData.v54sky;
+      function paint(o) {
+        var m = o && o.material;
+        if (!m || !m.uniforms || !m.uniforms.top || !m.uniforms.mid || !m.uniforms.bot) return;
+        if (m.uniforms.top.value) setColorObj(m.uniforms.top.value, state.bg);
+        if (m.uniforms.mid.value) setColorObj(m.uniforms.mid.value, state.fogColor);
+        if (m.uniforms.bot.value) setColorObj(m.uniforms.bot.value, state.hemiSky);
+      }
+      if (dome) paint(dome);
+    }
+
+    function applyForDraw() {
+      if (disposed) return;
+      var zone = detectZone(getPE());
+      if (zone !== activeZone) enterZone(zone);
+      if (activeZone === "home") applyStateToScene(getPE(), currentState);
+      else applyGlow(getPE(), 0, false);
+    }
+
+    function hookDraw(inst) {
+      if (!inst || disposed) return;
+      // v54 writes home fog/sky, then calls a closed-over original render.
+      // Scene.onBeforeRender runs after that lock and before the GPU draw.
+      var scene = inst.scene;
+      if (scene && !scene._peSkyBefore) {
+        var prevBefore = scene.onBeforeRender;
+        scene.onBeforeRender = function () {
+          applyForDraw();
+          if (typeof prevBefore === "function") return prevBefore.apply(this, arguments);
+        };
+        scene._peSkyBefore = true;
+      }
+      var renderer = inst.renderer;
+      if (renderer && typeof renderer._v54raw === "function" && !renderer._v54raw._peSky) {
+        var raw = renderer._v54raw;
+        var wrapped = function (drawScene, camera) {
+          applyForDraw();
+          return raw(drawScene, camera);
+        };
+        wrapped._peSky = true;
+        wrapped._origRaw = raw._origRaw || raw;
+        renderer._v54raw = wrapped;
+      }
     }
 
     function restoreEnvironment(inst, snap) {
@@ -544,6 +598,7 @@
     function update(dt) {
       if (disposed) return;
       var inst = getPE();
+      hookDraw(inst);
       var detected = detectZone(inst);
       if (detected !== activeZone) {
         enterZone(detected);
@@ -561,8 +616,8 @@
           currentState = cloneState(targetState);
           easeDuration = 0;
         }
-        applyStateToScene(inst, currentState);
       }
+      applyStateToScene(inst, currentState);
     }
 
     function get() {
@@ -585,16 +640,20 @@
       btn.id = "pe-sky-btn";
       btn.type = "button";
       btn.style.cssText =
-        "position:fixed;right:12px;bottom:84px;z-index:22;width:40px;height:40px;border-radius:999px;" +
-        "border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.82);color:#2b3a55;" +
-        "font:600 18px/1 system-ui,sans-serif;box-shadow:0 3px 10px rgba(32,48,80,.2);cursor:pointer;" +
-        "display:flex;align-items:center;justify-content:center;padding:0;backdrop-filter:blur(4px);";
+        "position:fixed;right:16px;bottom:172px;z-index:22;width:48px;height:48px;min-width:48px;min-height:48px;" +
+        "border-radius:999px;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.82);color:#2b3a55;" +
+        "font:600 22px/1 system-ui,sans-serif;box-shadow:0 3px 10px rgba(32,48,80,.2);cursor:pointer;" +
+        "display:flex;align-items:center;justify-content:center;padding:0;backdrop-filter:blur(4px);" +
+        "touch-action:manipulation;-webkit-tap-highlight-color:transparent;";
       btnClickHandler = function (ev) {
         if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
         if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
         if (btn && typeof btn.blur === "function") btn.blur();
         cycle({ ease: DEFAULT_EASE_SEC });
       };
+      btn.addEventListener("pointerdown", function (ev) {
+        if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+      });
       btn.addEventListener("click", btnClickHandler);
       doc.body.appendChild(btn);
       updateButton();
