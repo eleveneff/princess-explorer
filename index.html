@@ -5778,6 +5778,8 @@ body.touch #castle-exit-btn kbd{display:none}
 
 </script>
 <script src="saveport.js"></script>
+<script src="prop-kit.js"></script>
+<script src="pe-care-heroes.js"></script>
 <script>
 /* Princess Explorer v4.6 — a mountain stream joins the moat. v4.5 quests and castle care stay.
    Loaded after the game. Does not change coin prices. */
@@ -7234,14 +7236,9 @@ body.touch #castle-exit-btn kbd{display:none}
     return boat;
   }
   function ponyMesh() {
+    if (PE.careHeroes && PE.careHeroes.ponyMesh) return PE.careHeroes.ponyMesh();
     const pony = new THREE.Group();
     pony.name = "care-stable-pony";
-    pony.add(mesh(BOX, MAT.white, 0, 0.72, 0, 1.05, 0.42, 0.38));
-    pony.add(mesh(BOX, MAT.wood, 0.62, 0.95, 0, 0.32, 0.28, 0.26));
-    pony.add(mesh(SPH, MAT.wood, 0.5, 1.12, 0, 0.1));
-    pony.add(mesh(BOX, MAT.wood, -0.55, 0.78, 0, 0.18, 0.08, 0.08));
-    [[-0.28, 0.14], [0.28, 0.14], [-0.28, -0.14], [0.28, -0.14]].forEach(([x, z]) => pony.add(mesh(BOX, MAT.wood, x, 0.28, z, 0.1, 0.42, 0.1)));
-    pony.add(mesh(SPH, MAT.white, 0.74, 0.98, 0.1, 0.05));
     return pony;
   }
   function builders() {
@@ -7265,27 +7262,13 @@ body.touch #castle-exit-btn kbd{display:none}
       stable(g) {
         const f = new THREE.Group();
         f.name = "care-focus";
-        f.add(mesh(BOX, MAT.barn, 0, 1.35, 0, 6.4, 2.5, 3.8));
-        for (let i = -6; i <= 6; i++) f.add(mesh(BOX, MAT.barnDark, i * 0.46, 1.35, 1.92, 0.08, 2.4, 0.05));
-        [[-1.55, 2.85, 0.62, 2.15], [1.55, 2.85, -0.62, 2.15], [-0.55, 3.55, 0.28, 1.7], [0.55, 3.55, -0.28, 1.7]].forEach(([x, y, rz, w]) => {
-          const m = mesh(BOX, MAT.roofRed, x, y, 0, w, 0.14, 4.15);
-          m.rotation.z = rz;
-          f.add(m);
-        });
-        f.add(mesh(BOX, MAT.dark, 0.15, 1.05, 1.95, 1.7, 1.9, 0.08));
-        const door = mesh(BOX, MAT.barnDark, 1.35, 1.05, 2.35, 0.1, 1.85, 0.85);
-        door.rotation.y = 0.7;
-        f.add(door);
-        const pony = ponyMesh();
-        pony.position.set(-2.3, 0, 3.15);
-        pony.rotation.y = -Math.PI / 2;
-        pony.scale.set(1.7, 1.7, 1.7);
-        pony.userData.home = { x: -2.3, y: 0, z: 3.15 };
-        f.add(pony);
-        f.add(mesh(BOX, MAT.hay, -1.9, 0.38, 2.55, 0.9, 0.5, 0.6));
-        f.add(mesh(BOX, MAT.hay, -1.7, 0.85, 2.45, 0.7, 0.4, 0.5));
-        f.add(mesh(BOX, MAT.hay, 2.1, 0.32, 2.6, 0.8, 0.42, 0.55));
-        lampPost(f, -2.8, 1.3, 2.3);
+        if (PE.careHeroes && PE.careHeroes.fillStable) PE.careHeroes.fillStable(f);
+        else {
+          const pony = ponyMesh();
+          pony.position.set(1.85, 0, 3.55);
+          pony.userData.home = { x: 1.85, y: 0, z: 3.55 };
+          f.add(pony);
+        }
         g.add(f);
       },
       studio(g) {
@@ -7484,23 +7467,7 @@ body.touch #castle-exit-btn kbd{display:none}
       corgi(g) {
         const f = new THREE.Group();
         f.name = "care-focus";
-        [[-1.2, -0.75], [1.2, -0.75], [-1.2, 0.75], [1.2, 0.75]].forEach(([x, z]) => {
-          f.add(mesh(CYL, MAT.stone, x, 1.2, z, 0.38, 2.3, 0.38));
-          f.add(mesh(CONE, MAT.roofRed, x, 2.65, z, 0.58, 0.85, 0.58));
-          f.add(mesh(CYL, MAT.gold, x, 2.2, z, 0.42, 0.08, 0.42));
-        });
-        f.add(mesh(BOX, MAT.stone, 0, 0.65, 0, 1.8, 1.15, 1.5));
-        f.add(mesh(CYL, MAT.wood, 1.2, 2.4, 0.75, 0.04, 0.9, 0.04));
-        f.add(mesh(BOX, MAT.petal, 1.5, 2.75, 0.75, 0.42, 0.24, 0.04));
-        f.add(mesh(BOX, MAT.dark, 0, 0.55, 0.8, 0.55, 0.8, 0.08));
-        f.add(mesh(CYL, MAT.white, 0.95, 0.14, 1.55, 0.26, 0.1, 0.26));
-        f.add(mesh(CYL, MAT.water, 0.95, 0.22, 1.55, 0.16, 0.06, 0.16));
-        lampPost(f, -1.7, 0.9, 1.6);
-        [[-1.3, 2.0], [1.4, 2.1], [0.1, 2.4]].forEach(([x, z], i) => {
-          const t = mesh(SPH, MAT.gold, x, 0.16, z, 0.15);
-          t.name = "care-treat-" + i;
-          f.add(t);
-        });
+        if (PE.careHeroes && PE.careHeroes.fillCorgi) PE.careHeroes.fillCorgi(f);
         g.add(f);
       }
     };
@@ -7528,7 +7495,8 @@ body.touch #castle-exit-btn kbd{display:none}
         g.add(sign);
       } else {
         const sign = plaque(d.name, 2.8, 0.78);
-        sign.position.set(0, id === "court" ? 2.4 : 4.4, 0.15);
+        if (id === "stable") sign.position.set(-2.55, 1.85, 3.15);
+        else sign.position.set(0, id === "court" ? 2.4 : 4.4, 0.15);
         g.add(sign);
       }
     }

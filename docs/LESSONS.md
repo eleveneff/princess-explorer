@@ -427,3 +427,7 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - **Snapshot `baseFov` before deleting `v51fov`:** Read `v51fov → v54fov → v55fov → 55` once at the top of `resetCourtyardCamera` so nested `applyCameraDefaults()` calls remain idempotent.
 
 - **Check angled low-camera seam coverage against backdrop bricks on both sides of hero openings:** A rear backing behind the portcullis does not hide `v54-bridge-abut` pink brick that sits in front of it, and a short plinth skirt leaves the upper abutment visible beside the tower foot.
+
+## Princess Explorer JOH-114 (2026-12-29)
+- The Pony Stable care camera looks past the princess at the barn, and the Sunridge East Gate lintel sits across the old high plaque. Keep the existing `aimRing` framing. Put `care-stable-pony` beside the princess, and hang the Pony Stable plaque on the barn front where the gate posts do not cover it.
+- Care restore can run before late scripts. Load `prop-kit.js` and `pe-care-heroes.js` before the inline care builders, and merge static barn and castle pieces with vertex colors so owned stations do not add a pile of draw calls.
