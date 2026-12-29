@@ -1155,10 +1155,15 @@
   function enter(restore) {
     if (mode === "blossomvale" || busy) return false;
     if (!restore && !payGate()) return false;
+    if (PE.v55 && typeof PE.v55.clearHold === "function") PE.v55.clearHold();
+    if (PE.v56 && typeof PE.v56.clearHold === "function") PE.v56.clearHold();
     hud();
     busy = true;
     endBoats();
     fade(true, () => {
+      if (PE.v55 && typeof PE.v55.clearHold === "function") PE.v55.clearHold();
+      if (PE.v56 && typeof PE.v56.clearHold === "function") PE.v56.clearHold();
+      if (PE.camera && PE.camera.userData && PE.camera.userData.v54chase) PE.camera.userData.v54chase = 0;
       endBoats();
       releaseCastle();
       parkHome();
@@ -1185,6 +1190,9 @@
       if (PE.princess) {
         PE.princess.position.set(0, 0, -16);
         PE.princess.rotation.y = 0;
+        if (PE.princess.userData && PE.princess.userData.vel && typeof PE.princess.userData.vel.set === "function") {
+          PE.princess.userData.vel.set(0, 0, 0);
+        }
       }
       const dog = biscuit();
       if (dog) dog.position.set(1.2, 0, -14.6);
@@ -2250,6 +2258,7 @@
       frameCam();
       if (PE.renderer && PE.renderer._v54raw) PE.renderer._v54raw(PE.scene, PE.camera);
     },
+    clearHold: () => { camLock = null; },
     release: () => { camLock = null; },
     dispose: () => {
       if (world) {

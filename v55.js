@@ -1385,6 +1385,12 @@
     }
   }, true);
   let homeHold = null;
+  function clearHold() {
+    homeHold = null;
+    holdSpawn = 0;
+    returnBlock = 0;
+    camLock = null;
+  }
   function endBoats() {
     if (PE.v54 && PE.v54.riding && PE.v54.riding() && PE.v54.stop) PE.v54.stop();
     if (PE.care && PE.care.boat && PE.care.boat.on && PE.care.boat.on() && PE.care.boat.stop) PE.care.boat.stop();
@@ -1474,10 +1480,14 @@
   function enter(byBoat, restore) {
     if (mode === "frostmere" || busy) return false;
     if (!restore && !payGate()) return false;
+    homeHold = null;
+    if (PE.v56 && typeof PE.v56.clearHold === "function") PE.v56.clearHold();
+    if (PE.v57 && typeof PE.v57.clearHold === "function") PE.v57.clearHold();
     hud();
     busy = true;
     endBoats();
     fade(true, () => {
+      homeHold = null;
       endBoats();
       releaseCastle();
       parkHome();
@@ -1776,10 +1786,18 @@
         arr.needsUpdate = true;
       }
     } else tintFrost(false);
-    if (homeHold && mode === "home" && PE.princess) {
-      PE.princess.position.set(homeHold.x, homeHold.y, homeHold.z);
-      homeHold.n -= 1;
-      if (homeHold.n <= 0) homeHold = null;
+    if (homeHold && PE.princess) {
+      const otherZone = (PE.v56 && PE.v56.world && PE.v56.world() !== "home")
+        || (PE.v57 && PE.v57.world && PE.v57.world() !== "home")
+        || (PE.sunridge && PE.sunridge.world && PE.sunridge.world() !== "home")
+        || (window.PEZoneKit && window.PEZoneKit.isAnyZoneActive && window.PEZoneKit.isAnyZoneActive());
+      if (otherZone || mode !== "home") {
+        homeHold = null;
+      } else {
+        PE.princess.position.set(homeHold.x, homeHold.y, homeHold.z);
+        homeHold.n -= 1;
+        if (homeHold.n <= 0) homeHold = null;
+      }
     }
     if (returnBlock > 0) returnBlock -= 1;
     const exitEarly = document.getElementById("castle-exit-btn");
@@ -2806,6 +2824,7 @@
       frameCam();
       if (PE.renderer && PE.renderer._v54raw) PE.renderer._v54raw(PE.scene, PE.camera);
     },
+    clearHold,
     release: () => {
       camLock = null;
       if (PE.v54.release) PE.v54.release();

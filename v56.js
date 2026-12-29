@@ -169,6 +169,9 @@
   let lesson = null;
   let card = null;
   let camLock = null;
+  function clearHold() {
+    camLock = null;
+  }
   let talk = 0;
   const biscuit = () => PE.scene.getObjectByName("v34-biscuit");
 
@@ -1186,10 +1189,15 @@
     if (mode === "cove" || busy) return false;
     if (PE.v55 && PE.v55.world && PE.v55.world() === "frostmere") return false;
     if (!restore && !payGate()) return false;
+    if (PE.v55 && typeof PE.v55.clearHold === "function") PE.v55.clearHold();
+    if (PE.v57 && typeof PE.v57.clearHold === "function") PE.v57.clearHold();
     hud();
     busy = true;
     endBoats();
     fade(true, () => {
+      if (PE.v55 && typeof PE.v55.clearHold === "function") PE.v55.clearHold();
+      if (PE.v57 && typeof PE.v57.clearHold === "function") PE.v57.clearHold();
+      if (PE.camera && PE.camera.userData && PE.camera.userData.v54chase) PE.camera.userData.v54chase = 0;
       const castle = PE.v3 && PE.v3.castle;
       if (castle) castle.inCastle = false;
       parkHome();
@@ -1240,6 +1248,9 @@
       v.world = "cove";
       v.pos = byBoat ? { x: 0, y: 0.7, z: 1.2 } : { x: 1.8, y: 0, z: 0.2 };
       placeHero(v.pos.x, v.pos.y, v.pos.z, byBoat ? 0 : Math.PI);
+      if (PE.princess && PE.princess.userData && PE.princess.userData.vel && typeof PE.princess.userData.vel.set === "function") {
+        PE.princess.userData.vel.set(0, 0, 0);
+      }
       const swanMesh = world.getObjectByName("v56-harbor-swan");
       if (swanMesh) swanMesh.visible = true;
       refreshShrine();
@@ -1986,6 +1997,7 @@
       const raw = PE.renderer && PE.renderer._v54raw;
       if (raw) raw(PE.scene, PE.camera);
     },
+    clearHold,
     release: () => { camLock = null; },
     dispose: () => {
       if (world) {
