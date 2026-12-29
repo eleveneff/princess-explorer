@@ -5778,6 +5778,8 @@ body.touch #castle-exit-btn kbd{display:none}
 
 </script>
 <script src="saveport.js"></script>
+<script src="prop-kit.js"></script>
+<script src="pe-care-heroes.js"></script>
 <script>
 /* Princess Explorer v4.6 — a mountain stream joins the moat. v4.5 quests and castle care stay.
    Loaded after the game. Does not change coin prices. */
@@ -7234,14 +7236,9 @@ body.touch #castle-exit-btn kbd{display:none}
     return boat;
   }
   function ponyMesh() {
+    if (PE.careHeroes && PE.careHeroes.ponyMesh) return PE.careHeroes.ponyMesh();
     const pony = new THREE.Group();
     pony.name = "care-stable-pony";
-    pony.add(mesh(BOX, MAT.white, 0, 0.72, 0, 1.05, 0.42, 0.38));
-    pony.add(mesh(BOX, MAT.wood, 0.62, 0.95, 0, 0.32, 0.28, 0.26));
-    pony.add(mesh(SPH, MAT.wood, 0.5, 1.12, 0, 0.1));
-    pony.add(mesh(BOX, MAT.wood, -0.55, 0.78, 0, 0.18, 0.08, 0.08));
-    [[-0.28, 0.14], [0.28, 0.14], [-0.28, -0.14], [0.28, -0.14]].forEach(([x, z]) => pony.add(mesh(BOX, MAT.wood, x, 0.28, z, 0.1, 0.42, 0.1)));
-    pony.add(mesh(SPH, MAT.white, 0.74, 0.98, 0.1, 0.05));
     return pony;
   }
   function builders() {
@@ -7265,27 +7262,13 @@ body.touch #castle-exit-btn kbd{display:none}
       stable(g) {
         const f = new THREE.Group();
         f.name = "care-focus";
-        f.add(mesh(BOX, MAT.barn, 0, 1.35, 0, 6.4, 2.5, 3.8));
-        for (let i = -6; i <= 6; i++) f.add(mesh(BOX, MAT.barnDark, i * 0.46, 1.35, 1.92, 0.08, 2.4, 0.05));
-        [[-1.55, 2.85, 0.62, 2.15], [1.55, 2.85, -0.62, 2.15], [-0.55, 3.55, 0.28, 1.7], [0.55, 3.55, -0.28, 1.7]].forEach(([x, y, rz, w]) => {
-          const m = mesh(BOX, MAT.roofRed, x, y, 0, w, 0.14, 4.15);
-          m.rotation.z = rz;
-          f.add(m);
-        });
-        f.add(mesh(BOX, MAT.dark, 0.15, 1.05, 1.95, 1.7, 1.9, 0.08));
-        const door = mesh(BOX, MAT.barnDark, 1.35, 1.05, 2.35, 0.1, 1.85, 0.85);
-        door.rotation.y = 0.7;
-        f.add(door);
-        const pony = ponyMesh();
-        pony.position.set(-2.3, 0, 3.15);
-        pony.rotation.y = -Math.PI / 2;
-        pony.scale.set(1.7, 1.7, 1.7);
-        pony.userData.home = { x: -2.3, y: 0, z: 3.15 };
-        f.add(pony);
-        f.add(mesh(BOX, MAT.hay, -1.9, 0.38, 2.55, 0.9, 0.5, 0.6));
-        f.add(mesh(BOX, MAT.hay, -1.7, 0.85, 2.45, 0.7, 0.4, 0.5));
-        f.add(mesh(BOX, MAT.hay, 2.1, 0.32, 2.6, 0.8, 0.42, 0.55));
-        lampPost(f, -2.8, 1.3, 2.3);
+        if (PE.careHeroes && PE.careHeroes.fillStable) PE.careHeroes.fillStable(f);
+        else {
+          const pony = ponyMesh();
+          pony.position.set(1.85, 0, 3.55);
+          pony.userData.home = { x: 1.85, y: 0, z: 3.55 };
+          f.add(pony);
+        }
         g.add(f);
       },
       studio(g) {
@@ -7484,23 +7467,7 @@ body.touch #castle-exit-btn kbd{display:none}
       corgi(g) {
         const f = new THREE.Group();
         f.name = "care-focus";
-        [[-1.2, -0.75], [1.2, -0.75], [-1.2, 0.75], [1.2, 0.75]].forEach(([x, z]) => {
-          f.add(mesh(CYL, MAT.stone, x, 1.2, z, 0.38, 2.3, 0.38));
-          f.add(mesh(CONE, MAT.roofRed, x, 2.65, z, 0.58, 0.85, 0.58));
-          f.add(mesh(CYL, MAT.gold, x, 2.2, z, 0.42, 0.08, 0.42));
-        });
-        f.add(mesh(BOX, MAT.stone, 0, 0.65, 0, 1.8, 1.15, 1.5));
-        f.add(mesh(CYL, MAT.wood, 1.2, 2.4, 0.75, 0.04, 0.9, 0.04));
-        f.add(mesh(BOX, MAT.petal, 1.5, 2.75, 0.75, 0.42, 0.24, 0.04));
-        f.add(mesh(BOX, MAT.dark, 0, 0.55, 0.8, 0.55, 0.8, 0.08));
-        f.add(mesh(CYL, MAT.white, 0.95, 0.14, 1.55, 0.26, 0.1, 0.26));
-        f.add(mesh(CYL, MAT.water, 0.95, 0.22, 1.55, 0.16, 0.06, 0.16));
-        lampPost(f, -1.7, 0.9, 1.6);
-        [[-1.3, 2.0], [1.4, 2.1], [0.1, 2.4]].forEach(([x, z], i) => {
-          const t = mesh(SPH, MAT.gold, x, 0.16, z, 0.15);
-          t.name = "care-treat-" + i;
-          f.add(t);
-        });
+        if (PE.careHeroes && PE.careHeroes.fillCorgi) PE.careHeroes.fillCorgi(f);
         g.add(f);
       }
     };
@@ -7528,9 +7495,13 @@ body.touch #castle-exit-btn kbd{display:none}
         g.add(sign);
       } else {
         const sign = plaque(d.name, 2.8, 0.78);
-        sign.position.set(0, id === "court" ? 2.4 : 4.4, 0.15);
+        if (id === "stable") {
+          sign.name = "care-stable-plaque";
+          sign.position.set(-2.55, 1.85, 3.15);
+        } else sign.position.set(0, id === "court" ? 2.4 : 4.4, 0.15);
         g.add(sign);
       }
+      if (id === "stable") nudgeStableClearOfGate(g);
     }
     PE.scene.add(g);
     blockers = null;
@@ -7541,6 +7512,50 @@ body.touch #castle-exit-btn kbd{display:none}
     built[id] = g;
   }
   function restore() { DEFS.forEach((d) => own(d.id) && buildOne(d.id)); }
+  function keepCareHeroesVisible() {
+    if (nearId !== "stable" && nearId !== "corgi") return;
+    ["care-stable-mesh", "care-stable-pony", "care-stable-pony-mesh", "care-stable-plaque", "care-corgi-mesh"].forEach((name) => {
+      const o = PE.scene.getObjectByName(name);
+      if (o) o.visible = true;
+    });
+  }
+  let legacyStableBoard = null;
+  function hideLegacyStableBoard() {
+    // JOH-114 self-fix: the barn moved 7.4 m, so v54's upright "Stable" board at (32, 2.4, 15.8)
+    // floats alone to the right of the stable care view. Hide it once the new stable is built.
+    if (!PE.scene.getObjectByName("care-stable")) return;
+    if (legacyStableBoard) { if (legacyStableBoard.visible) legacyStableBoard.visible = false; return; }
+    const root = PE.scene.getObjectByName("v54-world");
+    if (!root) return;
+    root.traverse((o) => {
+      if (legacyStableBoard || !o.isMesh) return;
+      const img = o.material && o.material.map && o.material.map.image;
+      if (!img || img.width !== 512 || img.height !== 256) return;
+      if (Math.abs(o.rotation.x) > 0.2) return;
+      if (Math.hypot(o.position.x - 32, o.position.z - 15.8) < 0.3 && Math.abs(o.position.y - 2.4) < 0.3) legacyStableBoard = o;
+    });
+    if (legacyStableBoard) legacyStableBoard.visible = false;
+  }
+  function nudgeStableClearOfGate(g) {
+    const group = g || PE.scene.getObjectByName("care-stable");
+    if (!group) return;
+    const dx = -7.4, dz = 0;
+    const c = Math.cos(group.rotation.y), s = Math.sin(group.rotation.y);
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    const focus = group.getObjectByName("care-focus");
+    if (focus) {
+      if (!focus.userData.joh114base) focus.userData.joh114base = { x: focus.position.x, z: focus.position.z };
+      focus.position.x = focus.userData.joh114base.x + lx;
+      focus.position.z = focus.userData.joh114base.z + lz;
+    }
+    const sign = group.getObjectByName("care-stable-plaque");
+    if (sign) {
+      if (!sign.userData.joh114base) sign.userData.joh114base = { x: sign.position.x, z: sign.position.z };
+      sign.position.x = sign.userData.joh114base.x + lx;
+      sign.position.z = sign.userData.joh114base.z + lz;
+    }
+  }
 
   function ask(id) {
     const d = def(id);
@@ -8664,6 +8679,10 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
     const inside = PE.v3 && PE.v3.castle && PE.v3.castle.inCastle;
     if (inside) return;
     if (!nearId) {
+      if (PE.camera && Math.abs(PE.camera.fov - 55) > 0.2) {
+        PE.camera.fov = 55;
+        PE.camera.updateProjectionMatrix();
+      }
       PE.setCam(0, 8, 11.5);
       return;
     }
@@ -8677,10 +8696,23 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
       const lift = narrow ? 5.4 : 3.5;
       PE.setCam(Math.sin(a) * side + Math.cos(a) * out, lift, -Math.cos(a) * side + Math.sin(a) * out);
     }
+    else if (nearId === "corgi") {
+      PE.setCam(5.07, 3.47, 5.22);
+    }
+    else if (nearId === "stable") {
+      PE.setCam(-0.68, 4.8, 5.40);
+    }
     else {
       const dist = d.id === "court" ? 7.2 : 6.2;
       const lift = d.id === "court" ? 5.4 : 3.6;
       PE.setCam(ox * dist - oz * 0.55, lift, oz * dist + ox * 0.55);
+    }
+    if (PE.camera) {
+      const want = nearId === "corgi" ? 50 : 55;
+      if (Math.abs(PE.camera.fov - want) > 0.2) {
+        PE.camera.fov = want;
+        PE.camera.updateProjectionMatrix();
+      }
     }
     PE.snapCamera();
   }
@@ -8689,6 +8721,8 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
     if (!cam || cam._v45swan) return;
     const orig = cam.lookAt.bind(cam);
     cam.lookAt = function (x, y, z) {
+      if (nearId === "corgi") return orig(22.6, 1.55, -3.8);
+      if (nearId === "stable") return orig(28.7, 1.7, 18.7);
       if (nearId !== "swans") return orig(x, y, z);
       const d = def("swans");
       const a = d.ang * Math.PI / 180;
@@ -8740,6 +8774,9 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
       tameSkyLabels();
       groundSigns();
       nearId = nearestCare();
+      nudgeStableClearOfGate();
+      keepCareHeroesVisible();
+      hideLegacyStableBoard();
       aimRing();
       renderNear();
       hallSigns();

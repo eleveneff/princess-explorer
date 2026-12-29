@@ -18,6 +18,7 @@
 - Arched bridges: rise about 1/6 of span, a visible deck with thickness, rails and abutments. Raise the abutments for clearance rather than steepening the arch.
 - Thin hero props (a swan boat) vanish behind banks. Give them a big silhouette and frame them from the side.
 - Labels: in-character plaques on posts, never floating text blocking a landmark.
+- Care cameras near the Pony Stable sit inside the v51 garden-yard radius. Skip the v51 6.6 m camera pull while the stable care spot is active, or the live view will not match the care-camera framing math.
 - Budget: ~380–400 outdoor draw calls via instancing; cut far trees first, never the hero, camera or gates.
 - Interiors may differ from exterior scale (like the castle); dispose unused scenes when swapping worlds.
 ## From the American Beginnings RPG Tutor
@@ -427,3 +428,9 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - **Snapshot `baseFov` before deleting `v51fov`:** Read `v51fov → v54fov → v55fov → 55` once at the top of `resetCourtyardCamera` so nested `applyCameraDefaults()` calls remain idempotent.
 
 - **Check angled low-camera seam coverage against backdrop bricks on both sides of hero openings:** A rear backing behind the portcullis does not hide `v54-bridge-abut` pink brick that sits in front of it, and a short plinth skirt leaves the upper abutment visible beside the tower foot.
+
+## Princess Explorer JOH-114 (2026-12-29)
+- The Pony Stable care camera looks past the princess at the barn, and the Sunridge East Gate lintel sits across the barn roof. Keep the Sunridge gate and its prompt radius fixed. Nudge `care-focus` and `care-stable-plaque` inside `care-stable` so the barn, sign, and pony sit clear of the gate posts at iPad and desktop care views.
+- The default Corgi Castle care camera puts the princess in front of the arched door. Offset that care camera and look target so the door and banner stay visible beside the princess.
+- Care restore can run before late scripts. Load `prop-kit.js` and `pe-care-heroes.js` before the inline care builders, and merge static barn and castle pieces with vertex colors so owned stations do not add a pile of draw calls.
+- `webgl-audit` fails when `outdoor-start` drifts more than 20%. The Dec 15 golden still showed the pre-Phase 1B/1C castle and HUD, so current `main` `be79aeb` already drifted about 69% with a full home frame (~874k tris). Rebaseline `tests/golden/outdoor-start.png` from that current home view; JOH-114 outdoor-start matches `main` within 0.2%.
