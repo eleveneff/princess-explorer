@@ -242,6 +242,22 @@
     return merged;
   }
 
+  function resolveGlowAnchor(scene, primaryNames, groupFallbackName) {
+    if (!scene || typeof scene.getObjectByName !== "function") return null;
+    for (var i = 0; i < primaryNames.length; i++) {
+      var found = scene.getObjectByName(primaryNames[i]);
+      if (found) return found;
+    }
+    if (groupFallbackName) {
+      var grp = scene.getObjectByName(groupFallbackName);
+      if (grp) {
+        var focus = typeof grp.getObjectByName === "function" ? grp.getObjectByName("care-focus") : null;
+        return focus || grp;
+      }
+    }
+    return null;
+  }
+
   function createSky(opts) {
     opts = opts || {};
     var pe = opts.PE || (root && root.PrincessExplorer) || null;
@@ -262,6 +278,13 @@
     var glowMat = null;
     var glowGeo = null;
     var glowBuilt = false;
+    var glowHasAll = false;
+    var glowAnchorKey = "";
+    var glowLookupScene = null;
+    var glowLookupChildCount = -1;
+    var glowLookupStable = null;
+    var glowLookupCorgi = null;
+    var glowLookupReady = false;
     var btn = null;
     var btnClickHandler = null;
     var lastGlowAmount = -1;
@@ -296,40 +319,87 @@
       };
     }
 
+    function clearGlowMesh() {
+      if (glowMesh) {
+        if (glowMesh.parent && typeof glowMesh.parent.remove === "function") {
+          glowMesh.parent.remove(glowMesh);
+        }
+        glowMesh = null;
+      }
+      if (glowGeo && typeof glowGeo.dispose === "function") {
+        glowGeo.dispose();
+        glowGeo = null;
+      }
+      if (glowMat && typeof glowMat.dispose === "function") {
+        glowMat.dispose();
+        glowMat = null;
+      }
+      glowBuilt = false;
+      glowHasAll = false;
+      glowAnchorKey = "";
+      glowLookupScene = null;
+      glowLookupChildCount = -1;
+      glowLookupStable = null;
+      glowLookupCorgi = null;
+      glowLookupReady = false;
+    }
+
     function ensureGlowMesh(inst) {
-      if (glowBuilt || disposed) return;
+      if (disposed || (glowBuilt && glowHasAll)) return;
       if (!inst || !inst.scene || !inst.gfx43 || !inst.gfx43.THREE) return;
       var THREE = inst.gfx43.THREE;
       if (typeof THREE.BufferGeometry !== "function" || typeof THREE.MeshBasicMaterial !== "function" || typeof THREE.Mesh !== "function") {
         return;
       }
 
+      var childCount = inst.scene.children ? inst.scene.children.length : 0;
+      var stable;
+      var corgi;
+      if (glowLookupReady && glowLookupScene === inst.scene && glowLookupChildCount === childCount) {
+        stable = glowLookupStable;
+        corgi = glowLookupCorgi;
+      } else {
+        stable = resolveGlowAnchor(inst.scene, ["care-stable-mesh"], "care-stable");
+        corgi = resolveGlowAnchor(inst.scene, ["care-corgi-mesh", "care-corgi-door"], "care-corgi");
+        glowLookupScene = inst.scene;
+        glowLookupChildCount = childCount;
+        glowLookupStable = stable;
+        glowLookupCorgi = corgi;
+        glowLookupReady = true;
+      }
+      if (!stable && !corgi) return;
+
+      var anchorKey = (stable ? stable.name : "") + "|" + (corgi ? corgi.name : "");
+      if (glowBuilt && anchorKey === glowAnchorKey) return;
+
+      if (typeof inst.scene.updateMatrixWorld === "function") {
+        inst.scene.updateMatrixWorld(true);
+      }
+
       var parts = [];
-      var stable = inst.scene.getObjectByName ? inst.scene.getObjectByName("care-stable") : null;
       if (stable) {
         if (typeof stable.updateMatrixWorld === "function") stable.updateMatrixWorld(true);
-        var stableLanternPos = new THREE.Vector3(-2.55, 1.58, 2.35);
+        var stableLanternPos = new THREE.Vector3(-2.55, 1.16, 2.35);
         var sg = new THREE.SphereGeometry(0.165, 10, 8);
         var sm = new THREE.Matrix4().makeTranslation(stableLanternPos.x, stableLanternPos.y, stableLanternPos.z);
         if (stable.matrixWorld) sm.premultiply(stable.matrixWorld);
         parts.push({ geo: sg, matrix: sm });
       }
 
-      var corgi = inst.scene.getObjectByName ? inst.scene.getObjectByName("care-corgi") : null;
       if (corgi) {
         if (typeof corgi.updateMatrixWorld === "function") corgi.updateMatrixWorld(true);
         var cw = corgi.matrixWorld || null;
         // Corgi Castle lantern globe (matches pe-care-heroes.js local coords)
         var cl = new THREE.SphereGeometry(0.165, 10, 8);
-        var clm = new THREE.Matrix4().makeTranslation(-1.7, 1.38, 1.6);
+        var clm = new THREE.Matrix4().makeTranslation(-1.93, 1.38, 1.93);
         if (cw) clm.premultiply(cw);
         parts.push({ geo: cl, matrix: clm });
 
         // Warm lit castle windows (right of care-corgi-door + upper keep)
         var winCoords = [
-          [0.48, 0.96, 0.87, 0.34, 0.44, 0.04],
-          [-0.46, 1.86, 0.82, 0.28, 0.3, 0.04],
-          [0.46, 1.86, 0.82, 0.28, 0.3, 0.04]
+          [0.48, 0.96, 1.47, 0.34, 0.44, 0.04],
+          [-0.46, 1.86, 1.42, 0.28, 0.3, 0.04],
+          [0.46, 1.86, 1.42, 0.28, 0.3, 0.04]
         ];
         for (var i = 0; i < winCoords.length; i++) {
           var wc = winCoords[i];
@@ -341,9 +411,12 @@
       }
 
       if (!parts.length) return;
+      if (glowMesh) clearGlowMesh();
       glowGeo = mergeGlowGeometries(THREE, parts);
       if (!glowGeo) return;
       glowBuilt = true;
+      glowHasAll = !!(stable && corgi);
+      glowAnchorKey = anchorKey;
       glowMat = new THREE.MeshBasicMaterial({
         color: "#ffd980",
         transparent: true,
@@ -362,12 +435,12 @@
 
     function applyGlow(inst, amount, isHome) {
       var effective = isHome ? Math.max(0, Math.min(1, amount)) : 0;
-      if (effective > 0.02 && isHome && !glowBuilt && !disposed) {
+      if (effective > 0.02 && isHome && (!glowBuilt || !glowHasAll) && !disposed) {
         ensureGlowMesh(inst);
       }
       if (glowMesh && glowMat) {
         glowMesh.visible = effective > 0.02;
-        glowMat.opacity = effective * 0.88;
+        glowMat.opacity = effective * 0.82;
       }
       if (customGlowHook && Math.abs(effective - lastGlowAmount) > 1e-4) {
         lastGlowAmount = effective;
@@ -675,20 +748,7 @@
         btn = null;
         btnClickHandler = null;
       }
-      if (glowMesh) {
-        if (glowMesh.parent && typeof glowMesh.parent.remove === "function") {
-          glowMesh.parent.remove(glowMesh);
-        }
-        glowMesh = null;
-      }
-      if (glowGeo && typeof glowGeo.dispose === "function") {
-        glowGeo.dispose();
-        glowGeo = null;
-      }
-      if (glowMat && typeof glowMat.dispose === "function") {
-        glowMat.dispose();
-        glowMat = null;
-      }
+      clearGlowMesh();
       if (customGlowHook) {
         customGlowHook({ active: false, intensity: 0, preset: currentName, zone: activeZone, targets: [] });
       }
