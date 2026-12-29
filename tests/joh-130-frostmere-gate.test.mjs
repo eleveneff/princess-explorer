@@ -81,11 +81,12 @@ test("v55.js keydown handler calls tryUse() on E/e when mode === 'home'", () => 
 
 // 2. #act E-button click handler is wired in capture mode and only acts as a home fallback.
 test("v55.js #act E-button click handler invokes tryUse() in capture phase without duplicating forwarded keys", () => {
-  const start = v55.indexOf('const act = document.getElementById("act");\n    if (act && !act._v55)');
-  assert.ok(start !== -1, "v55.js must wire #act click listener with _v55 guard");
-  const end = v55.indexOf("act._v55 = 1;", start);
+  const zkSrc = fs.readFileSync(path.join(root, "pe-zone-kit.js"), "utf8");
+  const start = v55.indexOf('const act = document.getElementById("act");\n    if (act && !act._v55 && window.PEZoneKit && window.PEZoneKit.bindActFallback)');
+  assert.ok(start !== -1, "v55.js must wire #act click listener via PEZoneKit.bindActFallback with _v55 guard");
+  const end = v55.indexOf("\n    }", start);
   assert.ok(end !== -1);
-  const snippet = v55.slice(start, end + "act._v55 = 1;\n    }".length);
+  const snippet = v55.slice(start, end + "\n    }".length);
 
   let clicks = 0;
   let captured = null;
@@ -95,8 +96,15 @@ test("v55.js #act E-button click handler invokes tryUse() in capture phase witho
     _v55: 0,
     addEventListener: (type, fn, cap) => { listeners[type] = fn; if (type === "click") captured = cap; },
   };
+  const win = {
+    document: { body: { classList: { contains: () => false } }, getElementById: (id) => (id === "act" ? actEl : null) },
+    getComputedStyle: () => ({ display: "none", visibility: "hidden" }),
+  };
+  win.window = win;
+  vm.runInNewContext(zkSrc, { window: win, document: win.document, console, setTimeout, clearTimeout, performance, THREE: null });
   vm.runInNewContext(snippet, {
-    document: { getElementById: (id) => (id === "act" ? actEl : null) },
+    window: win,
+    document: win.document,
     homeInputBlocked: () => blocked,
     tryUse: () => { clicks += 1; return true; },
   });
@@ -131,7 +139,7 @@ test("v55.js touch-aware isTouch()/actionVerb()/actionLabel() and body.touch kbd
     navigator: { maxTouchPoints: 0 },
     lesson: null, channel: null, mode: "home", interior: false, talk: 0,
     PE: { princess: null },
-    nearHomeGate: () => true, nearAurora: () => false, nearDoor: () => false,
+    gateOpen: () => false, nearHomeGate: () => true, nearAurora: () => false, nearDoor: () => false,
     nearReturn: () => false, nearProof: () => null, nearSpot: () => null,
   };
   vm.runInNewContext(helperSrc, desktopCtx);
@@ -145,7 +153,7 @@ test("v55.js touch-aware isTouch()/actionVerb()/actionLabel() and body.touch kbd
     navigator: { maxTouchPoints: 5 },
     lesson: null, channel: null, mode: "home", interior: false, talk: 0,
     PE: { princess: null },
-    nearHomeGate: () => true, nearAurora: () => false, nearDoor: () => false,
+    gateOpen: () => false, nearHomeGate: () => true, nearAurora: () => false, nearDoor: () => false,
     nearReturn: () => false, nearProof: () => null, nearSpot: () => null,
   };
   vm.runInNewContext(helperSrc, touchCtx);
@@ -153,9 +161,10 @@ test("v55.js touch-aware isTouch()/actionVerb()/actionLabel() and body.touch kbd
   assert.equal(touchCtx.actionLabel(), "Tap to unlock", "Touch gate label must be 'Tap to unlock'");
   assert.ok(!/<kbd>/i.test(touchCtx.actionLabel()), "Touch actionLabel must not contain <kbd>");
 
+  const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
   assert.ok(
-    /body\.touch #v55-note kbd/.test(v55) && /display:none/.test(v55),
-    "v55.js css() must hide <kbd> badges under body.touch"
+    /body\.touch :is\([^)]+\) kbd \{ display: none; \}/.test(indexHtml) && !/body\.touch #v55-note kbd/.test(v55),
+    "index.html must define one shared body.touch <kbd> hide rule"
   );
 });
 
@@ -168,7 +177,7 @@ test("tests/frost-quests.mjs polls for frostmere world instead of fixed 1400ms w
 // 5. Coin cost strings & WebGL2 hygiene preserved
 test("v55.js preserves coin gate cost copy and has zero WebGPU APIs", () => {
   assert.ok(
-    v55.includes("Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate)"),
+    v55.includes("Unlock Frostmere: 40 coins (you have "),
     "v55.js coin gate cost copy must stay intact"
   );
   assert.ok(!/\bnavigator\.gpu\b|\bWebGPURenderer\b/i.test(v55), "v55.js must remain strictly WebGL2 (no WebGPU)");
@@ -177,24 +186,28 @@ test("v55.js preserves coin gate cost copy and has zero WebGPU APIs", () => {
 
 // Exercise the actual guard used by both home input paths.
 test("home input guard blocks modals and other kingdoms", () => {
-  const start = v55.indexOf("  function homeInputBlocked() {");
+  const zkSrc = fs.readFileSync(path.join(root, "pe-zone-kit.js"), "utf8");
+  const start = v55.indexOf("  function homeInputBlocked(ev) {");
   const end = v55.indexOf('  window.addEventListener("keydown", (ev) => {', start);
   assert.ok(start !== -1 && end !== -1);
   const elements = {};
   const worlds = { cove: "home", blossom: "home", sun: "home" };
-  const ctx = {
-    mode: "home", parked: null,
-    PE: {
-      v56: { world: () => worlds.cove },
-      v57: { world: () => worlds.blossom },
-      sunridge: { world: () => worlds.sun },
-    },
-    window: { getComputedStyle: (el) => ({ display: el.display, visibility: "visible" }) },
+  const PE = {
+    v56: { world: () => worlds.cove },
+    v57: { world: () => worlds.blossom },
+    sunridge: { world: () => worlds.sun },
+  };
+  const win = {
+    PrincessExplorer: PE,
+    getComputedStyle: (el) => ({ display: el.display, visibility: "visible" }),
     document: {
       body: { classList: { contains: () => false } },
       getElementById: (id) => elements[id] || null,
     },
   };
+  win.window = win;
+  vm.runInNewContext(zkSrc, { window: win, document: win.document, console, setTimeout, clearTimeout, performance, THREE: null });
+  const ctx = { mode: "home", parked: null, PE, window: win, document: win.document };
   vm.runInNewContext(v55.slice(start, end), ctx);
   assert.equal(ctx.homeInputBlocked(), false);
   for (const id of ["panel", "mg", "learn-layer", "v55-map", "settings", "shop", "howto", "intro"]) {

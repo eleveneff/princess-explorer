@@ -1038,17 +1038,28 @@
       lampInst.instanceMatrix.needsUpdate = true;
       g.add(postInst, lampInst);
     }
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.14, 8, 28), new THREE.MeshBasicMaterial({ color: "#b7fff0" }));
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(3.3, 0.18, 8, 28),
+      new THREE.MeshBasicMaterial({ color: "#9cf9e8", transparent: true, opacity: 0.92 })
+    );
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.22;
+    ring.position.y = 0.24;
     ring.name = "v55-gate-ring";
     g.add(ring);
     if (PE.propKit && PE.propKit.createBatch) {
       const ab = PE.propKit.createBatch();
       [-2.3, 2.3].forEach((px) => {
-        PE.propKit.addCBox(ab, 1.48, 0.42, 1.48, 0.08, px, 0.21, 0, "#d5e2ee", 0, 0, 0);
-        PE.propKit.addCBox(ab, 1.18, 0.26, 1.18, 0.06, px, 0.52, 0, "#eef6fc", 0, 0, 0);
+        PE.propKit.addCBox(ab, 1.56, 0.42, 1.56, 0.1, px, 0.21, 0, "#d5e2ee", 0, 0, 0);
+        PE.propKit.addCBox(ab, 1.32, 0.14, 1.32, 0.05, px, 0.46, 0, "#c89b6e", 0, 0, 0);
+        PE.propKit.addCBox(ab, 1.18, 0.24, 1.18, 0.07, px, 0.61, 0, "#f2f8ff", 0, 0, 0);
         PE.propKit.addLiner(ab, 1.24, 0.14, 1.24, px, 0.4, 0, "+y", 0.05, "#2c2219", 0.01);
+      });
+      // Snow drifts and ice crystals are baked into the plinth batch (no extra draw calls).
+      [[-3.05, 0.18, 0.65, 1.25, 0.42, 0.9], [3.05, 0.18, 0.65, 1.2, 0.4, 0.85], [-2.55, 0.16, -0.85, 0.95, 0.35, 0.8], [2.55, 0.16, -0.85, 0.95, 0.35, 0.8]].forEach(([dx, dy, dz, sx, sy, sz], i) => {
+        PE.propKit.addCBox(ab, 1.1 * sx, 0.9 * sy, 1.1 * sz, 0.3, dx, dy, dz, "#f2f8ff", 0, i * 0.7, 0);
+      });
+      [[-2.95, 0.62, 0.35, -0.18, 0.2, 0.9], [2.95, 0.62, 0.35, 0.18, -0.2, 0.9], [-2.7, 0.48, -0.55, -0.28, 0.3, 0.7], [2.7, 0.48, -0.55, 0.28, -0.3, 0.7]].forEach(([cx, cy, cz, rz, rx, sc], i) => {
+        PE.propKit.addCBox(ab, 0.42 * sc, 1.35 * sc * 1.15, 0.42 * sc, 0.12, cx, cy, cz, "#9ceeff", rx, i * 0.9, rz);
       });
       const plinths = PE.propKit.batchToMesh(ab, PE.propKit.lambertMaterial(), "v55-arch-plinths");
       g.add(plinths);
@@ -1350,19 +1361,88 @@
     el.style.display = text ? "block" : "none";
     el.textContent = text || "";
   }
+  let arrivalUntil = 0;
+  function gateUnlockText(have) {
+    if (have < GATE_PRICE) {
+      return "Unlock Frostmere: 40 coins (you have " + have + ", need " + (GATE_PRICE - have) + " more).";
+    }
+    return "Unlock Frostmere: 40 coins (you have " + have + ").";
+  }
+  function playUnlockChime() {
+    try {
+      if (typeof window === "undefined") return;
+      if (/quiet=1/.test(window.location && window.location.search || "")) return;
+      if (PE.sfx && (PE.sfx.muted || (typeof PE.sfx.isMuted === "function" && PE.sfx.isMuted()))) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const now = ctx.currentTime || 0;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.08 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.34);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.36);
+      });
+      setTimeout(() => { if (ctx.close) ctx.close(); }, 900);
+    } catch (_) { /* optional audio chime */ }
+  }
+  function spawnUnlockBurst() {
+    if (motionPaused() || typeof document === "undefined") return;
+    const layer = document.createElement("div");
+    layer.id = "v55-unlock-burst";
+    layer.setAttribute("aria-hidden", "true");
+    layer.style.cssText = "position:fixed;left:50%;top:46%;width:0;height:0;z-index:30;pointer-events:none";
+    const bits = [];
+    for (let i = 0; i < 18; i++) {
+      const bit = document.createElement("span");
+      const size = 8 + Math.random() * 8;
+      bit.textContent = "\u2744";
+      bit.style.cssText = "position:absolute;left:0;top:0;color:#e8fbff;text-shadow:0 0 6px #9ceeff;font-size:" + size.toFixed(1) + "px;opacity:0.95";
+      layer.appendChild(bit);
+      const a = Math.random() * Math.PI * 2;
+      bits.push({ el: bit, vx: Math.cos(a) * (1.6 + Math.random() * 2.2), vy: -1.2 - Math.random() * 2.2 });
+    }
+    document.body.appendChild(layer);
+    let step = 0;
+    const maxSteps = 28;
+    function tick() {
+      step += 1;
+      bits.forEach((b) => {
+        b.vy += 0.12;
+        const x = b.vx * step * 2.2;
+        const y = b.vy * step * 2.2;
+        b.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) rotate(" + (step * 9) + "deg)";
+        b.el.style.opacity = String(Math.max(0, 1 - step / maxSteps));
+      });
+      if (step < maxSteps) requestAnimationFrame(tick);
+      else if (layer.parentNode) layer.parentNode.removeChild(layer);
+    }
+    requestAnimationFrame(tick);
+  }
   function refreshGateNote() {
-    if (mode !== "home" || !nearHomeGate() || gateOpen()) {
+    if (mode !== "home" || !nearHomeGate()) {
       const el = document.getElementById("v55-note");
-      if (el && /Unlock Frostmere/.test(el.textContent || "")) gateNote("");
+      if (el && /Unlock Frostmere|enter Frostmere|Look for Aurora/.test(el.textContent || "")) gateNote("");
       return;
     }
-    gateNote(coins() < GATE_PRICE ? "Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate). Not enough coins." : "Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate)");
+    if (gateOpen()) {
+      gateNote(isTouch() ? "Tap to enter Frostmere" : "Press E to enter Frostmere");
+      return;
+    }
+    gateNote(gateUnlockText(coins()));
   }
   function payGate() {
     if (gateOpen()) return true;
     const have = coins();
     if (have < GATE_PRICE) {
-      gateNote("Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate). Not enough coins.");
+      gateNote(gateUnlockText(have));
       return false;
     }
     PE.state().score = have - GATE_PRICE;
@@ -1370,7 +1450,9 @@
     v.gate = 1;
     persist();
     hud();
-    gateNote("");
+    playUnlockChime();
+    spawnUnlockBurst();
+    gateNote("Frostmere unlocked! Follow the path to Aurora at Weather Watch.");
     return true;
   }
   let holdSpawn = 0;
@@ -1526,6 +1608,7 @@
       persist();
       refreshMedal();
       camLock = null;
+      arrivalUntil = (!restore && !byBoat && !motionPaused()) ? ((typeof performance !== "undefined" ? performance.now() : Date.now()) + 2200) : 0;
       fade(false, () => { busy = false; });
     });
     return true;
@@ -1953,6 +2036,7 @@
     } else if (bar) bar.style.pointerEvents = "";
   }
   function isTouch() {
+    if (typeof document !== "undefined" && document.body && document.body.classList && document.body.classList.contains("touch")) return true;
     if (typeof window === "undefined") return false;
     return "ontouchstart" in window
       || !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
@@ -1965,14 +2049,24 @@
     if (lesson) return "";
     const act = actionVerb();
     if (channel) return Math.hypot(channel.x, channel.z + 38) < 2.8 ? act + " to step onto the dock" : "";
-    if (mode === "home" && nearHomeGate()) return act + " to unlock";
-    if (mode === "frostmere" && interior && nearAurora()) return talk ? act + " to start the lesson" : act + " to talk";
-    if (mode === "frostmere" && interior && nearDoor()) return act + " to step outside";
-    if (mode === "frostmere" && !interior && PE.princess && Math.hypot(PE.princess.position.x - 18, PE.princess.position.z + 8) < 3.2) return act + " to go inside";
-    if (mode === "frostmere" && nearReturn()) return act + " to go home";
+    if (mode === "home" && nearHomeGate()) return gateOpen() ? act + " to enter" : act + " to unlock";
+    if (mode === "frostmere" && interior && nearAurora()) return talk ? "Start lesson" : "Talk to Aurora";
+    if (mode === "frostmere" && interior && nearDoor()) return "Go outside";
+    if (mode === "frostmere" && !interior && PE.princess && Math.hypot(PE.princess.position.x - 18, PE.princess.position.z + 8) < 3.2) return "Go inside";
+    if (mode === "frostmere" && nearReturn()) return "Go home";
     const proof = nearProof();
-    if (proof) return act + " to prove it. 0 coins.";
+    if (proof) return "Prove it";
     const spot = nearSpot();
+    const shortHints = {
+      channel: "Touch ice",
+      penguins: "Spot penguin",
+      tracks: "Follow tracks",
+      stones: "Cross stones",
+      rink: "Glide",
+      hollow: "Find star",
+      ridge: "Look out"
+    };
+    if (spot && shortHints[spot.id]) return shortHints[spot.id];
     if (spot) return String(spot.prompt || "").replace(/^Press E\b/i, act);
     return "";
   }
@@ -2167,6 +2261,16 @@
       PE.camera.userData.v54chase = 0;
       PE.camera.fov = PE.camera.userData.v54fov;
       PE.camera.updateProjectionMatrix();
+    }
+    if (arrivalUntil && !interior && !channel && !camLock) {
+      const nowMs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      if (nowMs < arrivalUntil) {
+        PE.camera.position.set(-10.5, 13.5, -52.0);
+        PE.camera.lookAt(7.5, 1.8, -22.0);
+        if (world && world.userData.sky) world.userData.sky.position.copy(PE.camera.position);
+        return;
+      }
+      arrivalUntil = 0;
     }
     if (!PE.princess) return;
     const p = PE.princess.position;
@@ -2430,8 +2534,7 @@
       "#v55-talk{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);max-width:min(480px,92vw);background:#fff;border:4px solid #7eb6f2;border-radius:16px;padding:12px 14px;z-index:44;display:none;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c}",
       "#v55-talk.show{display:block}",
       "#v55-quest{position:fixed;left:16px;top:188px;z-index:16;max-width:300px;background:#fffaf2;border:3px solid #7eb6f2;border-radius:12px;padding:8px 12px;font:700 16px Trebuchet MS,sans-serif;color:#1d3a5c;display:none;white-space:pre-line}",
-      "#v55-e{display:none!important}",
-      "body.touch #v55-note kbd,body.touch #v55-talk kbd,body.touch #v55-quest kbd,body.touch #v55-lesson kbd{display:none}"
+      "#v55-e{display:none!important}"
     ].join("");
     document.head.appendChild(s);
     const map = document.createElement("div");
@@ -2460,22 +2563,19 @@
       exit._v55 = 1;
     }
     const act = document.getElementById("act");
-    if (act && !act._v55) {
-      // index.html already forwards #act pointerdown and detail=0 clicks as E keydowns.
-      let forwarded = false;
-      act.addEventListener("pointerdown", () => { forwarded = true; }, true);
-      act.addEventListener("pointercancel", () => { forwarded = false; }, true);
-      act.addEventListener("click", (ev) => {
-        const handled = forwarded || ev.detail === 0;
-        forwarded = false;
-        if (handled || homeInputBlocked()) return;
-        if (tryUse()) {
-          ev.preventDefault();
-          ev.stopPropagation();
-        }
-      }, true);
-      act._v55 = 1;
+    if (act && !act._v55 && window.PEZoneKit && window.PEZoneKit.bindActFallback) {
+      window.PEZoneKit.bindActFallback(act, "_v55", () => homeInputBlocked(), tryUse);
     }
+    // pe-zone-kit.js loads after this file, so css() at init cannot bind yet. Bind once the kit exists.
+    const bindActWhenReady = () => {
+      const readyAct = document.getElementById("act");
+      if (readyAct && !readyAct._v55 && window.PEZoneKit && window.PEZoneKit.bindActFallback) {
+        window.PEZoneKit.bindActFallback(readyAct, "_v55", () => homeInputBlocked(), tryUse);
+      }
+    };
+    if (window.PEZoneKit) bindActWhenReady();
+    else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindActWhenReady, { once: true });
+    else setTimeout(bindActWhenReady, 0);
     map.addEventListener("click", (ev) => {
       const t = ev.target;
       if (t.id === "v55-map-x") { map.classList.remove("show"); return; }
@@ -2673,7 +2773,7 @@
         pad.position.set(ux * d, 0.2, uz * d);
         gate.add(pad);
       }
-      [[9.2, 2.2], [-8.6, 4.2], [6.2, -8.4], [-9.4, -5.2], [13.2, -1.2], [-13.4, 1.4]].forEach(([x, z]) => {
+      [[13.8, 3.2], [-8.6, 4.2], [6.2, -8.4], [-9.4, -5.2], [13.2, -1.2], [-13.4, 1.4]].forEach(([x, z]) => {
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 6), new THREE.MeshLambertMaterial({ color: "#6b4632" }));
         trunk.position.set(x, 0.55, z);
         const crown = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.8, 7), new THREE.MeshLambertMaterial({ color: "#2f7a3e" }));
@@ -2711,7 +2811,7 @@
           const params = o.geometry.parameters || {};
           if ((params.height || 0) > 1.2 && (params.height || 0) < 8) {
             o.getWorldPosition(p);
-            if (Math.hypot(p.x - origin.x, p.z - origin.z) < 5.5) o.position.x += 9;
+            if (Math.hypot(p.x - origin.x, p.z - origin.z) < 5.5) o.position.z -= 9;
           }
         }
       });
@@ -2721,31 +2821,17 @@
   css();
   homeGateMesh();
   hookRender();
-  function homeInputBlocked() {
+  function homeInputBlocked(ev) {
     if (mode !== "home" || parked) return true;
-    if ((PE.v56 && PE.v56.world && PE.v56.world() !== "home")
-      || (PE.v57 && ((PE.v57.world && PE.v57.world() !== "home") || (PE.v57.parked && PE.v57.parked())))
-      || (PE.sunridge && ((PE.sunridge.world && PE.sunridge.world() !== "home") || (PE.sunridge.isParked && PE.sunridge.isParked())))
-      || (PE.v63 && PE.v63.swan && PE.v63.swan.homeParked && PE.v63.swan.homeParked())
-      || (window.PEZoneKit && window.PEZoneKit.isAnyZoneActive && window.PEZoneKit.isAnyZoneActive())
-      || (PE.v3 && PE.v3.castle && PE.v3.castle.inCastle)) return true;
-    if (window.PEWorldCovered && window.PEWorldCovered()) return true;
-    if (document.body.classList.contains("learn-on") || document.body.classList.contains("a35")) return true;
-    const overlays = ["panel", "mg", "learn-layer", "door41", "a35", "v4", "v55-lesson", "v56-lesson", "v56-card", "v57-lesson", "v57-play", "sunridge-lesson", "care-activity-card", "grown-panel", "settings", "howto", "v45-panel", "shop", "intro", "v55-map", "v56-map", "v57-map"];
-    return overlays.some((id) => {
-      const el = document.getElementById(id);
-      if (!el || el.hidden || el.classList.contains("hidden")) return false;
-      if (id === "learn-layer" && PE.learn && PE.learn.mode && PE.learn.mode() === "garden") return false;
-      const cs = window.getComputedStyle(el);
-      return cs.display !== "none" && cs.visibility !== "hidden";
-    });
+    if (window.PEZoneKit && window.PEZoneKit.isInputBlocked) {
+      return window.PEZoneKit.isInputBlocked({ ev, mode, parked, selfZone: "frostmere" });
+    }
+    return false;
   }
 
   window.addEventListener("keydown", (ev) => {
     if (mode === "home" && (ev.key === "e" || ev.key === "E")) {
-      const target = ev.target;
-      if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || homeInputBlocked()) return;
-      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ""))) return;
+      if (homeInputBlocked(ev)) return;
       if (tryUse()) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -2753,6 +2839,7 @@
       return;
     }
     if (mode !== "frostmere") return;
+    if (window.PEZoneKit && window.PEZoneKit.isInputBlocked && window.PEZoneKit.isInputBlocked({ ev, mode, selfZone: "frostmere" })) return;
     if (ev.key === "x" || ev.key === "X") {
       ev.preventDefault();
       ev.stopPropagation();
