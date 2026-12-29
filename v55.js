@@ -1952,9 +1952,14 @@
       if (care) care.style.display = "none";
     } else if (bar) bar.style.pointerEvents = "";
   }
+  function isTouch() {
+    if (typeof window === "undefined") return false;
+    return "ontouchstart" in window
+      || !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
+      || (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0);
+  }
   function actionVerb() {
-    const touch = (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
-    return touch ? "Tap" : "Press E";
+    return isTouch() ? "Tap" : "Press E";
   }
   function actionLabel() {
     if (lesson) return "";
@@ -2425,7 +2430,8 @@
       "#v55-talk{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);max-width:min(480px,92vw);background:#fff;border:4px solid #7eb6f2;border-radius:16px;padding:12px 14px;z-index:44;display:none;font:700 18px Trebuchet MS,sans-serif;color:#1d3a5c}",
       "#v55-talk.show{display:block}",
       "#v55-quest{position:fixed;left:16px;top:188px;z-index:16;max-width:300px;background:#fffaf2;border:3px solid #7eb6f2;border-radius:12px;padding:8px 12px;font:700 16px Trebuchet MS,sans-serif;color:#1d3a5c;display:none;white-space:pre-line}",
-      "#v55-e{display:none!important}"
+      "#v55-e{display:none!important}",
+      "body.touch #v55-note kbd,body.touch #v55-talk kbd,body.touch #v55-quest kbd,body.touch #v55-lesson kbd{display:none}"
     ].join("");
     document.head.appendChild(s);
     const map = document.createElement("div");
@@ -2452,6 +2458,23 @@
         leave(false, true);
       }, true);
       exit._v55 = 1;
+    }
+    const act = document.getElementById("act");
+    if (act && !act._v55) {
+      // index.html already forwards #act pointerdown and detail=0 clicks as E keydowns.
+      let forwarded = false;
+      act.addEventListener("pointerdown", () => { forwarded = true; }, true);
+      act.addEventListener("pointercancel", () => { forwarded = false; }, true);
+      act.addEventListener("click", (ev) => {
+        const handled = forwarded || ev.detail === 0;
+        forwarded = false;
+        if (handled || homeInputBlocked()) return;
+        if (tryUse()) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      }, true);
+      act._v55 = 1;
     }
     map.addEventListener("click", (ev) => {
       const t = ev.target;
@@ -2698,7 +2721,37 @@
   css();
   homeGateMesh();
   hookRender();
+  function homeInputBlocked() {
+    if (mode !== "home" || parked) return true;
+    if ((PE.v56 && PE.v56.world && PE.v56.world() !== "home")
+      || (PE.v57 && ((PE.v57.world && PE.v57.world() !== "home") || (PE.v57.parked && PE.v57.parked())))
+      || (PE.sunridge && ((PE.sunridge.world && PE.sunridge.world() !== "home") || (PE.sunridge.isParked && PE.sunridge.isParked())))
+      || (PE.v63 && PE.v63.swan && PE.v63.swan.homeParked && PE.v63.swan.homeParked())
+      || (window.PEZoneKit && window.PEZoneKit.isAnyZoneActive && window.PEZoneKit.isAnyZoneActive())
+      || (PE.v3 && PE.v3.castle && PE.v3.castle.inCastle)) return true;
+    if (window.PEWorldCovered && window.PEWorldCovered()) return true;
+    if (document.body.classList.contains("learn-on") || document.body.classList.contains("a35")) return true;
+    const overlays = ["panel", "mg", "learn-layer", "door41", "a35", "v4", "v55-lesson", "v56-lesson", "v56-card", "v57-lesson", "v57-play", "sunridge-lesson", "care-activity-card", "grown-panel", "settings", "howto", "v45-panel", "shop", "intro", "v55-map", "v56-map", "v57-map"];
+    return overlays.some((id) => {
+      const el = document.getElementById(id);
+      if (!el || el.hidden || el.classList.contains("hidden")) return false;
+      if (id === "learn-layer" && PE.learn && PE.learn.mode && PE.learn.mode() === "garden") return false;
+      const cs = window.getComputedStyle(el);
+      return cs.display !== "none" && cs.visibility !== "hidden";
+    });
+  }
+
   window.addEventListener("keydown", (ev) => {
+    if (mode === "home" && (ev.key === "e" || ev.key === "E")) {
+      const target = ev.target;
+      if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || homeInputBlocked()) return;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ""))) return;
+      if (tryUse()) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+      return;
+    }
     if (mode !== "frostmere") return;
     if (ev.key === "x" || ev.key === "X") {
       ev.preventDefault();
