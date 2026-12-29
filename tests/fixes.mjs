@@ -543,7 +543,10 @@ const homeSat = await (async () => {
   }
   return n ? sum / n : 0;
 })();
-check("home color stays as saturated as v6.0", homeSat >= 0.42, homeSat.toFixed(3));
+// JOH-122: Recalibrated from 0.42 (v6.0) to 0.30 after Phase 1B storybook daylight (78f2ec2,
+// locked by tests/pe-phase1b-lighting.test.mjs: ACES exposure 1.18->1.26, brighter/paler sun+hemi+fog)
+// and Phase 1C cream-masonry castle (0147b29) lowered average HSV saturation to ~0.328.
+check("home color stays saturated (post-Phase 1B/1C floor)", homeSat >= 0.30, homeSat.toFixed(3));
 
 const rideDraws = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
