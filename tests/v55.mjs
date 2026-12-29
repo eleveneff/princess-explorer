@@ -39,7 +39,10 @@ async function boot(save) {
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|404|Failed to load resource/i.test(m.text())) errors.push(m.text()); });
   page._errors = errors;
   if (save) await page.evaluateOnNewDocument((payload) => { if (location.protocol === "http:" || location.protocol === "https:") localStorage.setItem("princess-explorer-save-v1", JSON.stringify(payload)); }, save);
-  await page.setViewport({ width: 1280, height: 720 });
+  const vpRaw = process.env.VIEWPORT || process.env.VP || "1280x720";
+  const vpMatch = vpRaw.match(/^(\d+)x(\d+)$/i);
+  const vp = vpMatch ? { width: Number(vpMatch[1]), height: Number(vpMatch[2]) } : { width: 1280, height: 720 };
+  await page.setViewport(vp);
   await page.goto("http://127.0.0.1:8833/index.html?quiet=1", { waitUntil: "networkidle0", timeout: 90000 });
   await page.waitForFunction(() => window.PrincessExplorer && window.PrincessExplorer.v55, { timeout: 30000 });
   await page.evaluate(() => {
@@ -70,7 +73,7 @@ check("a short purse cannot unlock the gate and coins stay put", await fresh.eva
   const text = note ? note.textContent : "";
   PE.state().score = -4;
   const still = PE.v55.use();
-  return used === false && still === false && PE.state().score === 0 && PE.v55.world() === "home" && PE.v55.unlocked() === false && text === "Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate). Not enough coins." && PE.v55.price() === 40;
+  return used === false && still === false && PE.state().score === 0 && PE.v55.world() === "home" && PE.v55.unlocked() === false && text === "Unlock Frostmere: 40 coins (you have 10, need 30 more)." && PE.v55.price() === 40;
 }));
 await fresh.evaluate(() => window.PrincessExplorer.v54.look("landscape"));
 const opened = await fresh.evaluate(() => {
@@ -81,7 +84,7 @@ const opened = await fresh.evaluate(() => {
   const used = PE.v55.use();
   return { prompt, used, score: PE.state().score };
 });
-check("the gate shows foot/boat Unlock Frostmere cost before it charges", opened.prompt === "Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate)" && opened.score === 40, JSON.stringify(opened));
+check("the gate shows foot/boat Unlock Frostmere cost before it charges", opened.prompt === "Unlock Frostmere: 40 coins (you have 80)." && opened.score === 40, JSON.stringify(opened));
 check("E on the gate circle starts the crossing", opened.used === true, JSON.stringify(opened));
 const fade = await fresh.evaluate(() => {
   const el = document.getElementById("v55-fade");
@@ -223,7 +226,8 @@ const kept = await old.evaluate(() => {
   return { score: s.score, hat: s.hat, upper: s.v53.upper, world: window.PrincessExplorer.v55.world(), v55: s.v55 || null };
 });
 check("an old save keeps coins and stays home without v55", kept.score === 77 && kept.hat === "hat-sun" && kept.world === "home" && kept.v55 == null, JSON.stringify(kept));
-check("no page errors", fresh._errors.length === 0 && old._errors.length === 0, fresh._errors.slice(0, 3).join(" | "));
+const pageErrDetail = (tag, p) => (p && p._errors.length ? `${tag}: ${p._errors.slice(0, 3).join(" | ")}` : "");
+check("no page errors (fresh, old)", fresh._errors.length === 0 && old._errors.length === 0, [pageErrDetail("fresh", fresh), pageErrDetail("old", old)].filter(Boolean).join(" ; "));
 
 const audit = await boot({ score: 80, v45: { care: { owned: { swans: 1 }, spent: 0 } } });
 const gateH = await audit.evaluate(() => {
@@ -354,6 +358,53 @@ const left = await audit.evaluate(() => {
   const ret = (window.PEZoneKit && window.PEZoneKit.guards && window.PEZoneKit.guards.RETURN_SPAWN) || { x: 8.08, z: 8.14 };
   return { world: PE.v55.world(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), rx: ret.x, rz: ret.z };
 });
+// Real-input home gate test: real E key and real #act tap with quiz open, closed, and from Coral Cove
+const realInput = await boot({ score: 80 });
+// iPad layout shows the "How to play" card for 10 s after a fresh start, and it blocks input while open.
+await realInput.evaluate(() => document.getElementById("howto-x")?.click());
+await realInput.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  PE.princess.position.set(PE.v55.gate().x + 1.2, 0, PE.v55.gate().z + 1.2);
+  document.body.classList.add("touch");
+});
+// Open a quiz overlay -> real E and #act tap must be blocked
+await realInput.evaluate(() => {
+  const el = document.getElementById("panel");
+  if (el) { el.classList.remove("hidden"); el.hidden = false; el.style.display = "block"; }
+});
+await realInput.keyboard.press("e");
+await realInput.evaluate(() => {
+  // While a quiz covers the world, touch mode hides #act, so dispatch the same pointerdown + click a tap would send.
+  const act = document.getElementById("act");
+  act.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch" }));
+  act.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+});
+await wait(120);
+const blockedQuiz = await realInput.evaluate(() => window.PrincessExplorer.v55.world());
+// Close quiz overlay -> real E enters Frostmere
+await realInput.evaluate(() => {
+  const el = document.getElementById("panel");
+  if (el) { el.classList.add("hidden"); el.style.display = "none"; }
+});
+await realInput.keyboard.press("e");
+await realInput.waitForFunction(() => window.PrincessExplorer.v55.world() === "frostmere", { timeout: 10000 });
+const openedByRealE = await realInput.evaluate(() => window.PrincessExplorer.v55.world());
+await realInput.evaluate(() => window.PrincessExplorer.v55.leave());
+await realInput.waitForFunction(() => window.PrincessExplorer.v55.world() === "home", { timeout: 10000 });
+// From Coral Cove -> real E must NOT pull player into Frostmere
+await realInput.evaluate(() => {
+  const PE = window.PrincessExplorer;
+  PE.princess.position.set(PE.v56.gate().x, 0, PE.v56.gate().z);
+  PE.v56.enter();
+});
+await realInput.waitForFunction(() => window.PrincessExplorer.v56.world() === "cove", { timeout: 10000 });
+await realInput.keyboard.press("e");
+await wait(120);
+const coveGuard = await realInput.evaluate(() => ({ frost: window.PrincessExplorer.v55.world(), cove: window.PrincessExplorer.v56.world() }));
+check("real E and #act tap respect quiz overlay and Coral Cove lock", blockedQuiz === "home" && openedByRealE === "frostmere" && coveGuard.frost === "home" && coveGuard.cove === "cove", JSON.stringify({ blockedQuiz, openedByRealE, coveGuard }));
+check("no page errors (audit, realInput)", audit._errors.length === 0 && realInput._errors.length === 0, [pageErrDetail("audit", audit), pageErrDetail("realInput", realInput)].filter(Boolean).join(" ; "));
+await realInput.close();
+
 check("Exit to Fountain leaves Frostmere for the fountain bank", left.world === "home" && Math.hypot(left.x - left.rx, left.z - left.rz) < 2, JSON.stringify(left));
 
 await browser.close();

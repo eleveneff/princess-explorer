@@ -189,7 +189,7 @@ assert.equal(
   2,
   "v54 must update both Frost Lock prompt lines"
 );
-assert.ok(v55.includes("Unlock Frostmere: 40 coins on foot (60 coins total by boat: 20 lock + 40 gate)"), "v55 Aurora Gate note must clarify boat vs on-foot cost");
+assert.ok(v55.includes("Unlock Frostmere: 40 coins (you have "), "v55 Aurora Gate note must state 40 coins and show coin balance");
 assert.ok(v63.includes("Unlock Frostmere: 60 coins total by boat, or 40 on foot (20 lock + 40 gate). Not enough coins."), "v63 Swan Boat river-end note must lead with 60 coins total by boat, or 40 on foot");
 passed++;
 

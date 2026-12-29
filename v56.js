@@ -1639,7 +1639,19 @@
       exit._v56 = 1;
     }
     const act = document.getElementById("act");
-    if (act) act.addEventListener("click", () => { tryUse(); }, true);
+    if (act && window.PEZoneKit && window.PEZoneKit.bindActFallback) {
+      window.PEZoneKit.bindActFallback(act, "_v56", () => coveInputBlocked(), tryUse);
+    }
+    // pe-zone-kit.js loads after this file, so css() at init cannot bind yet. Bind once the kit exists.
+    const bindActWhenReady = () => {
+      const readyAct = document.getElementById("act");
+      if (readyAct && !readyAct._v56 && window.PEZoneKit && window.PEZoneKit.bindActFallback) {
+        window.PEZoneKit.bindActFallback(readyAct, "_v56", () => coveInputBlocked(), tryUse);
+      }
+    };
+    if (window.PEZoneKit) bindActWhenReady();
+    else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindActWhenReady, { once: true });
+    else setTimeout(bindActWhenReady, 0);
   }
   function onCard(ev) {
     const t = ev.target;
@@ -1947,8 +1959,15 @@
   css();
   hookGate();
   hookRender();
+  function coveInputBlocked(ev) {
+    if (window.PEZoneKit && window.PEZoneKit.isInputBlocked) {
+      return window.PEZoneKit.isInputBlocked({ ev, mode, selfZone: "cove" });
+    }
+    return false;
+  }
   window.addEventListener("keydown", (ev) => {
     if (ev.key !== "e" && ev.key !== "E") return;
+    if (coveInputBlocked(ev)) return;
     if (tryUse()) {
       ev.preventDefault();
       ev.stopPropagation();

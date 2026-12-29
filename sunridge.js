@@ -1397,6 +1397,7 @@
 
   listen(window, "keydown", function (ev) {
     if (ev.key !== "e" && ev.key !== "E") return;
+    if (window.PEZoneKit && window.PEZoneKit.isInputBlocked && window.PEZoneKit.isInputBlocked({ ev: ev, mode: mode, selfZone: "sunridge" })) return;
     if (mode === "sunridge") {
       // Never allow home E handlers (Garden/Wardrobe/etc.) to fire inside Sunridge (F4)
       ev.preventDefault();

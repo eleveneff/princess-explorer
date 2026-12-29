@@ -789,6 +789,98 @@
     unregister: unregisterGuard
   };
 
+
+  var INPUT_OVERLAY_IDS = [
+    "panel", "mg", "learn-layer", "door41", "a35", "v4",
+    "v55-lesson", "v56-lesson", "v56-card", "v57-lesson", "v57-play",
+    "sunridge-lesson", "care-activity-card", "grown-panel", "settings",
+    "howto", "v45-panel", "shop", "intro", "v55-map", "v56-map", "v57-map"
+  ];
+
+  function isEditableTarget(target) {
+    if (!target) return false;
+    if (target.isContentEditable) return true;
+    return /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || "");
+  }
+
+  function isOverlayOpen() {
+    var api = PE();
+    if (window.PEWorldCovered && window.PEWorldCovered()) return true;
+    if (document && document.body && document.body.classList) {
+      if (document.body.classList.contains("learn-on") || document.body.classList.contains("a35")) return true;
+    }
+    if (!document || typeof document.getElementById !== "function") return false;
+    var getCS = (window && typeof window.getComputedStyle === "function") ? window.getComputedStyle : null;
+    for (var i = 0; i < INPUT_OVERLAY_IDS.length; i++) {
+      var id = INPUT_OVERLAY_IDS[i];
+      var el = document.getElementById(id);
+      if (!el || el.hidden || (el.classList && el.classList.contains("hidden"))) continue;
+      if (id === "learn-layer" && api && api.learn && api.learn.mode && api.learn.mode() === "garden") continue;
+      if (getCS) {
+        var cs = getCS(el);
+        if (cs && (cs.display === "none" || cs.visibility === "hidden")) continue;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function isOtherKingdomActive(selfZone) {
+    var api = PE();
+    if (!api) return false;
+    if (selfZone !== "frostmere" && api.v55 && ((api.v55.world && api.v55.world() !== "home") || (api.v55.parked && api.v55.parked()))) return true;
+    if (selfZone !== "cove" && api.v56 && ((api.v56.world && api.v56.world() !== "home") || (api.v56.parked && api.v56.parked()))) return true;
+    if (selfZone !== "blossomvale" && api.v57 && ((api.v57.world && api.v57.world() !== "home") || (api.v57.parked && api.v57.parked()))) return true;
+    if (selfZone !== "sunridge" && api.sunridge && ((api.sunridge.world && api.sunridge.world() !== "home") || (api.sunridge.isParked && api.sunridge.isParked()))) return true;
+    if (api.v63 && api.v63.swan && api.v63.swan.homeParked && api.v63.swan.homeParked()) return true;
+    var active = detectActiveZone();
+    if (active !== "home" && active !== selfZone) return true;
+    return false;
+  }
+
+  function isInputBlocked(opts) {
+    opts = opts || {};
+    var ev = opts.ev;
+    if (ev) {
+      if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return true;
+      if (isEditableTarget(ev.target)) return true;
+    }
+    var mode = opts.mode || "home";
+    var selfZone = opts.selfZone || "";
+    var api = PE();
+    if (mode === "home") {
+      if (opts.parked) return true;
+      if (isOtherKingdomActive(selfZone)) return true;
+      if (cameraBus.isAnyZoneActive()) return true;
+      if (api && api.v3 && api.v3.castle && api.v3.castle.inCastle) return true;
+    } else if (selfZone && mode === selfZone) {
+      if (isOtherKingdomActive(selfZone)) return true;
+    } else if (selfZone && mode !== selfZone) {
+      return true;
+    }
+    if (isOverlayOpen()) return true;
+    return false;
+  }
+
+  function bindActFallback(act, flagKey, isBlocked, onUse) {
+    if (!act || (flagKey && act[flagKey])) return false;
+    // index.html already forwards #act pointerdown and detail=0 clicks as E keydowns.
+    var forwarded = false;
+    act.addEventListener("pointerdown", function () { forwarded = true; }, true);
+    act.addEventListener("pointercancel", function () { forwarded = false; }, true);
+    act.addEventListener("click", function (ev) {
+      var handled = forwarded || (ev && ev.detail === 0);
+      forwarded = false;
+      if (handled || (typeof isBlocked === "function" && isBlocked())) return;
+      if (typeof onUse === "function" && onUse()) {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+      }
+    }, true);
+    if (flagKey) act[flagKey] = 1;
+    return true;
+  }
+
   window.PEZoneKit = {
     create: createZoneController,
     disposeTree: disposeTree,
@@ -796,6 +888,10 @@
     clearKeys: clearKeys,
     setZoneUiIsolated: setZoneUiIsolated,
     isAnyZoneActive: function () { return cameraBus.isAnyZoneActive(); },
+    isEditableTarget: isEditableTarget,
+    isOverlayOpen: isOverlayOpen,
+    isInputBlocked: isInputBlocked,
+    bindActFallback: bindActFallback,
     cameraBus: cameraBus,
     guards: guards
   };
