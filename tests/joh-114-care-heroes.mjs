@@ -209,6 +209,8 @@ assert.ok(stablePos && stablePos.count > 0, "stable builder must produce geometr
 const castle = new THREE.Group();
 heroes.fillCorgi(castle);
 assert.ok(castle.getObjectByName("care-corgi-mesh"), "castle static pieces merge to one mesh");
+assert.ok(castle.getObjectByName("care-corgi-door"), "castle keeps a named care-corgi-door node");
+assert.ok(castle.getObjectByName("care-corgi-banner"), "castle keeps a named care-corgi-banner node");
 assert.ok(castle.getObjectByName("care-treat-0") && castle.getObjectByName("care-treat-1") && castle.getObjectByName("care-treat-2"), "treats stay named");
 const castleMeshes = heroes.meshCount(castle);
 assert.ok(castleMeshes > 0, "castle produces meshes");

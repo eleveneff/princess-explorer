@@ -217,14 +217,7 @@
     addBox(batch, 0.22, 0.28, 0.22, 0.03, -0.7, 2.22, -0.78, COL.cream);
     addBox(batch, 0.22, 0.28, 0.22, 0.03, 0.7, 2.22, -0.78, COL.cream);
 
-    addBox(batch, 0.82, 1.15, 0.12, 0.03, -0.42, 0.72, 0.9, COL.door);
-    addGeo(batch, new THREE.TorusGeometry(0.46, 0.09, 8, 16, Math.PI), COL.corgi, -0.42, 1.28, 0.96, Math.PI / 2, 0, 0);
-    addBox(batch, 1.05, 0.12, 0.16, 0.02, -0.42, 1.34, 0.98, COL.cream);
-    addBox(batch, 0.2, 0.2, 0.08, 0.02, -0.42, 0.72, 0.98, COL.gold);
-
     addGeo(batch, new THREE.CylinderGeometry(0.035, 0.04, 1.15, 8), COL.woodDark, 1.22, 2.85, 0.78);
-    addBox(batch, 0.55, 0.32, 0.05, 0.015, 1.52, 3.22, 0.78, COL.banner);
-    addBox(batch, 0.18, 0.32, 0.05, 0.01, 1.86, 3.22, 0.78, COL.cream);
 
     addGeo(batch, new THREE.CylinderGeometry(0.28, 0.3, 0.12, 10), COL.cream, 0.95, 0.12, 1.55);
     addGeo(batch, new THREE.CylinderGeometry(0.18, 0.18, 0.06, 10), COL.water, 0.95, 0.2, 1.55);
@@ -236,6 +229,20 @@
 
     var castle = bake(batch, "care-corgi-mesh");
     if (castle) f.add(castle);
+
+    var doorBatch = kit().createBatch();
+    addBox(doorBatch, 0.82, 1.15, 0.12, 0.03, -0.42, 0.72, 0.9, COL.door);
+    addGeo(doorBatch, new THREE.TorusGeometry(0.46, 0.09, 8, 16, Math.PI), COL.corgi, -0.42, 1.28, 0.96, Math.PI / 2, 0, 0);
+    addBox(doorBatch, 1.05, 0.12, 0.16, 0.02, -0.42, 1.34, 0.98, COL.cream);
+    addBox(doorBatch, 0.2, 0.2, 0.08, 0.02, -0.42, 0.72, 0.98, COL.gold);
+    var door = bake(doorBatch, "care-corgi-door");
+    if (door) f.add(door);
+
+    var bannerBatch = kit().createBatch();
+    addBox(bannerBatch, 0.55, 0.32, 0.05, 0.015, 1.52, 3.22, 0.78, COL.banner);
+    addBox(bannerBatch, 0.18, 0.32, 0.05, 0.01, 1.86, 3.22, 0.78, COL.cream);
+    var banner = bake(bannerBatch, "care-corgi-banner");
+    if (banner) f.add(banner);
 
     [[-1.3, 2.0], [1.4, 2.1], [0.1, 2.4]].forEach(function (p, i) {
       var t = new THREE.Mesh(

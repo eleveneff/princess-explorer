@@ -8682,6 +8682,9 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
     else if (nearId === "corgi") {
       PE.setCam(5.07, 3.47, 5.22);
     }
+    else if (nearId === "stable") {
+      PE.setCam(-0.68, 4.8, 5.40);
+    }
     else {
       const dist = d.id === "court" ? 7.2 : 6.2;
       const lift = d.id === "court" ? 5.4 : 3.6;
@@ -8702,7 +8705,7 @@ body.pe-reduce-motion .choice,body.pe-reduce-motion #v45-card button,body.pe-red
     const orig = cam.lookAt.bind(cam);
     cam.lookAt = function (x, y, z) {
       if (nearId === "corgi") return orig(22.6, 1.55, -3.8);
-      if (nearId === "stable") return orig(27.4, 1.7, 18.8);
+      if (nearId === "stable") return orig(28.7, 1.7, 18.7);
       if (nearId !== "swans") return orig(x, y, z);
       const d = def("swans");
       const a = d.ang * Math.PI / 180;

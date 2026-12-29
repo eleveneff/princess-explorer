@@ -130,13 +130,17 @@ function careCameraPose(def, princess) {
   let offset;
 
   const joh114Corgi = /nearId === "corgi"/.test(html) && /PE\.setCam\(\s*5\.07\s*,\s*3\.47\s*,\s*5\.22\s*\)/.test(html);
-  const joh114StableLook = /nearId === "stable"\) return orig\(\s*27\.4\s*,\s*1\.7\s*,\s*18\.8\s*\)/.test(html);
+  const joh114StableCam = /nearId === "stable"/.test(html) && /PE\.setCam\(\s*-0\.68\s*,\s*4\.8\s*,\s*5\.40\s*\)/.test(html);
+  const joh114StableLook = /nearId === "stable"\) return orig\(\s*28\.7\s*,\s*1\.7\s*,\s*18\.7\s*\)/.test(html);
   const joh114CorgiLook = /nearId === "corgi"\) return orig\(\s*22\.6\s*,\s*1\.55\s*,\s*-3\.8\s*\)/.test(html);
 
   if (def.id === "corgi" && joh114Corgi) {
     offset = { x: 5.07, y: 3.47, z: 5.22 };
     fov = 50;
     if (joh114CorgiLook) target = { x: 22.6, y: 1.55, z: -3.8 };
+  } else if (def.id === "stable" && joh114StableCam) {
+    offset = { x: -0.68, y: 4.8, z: 5.40 };
+    if (joh114StableLook) target = { x: 28.7, y: 1.7, z: 18.7 };
   } else if (def.id === "swans") {
     const side = -1.15, out = 6.6, lift = 3.5;
     offset = {
@@ -151,7 +155,7 @@ function careCameraPose(def, princess) {
     const dist = def.id === "court" ? 7.2 : 6.2;
     const lift = def.id === "court" ? 5.4 : 3.6;
     offset = { x: ox * dist - oz * 0.55, y: lift, z: oz * dist + ox * 0.55 };
-    if (def.id === "stable" && joh114StableLook) target = { x: 27.4, y: 1.7, z: 18.8 };
+    if (def.id === "stable" && joh114StableLook) target = { x: 28.7, y: 1.7, z: 18.7 };
   }
 
   return {

@@ -721,7 +721,11 @@
         if (store.size) applyFade(new Map(), store);
         return;
       }
-      const where = gardenHere(PE);
+      const careBtn = document.getElementById("care-prompt");
+      const stableSpot = PE.care && PE.care.spot ? PE.care.spot("stable") : null;
+      const nearStable = !!(stableSpot && PE.princess && Math.hypot(PE.princess.position.x - stableSpot.x, PE.princess.position.z - stableSpot.z) < 4.2);
+      const careCam = nearStable || !!(careBtn && careBtn.style.display === "block");
+      const where = careCam ? "" : gardenHere(PE);
       if (!where) {
         if (store.size) applyFade(new Map(), store);
         if (!(PE.v3 && PE.v3.castle && PE.v3.castle.inCastle)) scenery(PE, false);
