@@ -88,6 +88,7 @@ vm.runInContext(kitDisposeFn, kitCtx);
   const { root, calls } = makeMockTree();
   kitCtx.disposeTree(root);
   assert.equal(calls.inst, 3, `PEZoneKit disposeTree must call .dispose() on all 3 non-shared InstancedMesh nodes (got ${calls.inst})`);
+  assert.equal(calls.sharedInst, 0, "PEZoneKit disposeTree must skip shared InstancedMesh nodes");
   assert.ok(calls.geo >= 3, `PEZoneKit disposeTree must dispose non-shared geometries (got ${calls.geo})`);
   assert.ok(calls.mat >= 4, `PEZoneKit disposeTree must dispose non-shared materials (got ${calls.mat})`);
   assert.ok(calls.tex >= 1, `PEZoneKit disposeTree must dispose textures (got ${calls.tex})`);
