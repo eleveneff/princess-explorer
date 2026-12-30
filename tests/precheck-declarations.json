@@ -17,7 +17,6 @@
   ],
   "browserReloadLegacyFiles": [
     "tests/blossomvale-shots.mjs",
-    "tests/blossomvale.mjs",
     "tests/castle-polish.mjs",
     "tests/chars.mjs",
     "tests/cove-perf.mjs",
