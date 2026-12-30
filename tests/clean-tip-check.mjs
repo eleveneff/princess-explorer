@@ -38,6 +38,15 @@ import path from "path";
 import http from "http";
 import crypto from "crypto";
 import { fileURLToPath } from "url";
+import {
+  allocateTempDir,
+  cleanupTempDir,
+  formatSuiteDetail,
+  getFreePort,
+  installProcessErrorHandlers,
+  runNodeWithTimeout,
+  runWithRetry,
+} from "./lib/ci-runner.mjs";
 
 const SELF = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
@@ -192,47 +201,51 @@ function serve(root, port) {
 // ---------- suite
 const art = path.join(work, "artifacts");
 fs.mkdirSync(art, { recursive: true });
-function runNode(file, cwd, timeoutMs) {
-  return new Promise((resolve) => {
-    const p = spawn(process.execPath, [file], { cwd, env: { ...process.env } });
-    let out = "";
-    p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d));
-    const t = setTimeout(() => { try { p.kill("SIGKILL"); } catch (e) {} out += "\nTIMEOUT"; }, timeoutMs);
-    p.on("close", (code) => { clearTimeout(t); resolve({ code, out }); });
-  });
-}
-let portOffset = 20000 + (process.pid % 60) * 100; // parallel runs must not share ports
+const SUITE_TIMEOUT_MS = 300000;
 const suiteCache = {};
-// Runs tests/<t>.mjs on a private port with artifacts in the work folder. One retry for timing flakes.
+// Runs tests/<t>.mjs with an isolated temp dir/profile and OS-assigned port per attempt.
+// Retries once ONLY on timeout / transient early-exit (never on real assertion failures).
 async function runOne(t) {
   if (suiteCache[t]) return suiteCache[t];
   const srcFile = path.join(tree, "tests", t + ".mjs");
   if (!fs.existsSync(srcFile)) return (suiteCache[t] = { status: "FAIL", detail: "test file missing", ok: false });
-  let code = fs.readFileSync(srcFile, "utf8");
-  code = code.replace(/\/tmp\/pe-tools\/node_modules\/puppeteer-core/g, PPT).replace(/\/opt\/cursor\/artifacts|\/cursor\/stores\/self\/artifacts/g, art);
-  const m = code.match(/127\.0\.0\.1:(\d{4,5})|listen\((\d{4,5})/);
-  if (m) {
-    const port = Number(m[1] || m[2]); const np = port + portOffset; portOffset += 7;
-    code = code.replace(new RegExp("\\b" + port + "\\b", "g"), String(np));
+  const baseCode = fs.readFileSync(srcFile, "utf8")
+    .replace(/\/tmp\/pe-tools\/node_modules\/puppeteer-core/g, PPT)
+    .replace(/\/opt\/cursor\/artifacts|\/cursor\/stores\/self\/artifacts/g, art);
+  const portMatch = baseCode.match(/127\.0\.0\.1:(\d{4,5})|listen\((\d{4,5})/);
+  const legacyPort = portMatch ? Number(portMatch[1] || portMatch[2]) : null;
+
+  const outcome = await runWithRetry(async (attempt) => {
+    let code = baseCode;
+    if (legacyPort && legacyPort > 0) {
+      const freePort = await getFreePort();
+      code = code.replace(new RegExp("\\b" + legacyPort + "\\b", "g"), String(freePort));
+    }
+    const tmp = path.join(tree, "tests", "_ct_" + t + "_a" + attempt + ".mjs");
+    const attemptTmp = allocateTempDir("pe-suite-" + t + "-a" + attempt + "-");
+    const profileDir = path.join(attemptTmp, "chrome-profile");
+    fs.mkdirSync(profileDir, { recursive: true });
+    fs.writeFileSync(tmp, code);
+    try {
+      const env = {
+        ...process.env,
+        TMPDIR: attemptTmp,
+        TEMP: attemptTmp,
+        TMP: attemptTmp,
+        PE_CHROME_USER_DATA_DIR: profileDir,
+      };
+      return await runNodeWithTimeout(tmp, { cwd: tree, env, timeoutMs: SUITE_TIMEOUT_MS });
+    } finally {
+      fs.rmSync(tmp, { force: true });
+      cleanupTempDir(attemptTmp);
+    }
+  }, { maxRetries: 1, flakyPatterns: FLAKY });
+
+  const status = outcome.status;
+  const detail = formatSuiteDetail(outcome);
+  if (status === "FAIL" || status === "FLAKY") {
+    console.log("DETAIL [" + t + "] attempts=" + outcome.attempts.length + " " + detail);
   }
-  const tmp = path.join(tree, "tests", "_ct_" + t + ".mjs");
-  fs.writeFileSync(tmp, code);
-  const failedOf = (x) => x.out.split(/\r|\n/).map((l) => l.trim()).filter((l) => /^FAIL\b/.test(l) && !FLAKY.some((re) => re.test(l)));
-  let r = await runNode(tmp, tree, 300000);
-  let retried = "";
-  if (r.code || failedOf(r).length) {
-    const first = failedOf(r).map((l) => l.slice(0, 120));
-    r = await runNode(tmp, tree, 300000);
-    retried = (r.code || failedOf(r).length) ? " (failed twice)" : " (passed on retry; first run: " + (first.join(" | ") || "exit code") + ")";
-  }
-  const lines = r.out.split(/\r|\n/).map((l) => l.trim());
-  const fails = lines.filter((l) => /^FAIL\b/.test(l));
-  const passes = lines.filter((l) => /^PASS\b/.test(l)).length;
-  let status = "PASS";
-  if (fails.length || r.code) status = "FAIL";
-  if (status === "PASS" && retried.startsWith(" (passed")) status = "FLAKY";
-  const detail = passes + " pass / " + fails.length + " fail" + retried + (r.code && !fails.length ? " (exit " + r.code + ": " + (lines.filter(Boolean).slice(-1)[0] || "").slice(0, 160) + ")" : "") + (fails.length ? " | " + fails.slice(0, 3).map((l) => l.slice(0, 110)).join(" | ") : "");
-  fs.rmSync(tmp, { force: true });
   return (suiteCache[t] = { status, detail, ok: status !== "FAIL" });
 }
 if (!opt.skipSuite) {
@@ -248,7 +261,17 @@ if (opt.suiteOnly) { const bad = results.filter((r) => r.status === "FAIL"); con
 const server = await serve(tree, 0);
 const PORT = server.address().port;
 const URL0 = "http://127.0.0.1:" + PORT + "/index.html?quiet=1";
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new", args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--enable-precise-memory-info", "--js-flags=--expose-gc"] });
+const liveUserDataDir = allocateTempDir("pe-clean-tip-chrome-");
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new", userDataDir: liveUserDataDir, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--enable-precise-memory-info", "--js-flags=--expose-gc"] });
+let liveCleaned = false;
+async function cleanupLive() {
+  if (liveCleaned) return;
+  liveCleaned = true;
+  try { await browser.close(); } catch (e) { /* best-effort shutdown */ }
+  try { await new Promise((r) => server.close(() => r())); } catch (e) { /* best-effort shutdown */ }
+  cleanupTempDir(liveUserDataDir);
+}
+installProcessErrorHandlers("clean-tip-check", cleanupLive);
 const allErrors = [];
 async function openPage(w, h) {
   const page = await browser.newPage();
@@ -525,7 +548,7 @@ if (fs.existsSync(specDir)) for (const f of fs.readdirSync(specDir).filter((x) =
   }
 }
 
-await browser.close(); server.close();
+await cleanupLive();
 // ---------- summary
 const blocking = results.filter((r) => r.status === "FAIL");
 const count = (s) => results.filter((r) => r.status === s).length;

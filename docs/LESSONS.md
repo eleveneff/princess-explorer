@@ -439,3 +439,18 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - **One shared input lock across all kingdoms (`pe-zone-kit.js`):** Route `v55`, `v56`, `v57`, and `sunridge` key/tap guards through `PEZoneKit.isInputBlocked({ ev, mode, parked, selfZone })` (built on `PEWorldCovered`, `PEZoneKit.isAnyZoneActive`, overlay IDs, castle state, `ev.repeat`, modifier shortcuts, and editable targets) so a quiz, map, settings modal, or another kingdom never lets home-gate shortcuts bleed through.
 - **Prevent duplicate `#act` actions on iPad (`PEZoneKit.bindActFallback`):** `index.html` already forwards `#act` `pointerdown` and `detail === 0` clicks as synthetic `E` keydowns. Every kingdom listener on `#act` (`v55`, `v56`, `v57`) must track `forwarded` in capture phase and skip already-forwarded taps so one iPad tap triggers exactly one action.
 - **Shared touch `<kbd>` hiding & two-line `#act-hint`:** Define one shared `body.touch :is(...) kbd { display: none; }` rule in `index.html` instead of duplicating element-specific rules inside each module, have `isTouch()` check `document.body.classList.contains("touch")` first, and allow `#act .e-hint` to wrap to two lines with short action labels (`"Touch ice"`, `"Spot penguin"`, etc.) so hints never truncate on iPad.
+
+## Princess Explorer JOH-134 Dynamic Sky (2026-12-29, backfill)
+- **Hold the v54 draw lock:** Sky presets must not change the locked `v54.js` (SHA-256 `9ccede57…`) or add draws outside the sky group. Check the v54 hash and the draw counts in every sky round.
+- **Touch buttons are 48×48:** The sky button is 48×48 CSS px at 1194×834 and advances exactly one preset per tap. Assert both, so the button never shrinks or double-steps on iPad.
+- **Twilight must stay readable:** At the darkest preset, signs, prompts and the HUD still have to read clearly. Check twilight renders at both viewports before passing.
+
+## Princess Explorer JOH-137 Twilight Glow (2026-12-29, backfill)
+- **Put glow anchors on the rendered prop:** In `pe-sky.js`, the stable glow sat at y 1.58 above the lantern, the corgi glow sat off its lantern, and the castle window glows sat behind the wall (z 0.87/0.82). Line each anchor up with the visible lantern or window in a render, not with the numbers in the code. Fix: stable y 1.16, corgi (-1.93, 1.38, 1.93), window z 1.47/1.42.
+- **Check world position when the origins differ:** When a baked mesh's origin isn't the group's origin, a local offset ends up in the wrong place. Compute the anchor's world position and compare it with the prop's bounding box.
+- **Depth-test glows against the wall:** Window and decal glows must sit in front of the wall surface and stay depth-tested, not hidden inside the wall or drawn through it. The precheck candidate is "Twice means a test".
+
+## Princess Explorer JOH-136 CI stability (2026-12-29)
+- **Expose hidden flakes:** Removing blanket retries exposed hidden flakes such as blossomvale's 40-coin gate assertion (and polish-pass draw counts), which the old runner had hidden by passing on retry, including on main. Compare newly red assertions with earlier FLAKY runs, then fix the timing or the game instead of restoring blanket retries.
+- **Mutation proofs fail first time:** A mutation proof must fail on the first attempt with no retry. Grok Build verified this with quick-wins 81≠80 and saves-ipad 43≠42; retry only timeouts and transient early exits that have no assertion failure.
+- **Isolate every test attempt:** Shared fixed ports and dependence on `networkidle0` made the WebGL suites unstable. Use OS-assigned ports, a separate Chrome profile per attempt and explicit readiness waits, and keep cleanup running on failure.
