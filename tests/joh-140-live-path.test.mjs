@@ -67,13 +67,16 @@ export function verifyHostCallsHelper({ code, entryName, helperName, globals = {
 }
 
 function getMergeBase(root) {
-  try {
-    const out = execFileSync("git", ["merge-base", "HEAD", "origin/main"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-    if (out) return out;
-  } catch {
-    // fallback for detached HEAD without origin/main
+  const errors = [];
+  for (const ref of ["origin/main", "main"]) {
+    try {
+      const out = execFileSync("git", ["merge-base", "HEAD", ref], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+      if (out) return out;
+    } catch (err) {
+      errors.push(ref + ": " + String(err && err.message || err).slice(0, 120));
+    }
   }
-  return "HEAD";
+  throw new Error("merge base unavailable (need origin/main or main); refusing to pass silently. " + errors.join(" | "));
 }
 
 function extractDiffAddedRuntimeLines(root, baseSha) {

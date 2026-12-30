@@ -162,22 +162,34 @@ export function checkSilentCatches({ root = DEFAULT_ROOT, baselinePath = null } 
   const frozen = baseline.files || {};
   const scan = scanRepoEmptyCatches(root);
   const violations = [];
-  for (const [file, count] of Object.entries(scan.byFile)) {
-    const allowed = frozen[file] || 0;
-    if (count > allowed) {
-      const fileHits = scan.hits.filter((h) => h.file === file);
-      const extra = fileHits.slice(allowed);
-      for (const h of extra) {
-        violations.push(`${h.file}:${h.line} new empty catch (${h.snippet})`);
+  const found = {};
+  for (const h of scan.hits) {
+    const key = h.file + "\0" + h.snippet;
+    if (!found[key]) found[key] = [];
+    found[key].push(h);
+  }
+  for (const hits of Object.values(found)) {
+    const file = hits[0].file;
+    const snippet = hits[0].snippet;
+    const frozenFile = frozen[file];
+    let allowed = 0;
+    if (frozenFile && typeof frozenFile === "object") allowed = Number(frozenFile[snippet] || 0);
+    if (hits.length > allowed) {
+      for (const h of hits.slice(allowed)) {
+        violations.push(h.file + ":" + h.line + " new empty catch (" + h.snippet + ")");
       }
     }
+  }
+  let totalFrozen = 0;
+  for (const v of Object.values(frozen)) {
+    if (v && typeof v === "object") totalFrozen += Object.values(v).reduce((a, b) => a + Number(b || 0), 0);
   }
   return {
     ok: violations.length === 0,
     scannedFiles: scan.scannedFiles,
     inlineBlocks: scan.inlineBlocks,
     totalFound: scan.hits.length,
-    totalFrozen: Object.values(frozen).reduce((a, b) => a + b, 0),
+    totalFrozen,
     violations,
     byFile: scan.byFile
   };
@@ -187,13 +199,21 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (process.argv.includes("--write-baseline")) {
     const scan = scanRepoEmptyCatches(DEFAULT_ROOT);
     const ordered = {};
-    for (const k of Object.keys(scan.byFile).sort()) ordered[k] = scan.byFile[k];
-    const total = Object.values(ordered).reduce((a, b) => a + b, 0);
+    for (const h of scan.hits) {
+      if (!ordered[h.file]) ordered[h.file] = {};
+      ordered[h.file][h.snippet] = (ordered[h.file][h.snippet] || 0) + 1;
+    }
+    const sorted = {};
+    for (const k of Object.keys(ordered).sort()) {
+      sorted[k] = {};
+      for (const sn of Object.keys(ordered[k]).sort()) sorted[k][sn] = ordered[k][sn];
+    }
+    const total = scan.hits.length;
     const out = {
       schema: "pe-silent-catch-baseline-v1",
-      note: "Frozen empty catch counts per runtime file (including inline index.html scripts). Any new empty catch fails CI.",
+      note: "Frozen empty catch occurrences per runtime file and snippet (including inline index.html scripts). A new snippet, or more copies of a frozen snippet, fails CI.",
       total,
-      files: ordered
+      files: sorted
     };
     const dest = path.join(DEFAULT_ROOT, "tests/baselines/silent-catch-baseline.json");
     fs.writeFileSync(dest, JSON.stringify(out, null, 2) + "\n");
