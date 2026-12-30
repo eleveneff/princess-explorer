@@ -2080,7 +2080,7 @@
     document.head.appendChild(s);
     const map = document.createElement("div");
     map.id = "v57-map";
-    map.innerHTML = `<div class="sheet"><header><h2>Kingdom map</h2><button id="v57-map-x" type="button">Close</button></header><nav><button data-tab="home" type="button">Home</button><button data-tab="vale" type="button">Blossomvale</button><button data-tab="kings" type="button">Kingdoms</button></nav><div class="body" id="v57-map-body"></div></div>`;
+    map.innerHTML = `<div class="sheet"><header><h2>Blossomvale map</h2><button id="v57-map-x" type="button">Close</button></header><nav data-pe-tabs="6"><button data-tab="home" type="button">Home</button><button data-tab="frost" type="button">Frostmere</button><button data-tab="cove" type="button">Coral Cove</button><button data-tab="vale" type="button">Blossomvale</button><button data-tab="sunridge" type="button">Sunridge</button><button data-tab="kings" type="button">Kingdoms</button></nav><div class="body" id="v57-map-body"></div></div>`;
     document.body.appendChild(map);
     const lessonEl = document.createElement("div");
     lessonEl.id = "v57-lesson";
@@ -2139,6 +2139,15 @@
   function paintMap(tab) {
     const body = document.getElementById("v57-map-body");
     if (!body) return;
+    if (window.PEZoneKit && window.PEZoneKit.maps) {
+      window.PEZoneKit.maps.render({
+        mapId: "v57-map",
+        bodyId: "v57-map-body",
+        tab: tab,
+        onSelectTab: (nextTab) => paintMap(nextTab)
+      });
+      return;
+    }
     document.querySelectorAll("#v57-map nav button").forEach((b) => b.classList.toggle("on", b.getAttribute("data-tab") === tab));
     const stamp = bag() && bag().passport && bag().passport.gardener;
     if (tab === "kings") {

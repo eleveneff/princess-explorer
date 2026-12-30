@@ -882,6 +882,869 @@
     return true;
   }
 
+  /* JOH-151 shared parchment map kit for Home, Frostmere, Coral Cove, Blossomvale, Sunridge & Kingdoms. */
+  var mapKit = (function () {
+    var CANVAS_W = 660;
+    var CANVAS_H = 396;
+    var PAD = 26;
+    var INNER_W = CANVAS_W - PAD * 2;
+    var INNER_H = CANVAS_H - PAD * 2;
+
+    var LANDS = {
+      home: { id: "home", tab: "home", label: "Home", minX: -62, maxX: 62, minZ: -62, maxZ: 70, ground: "#90c874", water: "#6ebae0", accent: "#d9b77c" },
+      frostmere: { id: "frostmere", tab: "frost", label: "Frostmere", minX: -52, maxX: 52, minZ: -52, maxZ: 52, ground: "#dce8f4", water: "#7ab8dc", accent: "#b6cce0" },
+      cove: { id: "cove", tab: "cove", label: "Coral Cove", minX: -48, maxX: 48, minZ: -16, maxZ: 56, ground: "#edd4a4", water: "#4dc4d6", accent: "#e4be7a" },
+      blossomvale: { id: "blossomvale", tab: "vale", label: "Blossomvale", minX: -46, maxX: 46, minZ: -46, maxZ: 46, ground: "#b7e098", water: "#74c2e6", accent: "#f2a6be" },
+      sunridge: { id: "sunridge", tab: "sunridge", label: "Sunridge", minX: -28, maxX: 28, minZ: -24, maxZ: 24, ground: "#d6dcab", water: "#6ebae0", accent: "#c8a974" }
+    };
+
+    var TABS = [
+      { id: "home", label: "Home", land: "home" },
+      { id: "frost", label: "Frostmere", land: "frostmere" },
+      { id: "cove", label: "Coral Cove", land: "cove" },
+      { id: "vale", label: "Blossomvale", land: "blossomvale" },
+      { id: "sunridge", label: "Sunridge", land: "sunridge" },
+      { id: "kings", label: "Kingdoms", land: null }
+    ];
+
+    var PLAYABLE_ORDER = ["home", "frostmere", "cove", "blossomvale", "sunridge"];
+    var COMING_SOON = ["Cloudspire", "Moonhaven", "Emberfall"];
+
+    var SUNRIDGE_SHORT = {
+      colonies: "13 Colonies",
+      daily: "Daily Life",
+      revere: "Old North",
+      bell: "Liberty Bell",
+      hall: "Indep. Hall",
+      washington: "Washington",
+      valley: "Valley Forge",
+      teaparty: "Tea Harbor"
+    };
+
+    function normalizeTab(t) {
+      if (!t) return null;
+      var k = String(t).toLowerCase();
+      if (k === "frostmere") return "frost";
+      if (k === "blossomvale") return "vale";
+      if (k === "coral cove" || k === "coralcove") return "cove";
+      if (k === "kingdoms") return "kings";
+      for (var i = 0; i < TABS.length; i++) {
+        if (TABS[i].id === k) return k;
+      }
+      return "home";
+    }
+
+    function landForTab(tab) {
+      var n = normalizeTab(tab);
+      for (var i = 0; i < TABS.length; i++) {
+        if (TABS[i].id === n) return TABS[i].land;
+      }
+      return "home";
+    }
+
+    function tabForLand(landId) {
+      var l = LANDS[landId];
+      return l ? l.tab : "home";
+    }
+
+    function plateRect(width, height, pad) {
+      var w = width || CANVAS_W;
+      var h = height || CANVAS_H;
+      var p = pad == null ? PAD : pad;
+      var iw = w - p * 2;
+      var ih = h - p * 2;
+      var srcW = 324;
+      var srcH = 204;
+      var scale = Math.min(iw / srcW, ih / srcH);
+      var dw = srcW * scale;
+      var dh = srcH * scale;
+      return { x: p + (iw - dw) / 2, y: p + (ih - dh) / 2, w: dw, h: dh };
+    }
+
+    function project(landId, wx, wz, width, height, pad) {
+      var b = LANDS[landId] || LANDS.home;
+      var plate = plateRect(width, height, pad);
+      var nx = (wx - b.minX) / (b.maxX - b.minX);
+      var nz = (wz - b.minZ) / (b.maxZ - b.minZ);
+      return [plate.x + nx * plate.w, plate.y + nz * plate.h];
+    }
+
+    function facingVector(rotY) {
+      var r = +rotY || 0;
+      return [Math.sin(r), Math.cos(r)];
+    }
+
+    function isMotionReduced() {
+      if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+      if (typeof document !== "undefined" && document.body && document.body.classList && document.body.classList.contains("pe-reduce-motion")) return true;
+      var api = PE();
+      if (api && api.settings && typeof api.settings.get === "function") {
+        var s = api.settings.get();
+        if (s && s.reduceMotion) return true;
+      }
+      return false;
+    }
+
+    function rectOverlap(a, b) {
+      var ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+      var iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+      return ix * iy;
+    }
+
+    function placeLabels(items, width, height, pad) {
+      var w = width || CANVAS_W;
+      var h = height || CANVAS_H;
+      var p = pad == null ? PAD : pad;
+      var placed = [];
+      var pinRects = items.map(function (it) {
+        return { x: it.px - 12, y: it.py - 12, w: 24, h: 24 };
+      });
+      var candidates = [
+        [0, -22, "center"],
+        [0, 26, "center"],
+        [16, 4, "left"],
+        [-16, 4, "right"],
+        [14, -18, "left"],
+        [-14, -18, "right"],
+        [14, 22, "left"],
+        [-14, 22, "right"],
+        [0, -38, "center"],
+        [0, 42, "center"],
+        [24, -10, "left"],
+        [-24, -10, "right"]
+      ];
+      var out = [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var label = String(it.label || "");
+        var estW = Math.max(36, label.length * 7.8 + 10);
+        var estH = 20;
+        var best = null;
+        var bestCost = Infinity;
+        for (var c = 0; c < candidates.length; c++) {
+          var off = candidates[c];
+          var tx = it.px + off[0];
+          var ty = it.py + off[1];
+          var align = off[2];
+          var rx = align === "center" ? tx - estW / 2 : align === "left" ? tx : tx - estW;
+          var ry = ty - estH + 4;
+          var clampedX = Math.max(p + 2, Math.min(w - p - estW - 2, rx));
+          var clampedY = Math.max(p + 2, Math.min(h - p - estH - 2, ry));
+          var rect = { x: clampedX, y: clampedY, w: estW, h: estH };
+          var cost = 0;
+          for (var j = 0; j < placed.length; j++) {
+            cost += rectOverlap(rect, placed[j]) * 4;
+          }
+          for (var k = 0; k < pinRects.length; k++) {
+            cost += rectOverlap(rect, pinRects[k]) * 2;
+          }
+          cost += c * 0.5;
+          if (cost < bestCost) {
+            bestCost = cost;
+            var drawX = align === "center" ? clampedX + estW / 2 : align === "left" ? clampedX : clampedX + estW;
+            best = { rect: rect, x: drawX, y: clampedY + estH - 4, align: align };
+            if (cost < 1) break;
+          }
+        }
+        placed.push(best.rect);
+        out.push({
+          item: it,
+          x: best.x,
+          y: best.y,
+          align: best.align,
+          rect: best.rect
+        });
+      }
+      return out;
+    }
+
+    function ensureStyles() {
+      if (typeof document === "undefined" || !document.head) return;
+      if (document.getElementById("pe-map-kit-css")) return;
+      var s = document.createElement("style");
+      s.id = "pe-map-kit-css";
+      s.textContent = [
+        "@keyframes pe-map-pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}",
+        "#v55-map,#v56-map,#v57-map{position:fixed;inset:0;z-index:42;background:rgba(40,28,16,.44);display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}",
+        "#v55-map.show,#v56-map.show,#v57-map.show{display:flex}",
+        "#v55-map.show .sheet,#v56-map.show .sheet,#v57-map.show .sheet{animation:pe-map-pop 165ms cubic-bezier(.22,1,.36,1) both}",
+        "#v55-map.pe-rm .sheet,#v56-map.pe-rm .sheet,#v57-map.pe-rm .sheet{animation:none !important;transition:none !important}",
+        "@media (prefers-reduced-motion:reduce){#v55-map.show .sheet,#v56-map.show .sheet,#v57-map.show .sheet{animation:none !important;transition:none !important}}",
+        "#v55-map .sheet,#v56-map .sheet,#v57-map .sheet{width:min(820px,96vw);height:auto;max-height:min(680px,calc(100vh - 24px));background:#f4e2bc;border:6px solid #8d5a34;border-radius:18px;box-shadow:inset 0 0 0 4px #e7c98a,inset 0 0 0 6px #8d5a34,0 12px 0 rgba(0,0,0,.18);padding:12px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;overflow:hidden;color:#3a2a22;font-family:Trebuchet MS,sans-serif}",
+        "#v55-map header,#v56-map header,#v57-map header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex:0 0 auto}",
+        "#v55-map header h2,#v56-map header h2,#v57-map header h2{margin:0;font-size:22px;line-height:1.15;color:#3a2a22}",
+        "#v55-map nav,#v56-map nav,#v57-map nav{display:flex;flex-wrap:wrap;gap:6px;margin:0;flex:0 0 auto}",
+        "#v55-map nav button,#v56-map nav button,#v57-map nav button,#v55-map #v55-map-x,#v56-map #v56-map-x,#v57-map #v57-map-x,#v55-map .pe-map-extra,#v56-map .pe-map-extra,#v57-map .pe-map-extra{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:48px;min-height:48px;margin:0;padding:6px 12px;border:3px solid #8d5a34;background:#fff8ec;border-radius:12px;font:800 14px/1.1 Trebuchet MS,sans-serif;color:#3a2a22;cursor:pointer;box-sizing:border-box;white-space:nowrap}",
+        "#v55-map nav button,#v56-map nav button,#v57-map nav button{flex:1 1 0;min-width:96px}",
+        "#v55-map nav button.on,#v56-map nav button.on,#v57-map nav button.on{background:#ffdce8;border-color:#c2557d;color:#5a243a}",
+        "#v55-map .body,#v56-map .body,#v57-map .body{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.32);border-radius:12px;padding:6px;box-sizing:border-box}",
+        ".pe-map-stage{width:100%;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}",
+        ".pe-map-canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:660/396;object-fit:contain;border-radius:10px;cursor:pointer;touch-action:none}",
+        ".pe-map-foot{width:100%;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;flex:0 0 auto;padding-top:2px;box-sizing:border-box}",
+        ".pe-map-compass{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:5px 11px;border-radius:999px;background:#fff8ec;border:2px solid #8d5a34;font:700 14px/1.15 Trebuchet MS,sans-serif;color:#3a2a22;box-sizing:border-box}",
+        ".pe-map-hint{margin:0;font:700 14px/1.2 Trebuchet MS,sans-serif;color:#5c422c}",
+        ".pe-map-legend{width:100%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;font:700 14px/1.2 Trebuchet MS,sans-serif;color:#4a3322;flex:0 0 auto}",
+        ".pe-map-leg{display:inline-flex;align-items:center;gap:4px}",
+        ".pe-kings-grid{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px;padding:6px;box-sizing:border-box;overflow:hidden}",
+        ".pe-king-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:4px;min-height:92px;padding:12px;border:3px solid #8d5a34;border-radius:14px;background:#fff8ec;color:#3a2a22;font:700 14px/1.2 Trebuchet MS,sans-serif;text-align:left;cursor:pointer;box-sizing:border-box}",
+        ".pe-king-card.here{background:#ffdce8;border-color:#c2557d}",
+        ".pe-king-card.soon{background:#ece2cf;border-style:dashed;color:#6e5844;cursor:default}",
+        ".pe-king-name{font:800 16px/1.15 Trebuchet MS,sans-serif;color:#3a2a22}",
+        ".pe-king-card.soon .pe-king-name{color:#6e5844}",
+        ".pe-king-meta{font:700 13px/1.2 Trebuchet MS,sans-serif;color:#5c422c}",
+        ".pe-king-badge{display:inline-block;padding:2px 8px;border-radius:999px;font:800 11px/1.2 Trebuchet MS,sans-serif;background:#e7c98a;color:#3a2a22}",
+        ".pe-king-badge.open{background:#cbeed6;color:#1d5a36}",
+        ".pe-king-badge.lock{background:#f9d8c4;color:#7a3818}",
+        ".pe-king-badge.here{background:#c2557d;color:#fff}"
+      ].join("");
+      document.head.appendChild(s);
+    }
+
+    function ensureTabs(mapEl, activeTab) {
+      if (!mapEl) return;
+      var nav = mapEl.querySelector("nav");
+      if (!nav) {
+        nav = document.createElement("nav");
+        var header = mapEl.querySelector("header");
+        if (header && header.nextSibling) mapEl.querySelector(".sheet").insertBefore(nav, header.nextSibling);
+        else mapEl.querySelector(".sheet").appendChild(nav);
+      }
+      if (nav.getAttribute("data-pe-tabs") !== "6") {
+        nav.innerHTML = TABS.map(function (t) {
+          return '<button data-tab="' + t.id + '" type="button">' + t.label + "</button>";
+        }).join("");
+        nav.setAttribute("data-pe-tabs", "6");
+      }
+      var cur = normalizeTab(activeTab);
+      nav.querySelectorAll("button").forEach(function (b) {
+        b.classList.toggle("on", b.getAttribute("data-tab") === cur);
+      });
+    }
+
+    function kingdomCostInfo(landId) {
+      var api = PE();
+      if (landId === "home") return { name: "Home", tab: "home", playable: true, unlocked: true, price: 0 };
+      if (landId === "frostmere") {
+        var v55 = api && api.v55;
+        return {
+          name: "Frostmere", tab: "frost", playable: true,
+          unlocked: !!(v55 && typeof v55.unlocked === "function" && v55.unlocked()),
+          price: v55 && typeof v55.price === "function" ? v55.price() : 40
+        };
+      }
+      if (landId === "cove") {
+        var v56 = api && api.v56;
+        return {
+          name: "Coral Cove", tab: "cove", playable: true,
+          unlocked: !!(v56 && typeof v56.unlocked === "function" && v56.unlocked()),
+          price: v56 && typeof v56.price === "function" ? v56.price() : 40
+        };
+      }
+      if (landId === "blossomvale") {
+        var v57 = api && api.v57;
+        return {
+          name: "Blossomvale", tab: "vale", playable: true,
+          unlocked: !!(v57 && typeof v57.unlocked === "function" && v57.unlocked()),
+          price: v57 && typeof v57.price === "function" ? v57.price() : 40
+        };
+      }
+      if (landId === "sunridge") {
+        var sr = api && api.sunridge;
+        return {
+          name: "Sunridge", tab: "sunridge", playable: true,
+          unlocked: !!(sr && typeof sr.unlocked === "function" && sr.unlocked()),
+          price: sr && typeof sr.price === "function" ? sr.price() : 40
+        };
+      }
+      return { name: String(landId), tab: null, playable: false, unlocked: false, price: 0 };
+    }
+
+    function getSpots(landId) {
+      var api = PE();
+      var spots = [];
+      var nextObj = null;
+
+      if (landId === "home") {
+        spots = [
+          { id: "castle", label: "Castle", x: 0, z: 8, kind: "castle" },
+          { id: "swan", label: "Swan dock", x: 0, z: 16, kind: "landmark" },
+          { id: "frost-gate", label: "Frostmere Gate", x: -46, z: -52, kind: "gate" },
+          { id: "cove-gate", label: "Coral Cove Gate", x: 8, z: 46, kind: "gate" },
+          { id: "sun-gate", label: "Sunridge Gate", x: 34, z: 18, kind: "gate" },
+          { id: "vale-gate", label: "Blossom Arch", x: 30, z: -20, kind: "gate" }
+        ];
+        var homeSave = api && typeof api.state === "function" ? (api.state() || {}) : {};
+        var homeBadges = homeSave.badges || {};
+        [["fencing", "Fencing"], ["tennis", "Tennis"], ["dojo", "Dojo"], ["garden", "Garden"], ["art", "Art Studio"], ["meadow", "Meadow"]].forEach(function (entry) {
+          var zone = api && api.zones && api.zones[entry[0]];
+          if (!zone || !zone.spot || !isFinite(zone.spot.x) || !isFinite(zone.spot.z)) return;
+          spots.push({ id: "home-" + entry[0], label: entry[1], x: zone.spot.x, z: zone.spot.z, kind: "station", done: !!homeBadges[entry[0]] });
+        });
+        return { spots: spots, next: null };
+      }
+
+      if (landId === "frostmere") {
+        var fq = (api && api.v55 && api.v55.quest) ? (api.v55.quest() || {}) : {};
+        var fChain = (api && api.v55 && api.v55.chain) ? api.v55.chain() : ["read", "thermo", "clouds", "cycle", "chart", "depth"];
+        var fProofs = (api && api.v55 && api.v55.proofs) ? api.v55.proofs() : [];
+        var fNextKey = fChain.find(function (k) { return !fq[k]; }) || null;
+        spots.push({ id: "aurora-gate", label: "Aurora Gate", x: 0, z: -46, kind: "gate" });
+        spots.push({ id: "read", label: "Weather Watch", x: 18, z: -8, kind: "station", done: !!fq.read, next: fNextKey === "read" });
+        spots.push({ id: "channel", label: "White Channel", x: 0, z: -36, kind: "landmark" });
+        spots.push({ id: "basin", label: "Glint Basin", x: 0, z: 0, kind: "landmark" });
+        spots.push({ id: "rink", label: "Mirror Rink", x: -16, z: 8, kind: "landmark" });
+        spots.push({ id: "fox", label: "Fox Run", x: 8, z: 22, kind: "landmark" });
+        for (var i = 0; i < fProofs.length; i++) {
+          var fp = fProofs[i];
+          var fDone = !!fq[fp.id];
+          var fIsNext = fNextKey === fp.id;
+          spots.push({ id: fp.id, label: fp.name, x: fp.x, z: fp.z, kind: "station", done: fDone, next: fIsNext });
+        }
+        nextObj = spots.find(function (s) { return s.next; }) || null;
+        return { spots: spots, next: nextObj };
+      }
+
+      if (landId === "cove") {
+        var cq = (api && api.v56 && api.v56.quest) ? (api.v56.quest() || {}) : {};
+        var cOrder = ["chart", "measure", "tide", "shell", "compass", "shrine"];
+        var cNext = cOrder.find(function (k) { return !cq[k]; }) || null;
+        spots = [
+          { id: "harbor", label: "Harbor", x: 0, z: 0, kind: "gate" },
+          { id: "lagoon", label: "Lagoon", x: 0, z: 12, kind: "landmark" },
+          { id: "chart", label: "Map house", x: 0, z: 26, kind: "station", done: !!cq.chart, next: cNext === "chart" },
+          { id: "measure", label: "Lookout", x: 6.2, z: 31.2, kind: "station", done: !!cq.measure, next: cNext === "measure" },
+          { id: "tide", label: "Tide pools", x: 12, z: 10, kind: "station", done: !!cq.tide, next: cNext === "tide" },
+          { id: "shell", label: "Shell garden", x: -10, z: 4, kind: "station", done: !!cq.shell, next: cNext === "shell" },
+          { id: "compass", label: "Compass rose", x: 2.3, z: 1.5, kind: "station", done: !!cq.compass, next: cNext === "compass" },
+          { id: "shrine", label: "Shell shrine", x: 8, z: 2, kind: "landmark", done: !!cq.shrine, next: cNext === "shrine" }
+        ];
+        nextObj = spots.find(function (s) { return s.next; }) || null;
+        return { spots: spots, next: nextObj };
+      }
+
+      if (landId === "blossomvale") {
+        var bq = (api && api.v57 && api.v57.quest) ? (api.v57.quest() || {}) : {};
+        var bChain = (api && api.v57 && api.v57.chain) ? api.v57.chain() : ["read", "bees", "cycle", "orchard", "chain", "burrow"];
+        var bNext = bChain.find(function (k) { return !bq[k]; }) || null;
+        spots = [
+          { id: "gate", label: "Blossom Arch", x: 0, z: -30, kind: "gate" },
+          { id: "read", label: "Treehouse", x: 14, z: -6, kind: "station", done: !!bq.read, next: bNext === "read" },
+          { id: "bees", label: "Pond", x: -8, z: -4, kind: "station", done: !!bq.bees, next: bNext === "bees" },
+          { id: "cycle", label: "Flower bed", x: 2, z: 7, kind: "station", done: !!bq.cycle, next: bNext === "cycle" },
+          { id: "orchard", label: "Orchard", x: 24, z: 16, kind: "station", done: !!bq.orchard, next: bNext === "orchard" },
+          { id: "chain", label: "Meadow wing", x: 10, z: 12, kind: "station", done: !!bq.chain, next: bNext === "chain" },
+          { id: "burrow", label: "Burrow", x: -16, z: 12, kind: "station", done: !!bq.burrow, next: bNext === "burrow" }
+        ];
+        nextObj = spots.find(function (s) { return s.next; }) || null;
+        return { spots: spots, next: nextObj };
+      }
+
+      if (landId === "sunridge") {
+        var sBag = (api && api.sunridge && api.sunridge.bag) ? (api.sunridge.bag() || {}) : {};
+        var reads = sBag.reads || {};
+        var srStops = (api && api.sunridge && api.sunridge.stops) ? api.sunridge.stops() : [];
+        var srNext = null;
+        spots.push({ id: "exit", label: "Home Gate", x: 0, z: 16.5, kind: "gate" });
+        for (var j = 0; j < srStops.length; j++) {
+          var st = srStops[j];
+          var done = !!reads[st.id];
+          var isNext = !done && !srNext;
+          if (isNext) srNext = st.id;
+          spots.push({
+            id: st.id,
+            label: SUNRIDGE_SHORT[st.id] || st.title || st.id,
+            x: st.x,
+            z: st.z,
+            kind: "station",
+            done: done,
+            next: isNext
+          });
+        }
+        nextObj = spots.find(function (s) { return s.next; }) || null;
+        return { spots: spots, next: nextObj };
+      }
+
+      return { spots: spots, next: null };
+    }
+
+    function drawBookIcon(g, x, y, done, isNext) {
+      g.save();
+      g.translate(x, y);
+      if (isNext) {
+        g.strokeStyle = "#e04f7a";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(0, 0, 14, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.fillStyle = done ? "#eaf9ef" : "#fff8ec";
+      g.strokeStyle = done ? "#2e9b5c" : "#1d6ea8";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.rect(-7, -6, 14, 12);
+      g.fill();
+      g.stroke();
+      g.beginPath();
+      g.moveTo(0, -6);
+      g.lineTo(0, 6);
+      g.stroke();
+      g.restore();
+    }
+
+    function drawGateIcon(g, x, y) {
+      g.save();
+      g.translate(x, y);
+      g.fillStyle = "#fff4dc";
+      g.strokeStyle = "#8d5a34";
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(-9, 7);
+      g.lineTo(-9, -2);
+      g.arc(0, -2, 9, Math.PI, 0, false);
+      g.lineTo(9, 7);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.restore();
+    }
+
+    function drawCastleIcon(g, x, y) {
+      g.save();
+      g.translate(x, y);
+      g.fillStyle = "#8d5a34";
+      g.fillRect(-7, -3, 14, 10);
+      g.beginPath();
+      g.moveTo(-9, -3);
+      g.lineTo(0, -13);
+      g.lineTo(9, -3);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#fff4dc";
+      g.fillRect(-2.5, 1, 5, 6);
+      g.restore();
+    }
+
+    function drawStatusBadge(g, x, y, done, isNext) {
+      if (isNext) {
+        g.save();
+        g.translate(x + 9, y - 9);
+        g.fillStyle = "#ffd24c";
+        g.strokeStyle = "#8d4d14";
+        g.lineWidth = 1.5;
+        g.beginPath();
+        for (var i = 0; i < 5; i++) {
+          var a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+          var b = a + Math.PI / 5;
+          if (i === 0) g.moveTo(Math.cos(a) * 6.5, Math.sin(a) * 6.5);
+          else g.lineTo(Math.cos(a) * 6.5, Math.sin(a) * 6.5);
+          g.lineTo(Math.cos(b) * 3, Math.sin(b) * 3);
+        }
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.restore();
+        return;
+      }
+      if (done === true) {
+        g.save();
+        g.translate(x + 9, y - 9);
+        g.fillStyle = "#2e9b5c";
+        g.strokeStyle = "#fff8ec";
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(0, 0, 6.5, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.strokeStyle = "#fff";
+        g.lineWidth = 1.8;
+        g.beginPath();
+        g.moveTo(-3, 0);
+        g.lineTo(-0.5, 2.6);
+        g.lineTo(3.4, -2.6);
+        g.stroke();
+        g.restore();
+      } else if (done === false) {
+        g.save();
+        g.translate(x + 9, y - 9);
+        g.fillStyle = "#fff8ec";
+        g.strokeStyle = "#8d5a34";
+        g.lineWidth = 1.8;
+        g.beginPath();
+        g.arc(0, 0, 5.2, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.restore();
+      }
+    }
+
+    function drawFallbackTerrain(g, landId) {
+      var land = LANDS[landId] || LANDS.home;
+      var plate = plateRect();
+      g.fillStyle = land.ground;
+      g.fillRect(plate.x, plate.y, plate.w, plate.h);
+      g.strokeStyle = land.accent;
+      g.lineWidth = 12;
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      if (landId === "sunridge") {
+        var r1 = project(landId, 0, 16.5);
+        var r2 = project(landId, 0, -13.2);
+        var r3 = project(landId, -17.2, -9.8);
+        var r4 = project(landId, 17.6, 10.0);
+        g.beginPath();
+        g.moveTo(r1[0], r1[1]);
+        g.lineTo(r2[0], r2[1]);
+        g.moveTo(r3[0], r3[1]);
+        g.lineTo(project(landId, 11.5, -11.4)[0], project(landId, 11.5, -11.4)[1]);
+        g.moveTo(project(landId, -10.5, 6.2)[0], project(landId, -10.5, 6.2)[1]);
+        g.lineTo(r4[0], r4[1]);
+        g.stroke();
+        g.fillStyle = land.water;
+        g.beginPath();
+        var hr = project(landId, 20.5, 13);
+        g.ellipse(hr[0], hr[1], 48, 34, -0.3, 0, Math.PI * 2);
+        g.fill();
+      } else if (landId === "cove") {
+        var lg = project(landId, 0, 12);
+        g.fillStyle = land.water;
+        g.beginPath();
+        g.ellipse(lg[0], lg[1], 100, 62, 0, 0, Math.PI * 2);
+        g.fill();
+      } else if (landId === "blossomvale") {
+        var pnd = project(landId, -8, -4);
+        g.fillStyle = land.water;
+        g.beginPath();
+        g.ellipse(pnd[0], pnd[1], 38, 24, 0, 0, Math.PI * 2);
+        g.fill();
+      } else if (landId === "frostmere") {
+        var wc = project(landId, 0, -36);
+        g.fillStyle = land.water;
+        g.fillRect(wc[0] - 18, wc[1] - 32, 36, 64);
+      } else {
+        var cs = project(landId, 0, 8);
+        g.strokeStyle = land.water;
+        g.lineWidth = 10;
+        g.beginPath();
+        g.arc(cs[0], cs[1] - 20, 46, 0, Math.PI * 2);
+        g.stroke();
+      }
+    }
+
+    function drawHaloText(g, text, x, y, align, size) {
+      g.font = "800 " + (size || 14) + "px Trebuchet MS, sans-serif";
+      g.textAlign = align || "center";
+      g.textBaseline = "alphabetic";
+      g.lineJoin = "round";
+      g.lineWidth = 4;
+      g.strokeStyle = "#fff8e8";
+      g.strokeText(text, x, y);
+      g.fillStyle = "#2f2018";
+      g.fillText(text, x, y);
+    }
+
+    function drawYouPin(g, px, py, rotY) {
+      var vec = facingVector(rotY);
+      var angle = Math.atan2(vec[1], vec[0]);
+      g.save();
+      g.translate(px, py);
+      // Facing arrow pointing in world direction (sin(rotY), cos(rotY))
+      g.save();
+      g.rotate(angle);
+      g.fillStyle = "#e23b3b";
+      g.strokeStyle = "#fff8ec";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(18, 0);
+      g.lineTo(-9, -8);
+      g.lineTo(-5, 0);
+      g.lineTo(-9, 8);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.restore();
+      g.fillStyle = "#e23b3b";
+      g.strokeStyle = "#fff8ec";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(0, 0, 5.5, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.restore();
+    }
+
+    function renderKingdoms(body, opts) {
+      opts = opts || {};
+      var curZone = detectActiveZone();
+      var grid = document.createElement("div");
+      grid.className = "pe-kings-grid";
+      PLAYABLE_ORDER.forEach(function (landId) {
+        var info = kingdomCostInfo(landId);
+        var isHere = curZone === landId;
+        var card = document.createElement("button");
+        card.type = "button";
+        card.className = "pe-king-card" + (isHere ? " here" : "");
+        card.setAttribute("data-preview-tab", info.tab);
+        var badgeClass = isHere ? "here" : info.unlocked ? "open" : "lock";
+        var badgeText = isHere ? "You are here" : info.unlocked ? "Open" : ("Locked · " + info.price + " coins");
+        var metaText = info.price === 0 ? "Free starting kingdom" : (info.unlocked ? "Gate unlocked" : "Gate cost: " + info.price + " coins");
+        card.innerHTML =
+          '<span class="pe-king-name">' + info.name + "</span>" +
+          '<span class="pe-king-meta">' + metaText + "</span>" +
+          '<span class="pe-king-badge ' + badgeClass + '">' + badgeText + "</span>";
+        card.addEventListener("click", function () {
+          if (typeof opts.onSelectTab === "function") opts.onSelectTab(info.tab);
+        });
+        grid.appendChild(card);
+      });
+      COMING_SOON.forEach(function (name) {
+        var card = document.createElement("div");
+        card.className = "pe-king-card soon";
+        card.innerHTML =
+          '<span class="pe-king-name">' + name + "</span>" +
+          '<span class="pe-king-meta">Preview unavailable</span>' +
+          '<span class="pe-king-badge">Coming soon</span>';
+        grid.appendChild(card);
+      });
+      body.appendChild(grid);
+      var foot = document.createElement("div");
+      foot.className = "pe-map-foot";
+      foot.innerHTML = '<span class="pe-map-compass">You are in ' + (LANDS[curZone] ? LANDS[curZone].label : "Home") + '</span><p class="pe-map-hint">Tap a kingdom to see it.</p>';
+      body.appendChild(foot);
+    }
+
+    function render(opts) {
+      opts = opts || {};
+      ensureStyles();
+      var mapEl = document.getElementById(opts.mapId || "v55-map");
+      var body = document.getElementById(opts.bodyId || "v55-map-body");
+      if (!mapEl || !body) return null;
+      mapEl.classList.toggle("pe-rm", isMotionReduced());
+      var tab = normalizeTab(opts.tab || tabForLand(detectActiveZone()));
+      ensureTabs(mapEl, tab);
+      var titleEl = mapEl.querySelector("header h2");
+
+      if (tab === "kings") {
+        body.innerHTML = "";
+        if (titleEl) titleEl.textContent = "Kingdoms";
+        renderKingdoms(body, opts);
+        return { tab: "kings", land: null, pinVisible: false };
+      }
+
+      var landId = landForTab(tab) || "home";
+      var land = LANDS[landId];
+      if (titleEl) titleEl.textContent = land.label + " map";
+
+      var stage = body.querySelector(".pe-map-stage");
+      var canvas = body.querySelector("canvas.pe-map-canvas");
+      if (!stage || !canvas) {
+        body.innerHTML = "";
+        stage = document.createElement("div");
+        stage.className = "pe-map-stage";
+        canvas = document.createElement("canvas");
+        canvas.className = "pe-map-canvas";
+        stage.appendChild(canvas);
+        body.appendChild(stage);
+      } else {
+        Array.prototype.slice.call(body.children).forEach(function (child) {
+          if (child !== stage) body.removeChild(child);
+        });
+      }
+      canvas.setAttribute("data-land", landId);
+      var dpr = Math.min(2, Math.max(1, (typeof window !== "undefined" && window.devicePixelRatio) || 1));
+      var needW = Math.round(CANVAS_W * dpr);
+      var needH = Math.round(CANVAS_H * dpr);
+      if (canvas.width !== needW || canvas.height !== needH) {
+        canvas.width = needW;
+        canvas.height = needH;
+      }
+      canvas.style.width = "auto";
+      canvas.style.height = "auto";
+      canvas.style.maxWidth = "100%";
+      canvas.style.maxHeight = "100%";
+
+      var g = canvas.getContext("2d");
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Parchment outer border
+      g.fillStyle = "#e7c98a";
+      g.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      g.fillStyle = "#f4e2bc";
+      g.fillRect(8, 8, CANVAS_W - 16, CANVAS_H - 16);
+
+      // Terrain plate (from PE.maps.bake if available — pure 2D canvas, never WebGL)
+      var api = PE();
+      var baked = null;
+      if (landId !== "sunridge" && api && api.maps && typeof api.maps.bake === "function") {
+        try { baked = api.maps.bake(landId, true); } catch (err) {
+          baked = null;
+          if (typeof console !== "undefined" && console.warn) console.warn("[PEZoneKit.maps] terrain bake failed", landId, err);
+        }
+      }
+      var plate = plateRect();
+      if (baked && baked.width > 36 && baked.height > 36) {
+        g.drawImage(baked, 18, 18, baked.width - 36, baked.height - 36, plate.x, plate.y, plate.w, plate.h);
+      } else {
+        drawFallbackTerrain(g, landId);
+      }
+
+      // Crisp inner frame
+      g.strokeStyle = "#8d5a34";
+      g.lineWidth = 4;
+      g.strokeRect(plate.x, plate.y, plate.w, plate.h);
+
+      // Compass rose (top-right inside inner frame)
+      g.save();
+      g.translate(CANVAS_W - PAD - 28, PAD + 28);
+      g.fillStyle = "rgba(255,248,232,0.88)";
+      g.strokeStyle = "#8d5a34";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(0, 0, 18, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = "#e23b3b";
+      g.beginPath();
+      g.moveTo(0, -13);
+      g.lineTo(4, -2);
+      g.lineTo(-4, -2);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#3a2a22";
+      g.font = "800 14px Trebuchet MS, sans-serif";
+      g.textAlign = "center";
+      g.fillText("N", 0, 11);
+      g.restore();
+
+      var data = getSpots(landId);
+      var spots = data.spots.map(function (s) {
+        var pt = project(landId, s.x, s.z);
+        return Object.assign({}, s, { px: pt[0], py: pt[1] });
+      });
+
+      // Draw icons at exact projected world coordinates
+      spots.forEach(function (s) {
+        if (s.kind === "castle") drawCastleIcon(g, s.px, s.py);
+        else if (s.kind === "gate") drawGateIcon(g, s.px, s.py);
+        else if (s.kind === "station") drawBookIcon(g, s.px, s.py, !!s.done, !!s.next);
+        else {
+          g.fillStyle = "#1d6ea8";
+          g.strokeStyle = "#fff8ec";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(s.px, s.py, 5.5, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+        }
+        if (s.kind === "station" || s.done === true || s.next) {
+          drawStatusBadge(g, s.px, s.py, s.kind === "station" ? !!s.done : s.done, !!s.next);
+        }
+      });
+
+      // Draw accurate red "You" pin + facing arrow + orange dog dot ONLY when viewing current kingdom
+      var curZone = detectActiveZone();
+      var here = curZone === landId;
+      canvas.setAttribute("data-pin", here ? "1" : "0");
+      var pinPos = null;
+      if (here && api && api.princess) {
+        var pos = api.princess.position;
+        var pp = project(landId, pos.x, pos.z);
+        spots.push({ id: "you", label: "You", kind: "you", px: pp[0], py: pp[1] });
+        pinPos = { x: pp[0], y: pp[1], rotY: (api.princess.rotation && api.princess.rotation.y) || 0 };
+      }
+
+      // Place haloed labels with collision avoidance (moves labels, never pins)
+      var layout = placeLabels(spots, CANVAS_W, CANVAS_H, PAD);
+      layout.forEach(function (entry) {
+        var sz = (entry.item.kind === "gate" || entry.item.kind === "castle" || entry.item.next) ? 15 : 14;
+        drawHaloText(g, entry.item.label, entry.x, entry.y, entry.align, sz);
+      });
+
+      if (here && api && api.princess && pinPos) {
+        var rotY = pinPos.rotY;
+        var dog = api.scene && api.scene.getObjectByName ? api.scene.getObjectByName("v34-biscuit") : null;
+        if (dog && typeof dog.getWorldPosition === "function" && api.gfx43 && api.gfx43.THREE) {
+          var wv = new api.gfx43.THREE.Vector3();
+          dog.updateWorldMatrix(true, false);
+          dog.getWorldPosition(wv);
+          var dp = project(landId, wv.x, wv.z);
+          g.fillStyle = "#e98e35";
+          g.strokeStyle = "#fff8ec";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(dp[0] + 6, dp[1] + 4, 4.5, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+        }
+        drawYouPin(g, pinPos.x, pinPos.y, rotY);
+        canvas.setAttribute("data-pin-x", pinPos.x.toFixed(1));
+        canvas.setAttribute("data-pin-y", pinPos.y.toFixed(1));
+        canvas.setAttribute("data-pin-rot", (+rotY).toFixed(3));
+      }
+
+      // Legend strip
+      var leg = document.createElement("div");
+      leg.className = "pe-map-legend";
+      leg.innerHTML =
+        '<span class="pe-map-leg">● Stop</span>' +
+        '<span class="pe-map-leg">✓ Done</span>' +
+        '<span class="pe-map-leg">★ Next</span>' +
+        '<span class="pe-map-leg">⌒ Gate</span>' +
+        '<span class="pe-map-leg" style="color:#c62828">▲ You</span>' +
+        '<span class="pe-map-leg" style="color:#d47720">● Sir Biscuit</span>';
+      body.appendChild(leg);
+
+      // Footer compass / heading + short hint
+      var foot = document.createElement("div");
+      foot.className = "pe-map-foot";
+      var nextTarget = data.next;
+      var headingText;
+      var bearing = 0;
+      if (!here) {
+        headingText = "You are in " + (LANDS[curZone] ? LANDS[curZone].label : "Home");
+      } else if (nextTarget) {
+        headingText = "Heading: " + nextTarget.label;
+        if (api && api.princess) {
+          bearing = Math.round(Math.atan2(nextTarget.x - api.princess.position.x, -(nextTarget.z - api.princess.position.z)) * 180 / Math.PI);
+        }
+      } else if (landId === "home") {
+        headingText = "Pick a gate to explore";
+      } else {
+        headingText = "All stops visited in " + land.label;
+      }
+      var comp = document.createElement("div");
+      comp.className = "pe-map-compass";
+      comp.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(' + bearing + 'deg)"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#8d5a34" stroke-width="2"/><polygon points="12,3 15,12 12,10 9,12" fill="#e23b3b"/><polygon points="12,21 15,12 12,14 9,12" fill="#c9a574"/></svg><span>' + headingText + "</span>";
+      foot.appendChild(comp);
+      var hint = document.createElement("p");
+      hint.className = "pe-map-hint";
+      hint.textContent = here ? "Tap a tab to preview another kingdom." : "Preview only — walk through the gate to visit.";
+      foot.appendChild(hint);
+      body.appendChild(foot);
+
+      return { tab: tab, land: landId, pinVisible: here, pin: pinPos, next: nextTarget, spots: spots.length };
+    }
+
+    return {
+      CANVAS_W: CANVAS_W,
+      CANVAS_H: CANVAS_H,
+      PAD: PAD,
+      LANDS: LANDS,
+      TABS: TABS,
+      normalizeTab: normalizeTab,
+      landForTab: landForTab,
+      tabForLand: tabForLand,
+      plateRect: plateRect,
+      project: project,
+      facingVector: facingVector,
+      placeLabels: placeLabels,
+      getSpots: getSpots,
+      kingdomCostInfo: kingdomCostInfo,
+      ensureStyles: ensureStyles,
+      ensureTabs: ensureTabs,
+      render: render
+    };
+  })();
+
   window.PEZoneKit = {
     create: createZoneController,
     disposeTree: disposeTree,
@@ -894,6 +1757,7 @@
     isInputBlocked: isInputBlocked,
     bindActFallback: bindActFallback,
     cameraBus: cameraBus,
-    guards: guards
+    guards: guards,
+    maps: mapKit
   };
 })();

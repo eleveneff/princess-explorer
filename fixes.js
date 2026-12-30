@@ -239,7 +239,8 @@
       home: { minX: -62, maxX: 62, minZ: -62, maxZ: 70, tint: [126, 184, 98], hMax: 4 },
       frostmere: { minX: -52, maxX: 52, minZ: -52, maxZ: 52, tint: [198, 214, 228], hMax: 3.2 },
       cove: { minX: -48, maxX: 48, minZ: -16, maxZ: 56, tint: [232, 206, 156], hMax: 1.2 },
-      blossomvale: { minX: -46, maxX: 46, minZ: -46, maxZ: 46, tint: [154, 196, 112], hMax: 2.2 }
+      blossomvale: { minX: -46, maxX: 46, minZ: -46, maxZ: 46, tint: [154, 196, 112], hMax: 2.2 },
+      sunridge: { minX: -28, maxX: 28, minZ: -24, maxZ: 24, tint: [198, 210, 152], hMax: 1.8 }
     };
     function mapCurrent() {
       return kingdom() || "home";
@@ -333,8 +334,9 @@
       }
       return out;
     }
-    function mapBake(id) {
-      if (mapCache[id]) return mapCache[id];
+    function mapBake(id, noLabels) {
+      const cacheKey = noLabels ? id + ":plain" : id;
+      if (mapCache[cacheKey]) return mapCache[cacheKey];
       const land = LANDS[id];
       const W = 360;
       const H = 240;
@@ -385,7 +387,7 @@
         g.arc(at[0], at[1], 3.2, 0, 7);
         g.fill();
       });
-      mapMarks(id).forEach((m) => {
+      if (!noLabels) mapMarks(id).forEach((m) => {
         const at = mapProject(id, m[1], m[2]);
         if (m[3] === "castle") {
           g.fillStyle = "#8d5a34";
@@ -418,7 +420,7 @@
       g.strokeStyle = "#8d5a34";
       g.lineWidth = 6;
       g.strokeRect(8, 8, W - 16, H - 16);
-      mapCache[id] = c;
+      mapCache[cacheKey] = c;
       return c;
     }
     function mapPlate(id) {
@@ -701,7 +703,7 @@
       const world = mapCurrent();
       const sheet = document.getElementById("v55-map");
       if (sheet && sheet.classList.contains("show") && mapWorld && mapWorld !== world && PE.v55 && PE.v55.map) {
-        const tab = world === "frostmere" ? "frost" : world === "cove" ? "cove" : world === "blossomvale" ? "vale" : "home";
+        const tab = world === "frostmere" ? "frost" : world === "cove" ? "cove" : world === "blossomvale" ? "vale" : world === "sunridge" ? "sunridge" : "home";
         PE.v55.map(tab);
       }
       mapWorld = world;

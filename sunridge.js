@@ -1561,6 +1561,7 @@
       if (!pf) return false;
       return lesson.openProof(pf);
     },
+    map: function () { if (PE.v55 && PE.v55.map) PE.v55.map("sunridge"); },
     talkMartha: openMarthaTalk,
     showSouvenir: showSouvenir,
     lesson: lesson,

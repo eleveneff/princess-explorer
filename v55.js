@@ -2539,7 +2539,7 @@
     document.head.appendChild(s);
     const map = document.createElement("div");
     map.id = "v55-map";
-    map.innerHTML = `<div class="sheet"><header><h2>Kingdom map</h2><button id="v55-map-x" type="button">Close</button></header><nav><button data-tab="home" type="button">Home</button><button data-tab="frost" type="button">Frostmere</button><button data-tab="cove" type="button">Coral Cove</button><button data-tab="vale" type="button">Blossomvale</button><button data-tab="kings" type="button">Kingdoms</button></nav><div class="body" id="v55-map-body"></div><button class="sky" id="v55-sky" type="button">Look from the sky</button></div>`;
+    map.innerHTML = `<div class="sheet"><header><h2>Kingdom map</h2><div style="display:flex;gap:8px;align-items:center"><button class="sky pe-map-extra" id="v55-sky" type="button">Look from the sky</button><button id="v55-map-x" type="button">Close</button></div></header><nav data-pe-tabs="6"><button data-tab="home" type="button">Home</button><button data-tab="frost" type="button">Frostmere</button><button data-tab="cove" type="button">Coral Cove</button><button data-tab="vale" type="button">Blossomvale</button><button data-tab="sunridge" type="button">Sunridge</button><button data-tab="kings" type="button">Kingdoms</button></nav><div class="body" id="v55-map-body"></div></div>`;
     document.body.appendChild(map);
     const lessonEl = document.createElement("div");
     lessonEl.id = "v55-lesson";
@@ -2578,7 +2578,7 @@
     else setTimeout(bindActWhenReady, 0);
     map.addEventListener("click", (ev) => {
       const t = ev.target;
-      if (t.id === "v55-map-x") { map.classList.remove("show"); return; }
+      if (t.id === "v55-map-x") { map.classList.remove("show"); if (window.PEInput && window.PEInput.reset) window.PEInput.reset("v55-map"); if (window.PEZoneKit && window.PEZoneKit.clearKeys) window.PEZoneKit.clearKeys(); return; }
       if (t.dataset.tab) drawMap(t.dataset.tab);
       if (t.dataset.area) {
         map.querySelectorAll(".area").forEach((b) => b.classList.toggle("on", b === t));
@@ -2596,6 +2596,7 @@
   }
   let mapTab = "home";
   function worldTab() {
+    if (PE.sunridge && PE.sunridge.world && PE.sunridge.world() === "sunridge") return "sunridge";
     if (PE.v57 && PE.v57.world && PE.v57.world() === "blossomvale") return "vale";
     if (PE.v56 && PE.v56.world && PE.v56.world() === "cove") return "cove";
     if (mode === "frostmere") return "frost";
@@ -2603,6 +2604,8 @@
   }
   function openMap(tab) {
     css();
+    if (window.PEInput && window.PEInput.reset) window.PEInput.reset("v55-map");
+    if (window.PEZoneKit && window.PEZoneKit.clearKeys) window.PEZoneKit.clearKeys();
     mapTab = tab || worldTab();
     document.getElementById("v55-map").classList.add("show");
     drawMap(mapTab);
@@ -2612,6 +2615,15 @@
     mapTab = tab;
     const body = document.getElementById("v55-map-body");
     if (!body) return;
+    if (window.PEZoneKit && window.PEZoneKit.maps) {
+      window.PEZoneKit.maps.render({
+        mapId: "v55-map",
+        bodyId: "v55-map-body",
+        tab: tab,
+        onSelectTab: (nextTab) => drawMap(nextTab)
+      });
+      return;
+    }
     const v = bag();
     const stamp = v && v.passport && v.passport.frostmere;
     const lilyLine = PE.v54 && PE.v54.passport && PE.v54.passport();

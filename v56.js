@@ -1615,7 +1615,7 @@
     document.body.appendChild(compass);
     const map = document.createElement("div");
     map.id = "v56-map";
-    map.innerHTML = `<div class="sheet"><canvas id="v56-map-canvas" width="960" height="560" style="width:100%;height:auto;touch-action:none"></canvas><button id="v56-log-btn" type="button">Quest log</button><button id="v56-map-x" type="button">Close</button></div>`;
+    map.innerHTML = `<div class="sheet"><header><h2>Coral Cove map</h2><div style="display:flex;gap:8px;align-items:center"><button id="v56-log-btn" class="pe-map-extra" type="button">Quest log</button><button id="v56-map-x" type="button">Close</button></div></header><nav data-pe-tabs="6"><button data-tab="home" type="button">Home</button><button data-tab="frost" type="button">Frostmere</button><button data-tab="cove" type="button">Coral Cove</button><button data-tab="vale" type="button">Blossomvale</button><button data-tab="sunridge" type="button">Sunridge</button><button data-tab="kings" type="button">Kingdoms</button></nav><div class="body" id="v56-map-body"><canvas id="v56-map-canvas" width="960" height="560" style="width:100%;height:auto;touch-action:none"></canvas></div></div>`;
     document.body.appendChild(map);
     document.getElementById("v56-card").addEventListener("click", onCard);
     document.getElementById("v56-lesson").addEventListener("click", (ev) => {
@@ -1625,8 +1625,11 @@
       if (t.dataset.p != null) answerLesson(+t.dataset.p, true);
     });
     map.addEventListener("click", (ev) => {
-      if (ev.target.id === "v56-map-x") map.classList.remove("show");
-      if (ev.target.id === "v56-log-btn") { paintLog(); document.getElementById("v56-log").classList.add("show"); }
+      const t = ev.target;
+      if (t && t.id === "v56-map-x") { map.classList.remove("show"); if (window.PEInput && window.PEInput.reset) window.PEInput.reset("v56-map"); if (window.PEZoneKit && window.PEZoneKit.clearKeys) window.PEZoneKit.clearKeys(); return; }
+      if (t && t.id === "v56-log-btn") { paintLog(); document.getElementById("v56-log").classList.add("show"); return; }
+      const tab = t && t.getAttribute && t.getAttribute("data-tab");
+      if (tab) drawMap(tab);
     });
     const exit = document.getElementById("castle-exit-btn");
     if (exit && !exit._v56) {
@@ -1697,7 +1700,16 @@
       paintTide();
     }
   }
-  function drawMap() {
+  function drawMap(tab) {
+    if (window.PEZoneKit && window.PEZoneKit.maps) {
+      window.PEZoneKit.maps.render({
+        mapId: "v56-map",
+        bodyId: "v56-map-body",
+        tab: tab || (mode === "cove" ? "cove" : "home"),
+        onSelectTab: (nextTab) => drawMap(nextTab)
+      });
+      return;
+    }
     const canvas = document.getElementById("v56-map-canvas");
     if (!canvas) return;
     const g = canvas.getContext("2d");
@@ -1744,9 +1756,24 @@
     icon(560, 250, "Tide pools");
     icon(500, 160, "Map house");
     icon(300, 280, "Shell garden");
-    g.fillStyle = "#14344a";
-    g.font = "700 18px Trebuchet MS, sans-serif";
-    g.fillText("You", 455, 310);
+    if (mode === "cove" && PE.princess) {
+      const yp = [Math.max(40, Math.min(w - 40, 480 + PE.princess.position.x * 7.2)), Math.max(40, Math.min(h - 40, 220 + PE.princess.position.z * 5.2))];
+      g.fillStyle = "#e23b3b";
+      g.beginPath();
+      g.arc(yp[0], yp[1], 7, 0, 7);
+      g.fill();
+      const facing = (PE.princess.rotation && +PE.princess.rotation.y) || 0;
+      const fx = Math.sin(facing), fz = Math.cos(facing);
+      g.beginPath();
+      g.moveTo(yp[0] + fx * 18, yp[1] + fz * 18);
+      g.lineTo(yp[0] + fx * 7 - fz * 6, yp[1] + fz * 7 + fx * 6);
+      g.lineTo(yp[0] + fx * 7 + fz * 6, yp[1] + fz * 7 - fx * 6);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#14344a";
+      g.font = "700 16px Trebuchet MS, sans-serif";
+      g.fillText("You", yp[0] + 20, yp[1] + 5);
+    }
     g.save();
     g.translate(820, 430);
     g.strokeStyle = "#1d6d86";
@@ -1777,9 +1804,11 @@
     g.textAlign = "left";
     g.fillText("1 inch = 4 miles", 70, 480);
   }
-  function openMap() {
+  function openMap(tab) {
     css();
-    drawMap();
+    if (window.PEInput && window.PEInput.reset) window.PEInput.reset("v56-map");
+    if (window.PEZoneKit && window.PEZoneKit.clearKeys) window.PEZoneKit.clearKeys();
+    drawMap(tab || (mode === "cove" ? "cove" : "home"));
     document.getElementById("v56-map").classList.add("show");
   }
   function hookRender() {
