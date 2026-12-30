@@ -1,0 +1,53 @@
+{
+  "schema": "pe-precheck-declarations-v1",
+  "note": "Declared exceptions for JOH-140 fast zero-browser pre-checks. Empty arrays mean zero exceptions allowed.",
+  "duplicationPairs": [],
+  "rolloutSwitches": [],
+  "curvedStands": [],
+  "customFrontSideMeshes": [],
+  "drawTriEstimators": [],
+  "touchButtons": [
+    {
+      "name": "sky",
+      "file": "pe-sky.js",
+      "id": "pe-sky-btn",
+      "minWidth": 48,
+      "minHeight": 48
+    }
+  ],
+  "browserReloadLegacyFiles": [
+    "tests/blossomvale-shots.mjs",
+    "tests/blossomvale.mjs",
+    "tests/castle-polish.mjs",
+    "tests/chars.mjs",
+    "tests/cove-perf.mjs",
+    "tests/cove-shots.mjs",
+    "tests/fixes.mjs",
+    "tests/frost-quest-shots.mjs",
+    "tests/frost-quests.mjs",
+    "tests/garden-e.mjs",
+    "tests/garden.mjs",
+    "tests/hud-fit.mjs",
+    "tests/input-reset.mjs",
+    "tests/match.mjs",
+    "tests/polish-pass.mjs",
+    "tests/polish-shots.mjs",
+    "tests/quick-shots.mjs",
+    "tests/ride-clearance.mjs",
+    "tests/ride-shots.mjs",
+    "tests/saves-shots.mjs",
+    "tests/sport-shots.mjs",
+    "tests/tennis-shots.mjs",
+    "tests/tennis.mjs",
+    "tests/v45.mjs",
+    "tests/v46.mjs",
+    "tests/v47-qc.mjs",
+    "tests/v47.mjs",
+    "tests/v51-camera.mjs",
+    "tests/v52.mjs",
+    "tests/v53.mjs",
+    "tests/v54.mjs",
+    "tests/v55.mjs",
+    "tests/v56.mjs"
+  ]
+}

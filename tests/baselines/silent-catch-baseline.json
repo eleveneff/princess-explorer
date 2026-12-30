@@ -1,0 +1,91 @@
+{
+  "schema": "pe-silent-catch-baseline-v1",
+  "note": "Frozen empty catch occurrences per runtime file and snippet (including inline index.html scripts). A new snippet, or more copies of a frozen snippet, fails CI.",
+  "total": 66,
+  "files": {
+    "fencing.js": {
+      "catch (_) { /* benign: autoplay or missing audio */ }": 1,
+      "catch (_) { /* ignore */ }": 1,
+      "catch (_) { /* ignore audio state access errors */ }": 1,
+      "catch (_) { /* ignore double dispose */ }": 3,
+      "catch (_) { /* ignore media/state access errors */ }": 1
+    },
+    "fixes.js": {
+      "catch (e) { /* getter */ }": 1,
+      "catch (err) { /* the first frame still draws */ }": 1
+    },
+    "index.html": {
+      "catch{}": 6
+    },
+    "inputreset.js": {
+      "catch (err) { /* one map must not block the rest */ }": 1
+    },
+    "jiujitsu.js": {
+      "catch (_) { /* benign: autoplay or missing audio */ }": 1,
+      "catch (_) { /* ignore */ }": 1,
+      "catch (_) { /* ignore audio state access errors */ }": 1,
+      "catch (_) { /* ignore double dispose */ }": 3,
+      "catch (_) { /* ignore media/state access errors */ }": 1
+    },
+    "pe-postcards.js": {
+      "catch (_) { /* ignore */ }": 8,
+      "catch (_) { /* storage full or restricted */ }": 1
+    },
+    "pe-wallet.js": {
+      "catch (_) { /* benign: optional audio playback may fail before user gesture */ }": 1
+    },
+    "pe-zone-kit.js": {
+      "catch (_) { /* benign: read-only or proxied flag on mock/runtime */ }": 1,
+      "catch (_) { /* benign: target may already be torn down */ }": 1,
+      "catch (_) { /* optional home recull */ }": 1
+    },
+    "saveport.js": {
+      "catch (ignore) { /* keep the last good string if the restore also fails */ }": 1
+    },
+    "sfx.js": {
+      "catch (err) { /* a later tap can retry */ }": 1,
+      "catch (err) { /* the save is not ready yet */ }": 1,
+      "catch(function () { /* benign: browser autoplay policy */ }": 2
+    },
+    "sunridge.js": {
+      "catch (_) {}": 7
+    },
+    "tennis.js": {
+      "catch (_e) { /* matchMedia optional in Node */ }": 1
+    },
+    "v45.js": {
+      "catch (err) { /* no audio */ }": 1
+    },
+    "v51.js": {
+      "catch (e) { /* version may be a getter */ }": 1
+    },
+    "v52.js": {
+      "catch (e) { /* version may be a getter */ }": 1,
+      "catch (e) {}": 1,
+      "catch (err) { /* no audio */ }": 1
+    },
+    "v53.js": {
+      "catch (e) { /* default full motion */ }": 1,
+      "catch (e) { /* getter */ }": 1,
+      "catch (e) { /* sound stays on */ }": 1,
+      "catch (err) { /* no audio */ }": 2
+    },
+    "v54.js": {
+      "catch (err) { /* already captured */ }": 1,
+      "catch (err) { /* no audio */ }": 1
+    },
+    "v55.js": {
+      "catch (_) { /* optional audio chime */ }": 1,
+      "catch (_e) {}": 1
+    },
+    "v56.js": {
+      "catch (_e) { /* matchMedia optional in Node */ }": 1
+    },
+    "v57.js": {
+      "catch (_e) {}": 1
+    },
+    "v63.js": {
+      "catch (err) { /* no audio */ }": 1
+    }
+  }
+}

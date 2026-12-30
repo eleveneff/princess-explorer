@@ -327,4 +327,31 @@ test("guardrails: v54.js hash locked, no WebGPU, no silent empty catch{}, wired 
   assert.ok(html.includes("PESky.update(i)"), "index.html frame loop must update PESky");
 });
 
+
+// 7. Touch button minimum size >= 48x48 CSS px (JOH-140 Check 7)
+export function checkTouchButtonSizes(rootDir = root) {
+  const declPath = path.join(rootDir, "tests/precheck-declarations.json");
+  const decl = fs.existsSync(declPath) ? JSON.parse(fs.readFileSync(declPath, "utf8")) : {};
+  const buttons = decl.touchButtons || [{ name: "sky", file: "pe-sky.js", id: "pe-sky-btn", minWidth: 48, minHeight: 48 }];
+  const errors = [];
+  for (const b of buttons) {
+    const abs = path.join(rootDir, b.file);
+    if (!fs.existsSync(abs)) { errors.push(`Touch button file missing: ${b.file}`); continue; }
+    const src = fs.readFileSync(abs, "utf8");
+    const wm = src.match(/width\s*:\s*(\d+)px/);
+    const hm = src.match(/height\s*:\s*(\d+)px/);
+    const w = wm ? Number(wm[1]) : 0;
+    const h = hm ? Number(hm[1]) : 0;
+    if (w < (b.minWidth || 48) || h < (b.minHeight || 48)) {
+      errors.push(`${b.name} (${b.file}) declares ${w}x${h} CSS px, below minimum ${b.minWidth || 48}x${b.minHeight || 48}`);
+    }
+  }
+  return { ok: errors.length === 0, checked: buttons.length, errors };
+}
+
+test("touch button size: sky button and declared touch buttons are >= 48x48 CSS px", () => {
+  const res = checkTouchButtonSizes(root);
+  assert.equal(res.ok, true, res.errors.join(" | "));
+});
+
 console.log(`JOH-134 dynamic sky: ${passed}/${total} passed`);

@@ -454,3 +454,8 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - **Expose hidden flakes:** Removing blanket retries exposed hidden flakes such as blossomvale's 40-coin gate assertion (and polish-pass draw counts), which the old runner had hidden by passing on retry, including on main. Compare newly red assertions with earlier FLAKY runs, then fix the timing or the game instead of restoring blanket retries.
 - **Mutation proofs fail first time:** A mutation proof must fail on the first attempt with no retry. Grok Build verified this with quick-wins 81≠80 and saves-ipad 43≠42; retry only timeouts and transient early exits that have no assertion failure.
 - **Isolate every test attempt:** Shared fixed ports and dependence on `networkidle0` made the WebGL suites unstable. Use OS-assigned ports, a separate Chrome profile per attempt and explicit readiness waits, and keep cleanup running on failure.
+
+## Princess Explorer JOH-140 pre-checks (2026-12-29)
+- **Missing merge base must fail:** The duplication and live-path checks fell back to HEAD when origin/main was absent, so a committed navigator.webdriver gate and a committed 100% duplicate both passed. Resolve origin/main or main, and throw if neither exists.
+- **Freeze silent catches by occurrence:** A per-file count let a new empty catch replace a removed one in the same file and still pass at 66/66. Freeze each file and snippet, and fail when a snippet is new or appears more often.
+- **Mutation proofs fail on the first attempt:** Reintroduce the old bug, confirm the named check fails for that reason, then revert and confirm green. Include the JOH-137 window z, stable y and depthTest cases.
