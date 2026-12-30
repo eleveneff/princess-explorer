@@ -6,10 +6,14 @@ import { createRequire } from "module";
 import http from "http";
 import fs from "fs";
 import path from "path";
+import { allocateTempDir, cleanupTempDir, installProcessErrorHandlers } from "./lib/ci-runner.mjs";
 
 const require = createRequire(import.meta.url);
 const puppeteer = require("/tmp/pe-tools/node_modules/puppeteer-core");
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const PAGE_TIMEOUT_MS = 90000;
+const ARRIVAL_TIMEOUT_MS = 10000;
+const ARRIVAL_POLL_MS = 100;
 const failures = [];
 function check(name, ok, detail = "") {
   failures.push({ name, ok: !!ok });
@@ -24,18 +28,33 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { "content-type": types[ext] || "application/octet-stream" });
   fs.createReadStream(full).pipe(res);
 });
-await new Promise((r) => server.listen(8894, "127.0.0.1", r));
-const browser = await puppeteer.launch({
+const userDataDir = process.env.PE_CHROME_USER_DATA_DIR || allocateTempDir("pe-blossomvale-");
+let browser = null;
+let cleaned = false;
+async function cleanup() {
+  if (cleaned) return;
+  cleaned = true;
+  if (browser) { try { await browser.close(); } catch (err) { console.error("browser close error:", err?.message || err); } }
+  if (server.listening) { try { await new Promise((r) => server.close(r)); } catch (err) { console.error("server close error:", err?.message || err); } }
+  if (!process.env.PE_CHROME_USER_DATA_DIR) cleanupTempDir(userDataDir);
+}
+installProcessErrorHandlers("blossomvale", cleanup);
+
+try {
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const port = server.address().port;
+browser = await puppeteer.launch({
   executablePath: "/usr/bin/google-chrome",
   headless: "new",
+  userDataDir,
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"]
 });
 const page = await browser.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e.message || e)));
 await page.setViewport({ width: 1180, height: 820, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
-await page.goto("http://127.0.0.1:8894/index.html?quiet=1", { waitUntil: "networkidle0", timeout: 90000 });
-await page.waitForFunction(() => window.PrincessExplorer && window.PrincessExplorer.v57 && window.PrincessExplorer.princess);
+await page.goto(`http://127.0.0.1:${port}/index.html?quiet=1`, { waitUntil: "domcontentloaded", timeout: PAGE_TIMEOUT_MS });
+await page.waitForFunction(() => window.PrincessExplorer && window.PrincessExplorer.v57 && window.PrincessExplorer.princess, { timeout: PAGE_TIMEOUT_MS });
 await page.evaluate(() => {
   document.getElementById("intro")?.classList.add("hidden");
   document.getElementById("howto")?.classList.remove("show");
@@ -58,12 +77,23 @@ await page.evaluate(() => {
   PE.princess.position.set(PE.v57.gate().x, 0, PE.v57.gate().z);
   PE.v57.use();
 });
-await new Promise((r) => setTimeout(r, 2500));
-const arrived = await page.evaluate(() => {
-  const PE = window.PrincessExplorer;
-  return { world: PE.v57.world(), score: PE.state().score, home: !PE.scene.getObjectByName("v54-world"), vale: !!PE.scene.getObjectByName("v57-world"), bloom: PE.v57.bloom() };
-});
-check("the 40-coin gate opens Blossomvale and parks home", arrived.world === "blossomvale" && arrived.score === 40 && arrived.home && arrived.vale && arrived.bloom === 1, JSON.stringify(arrived));
+const arrivalStart = Date.now();
+let arrived = null;
+let arrivalTimedOut = true;
+while (Date.now() - arrivalStart < ARRIVAL_TIMEOUT_MS) {
+  arrived = await page.evaluate(() => {
+    const PE = window.PrincessExplorer;
+    return { world: PE.v57.world(), score: PE.state().score, home: !PE.scene.getObjectByName("v54-world"), vale: !!PE.scene.getObjectByName("v57-world"), bloom: PE.v57.bloom() };
+  });
+  if (arrived.world === "blossomvale" && arrived.home && arrived.vale) {
+    arrivalTimedOut = false;
+    break;
+  }
+  await new Promise((r) => setTimeout(r, ARRIVAL_POLL_MS));
+}
+const arrivalElapsedMs = Date.now() - arrivalStart;
+const arrivalDetail = JSON.stringify(arrivalTimedOut ? { ...arrived, timedOut: true, elapsedMs: arrivalElapsedMs } : { ...arrived, elapsedMs: arrivalElapsedMs });
+check("the 40-coin gate opens Blossomvale and parks home", arrived.world === "blossomvale" && arrived.score === 40 && arrived.home && arrived.vale && arrived.bloom === 1, arrivalDetail);
 const skin = await page.evaluate(() => {
   const PE = window.PrincessExplorer;
   const rosa = PE.scene.getObjectByName("v57-rosalind");
@@ -317,6 +347,7 @@ check("a save with no Blossomvale field still runs", kept.bag == null && kept.sc
 check("no page error", errors.length === 0, errors.join(" | "));
 const failed = failures.filter((f) => !f.ok).length;
 console.log(failures.length - failed + " passed, " + failed + " failed");
-await browser.close();
-server.close();
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
+} finally {
+  await cleanup();
+}
