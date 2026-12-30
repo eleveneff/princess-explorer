@@ -368,4 +368,131 @@ test("one-anchor twilight frames reuse the cached anchor lookup until the scene 
   assert.equal(glow[0].geometry.attributes.position.count, 15);
 });
 
+
+function rayIntersectsAABB(orig, dir, min, max) {
+  let tmin = -Infinity;
+  let tmax = Infinity;
+  for (let a = 0; a < 3; a++) {
+    const o = orig[a], d = dir[a], lo = min[a], hi = max[a];
+    if (Math.abs(d) < 1e-9) {
+      if (o < lo || o > hi) return null;
+    } else {
+      let t1 = (lo - o) / d;
+      let t2 = (hi - o) / d;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tmin = Math.max(tmin, t1);
+      tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return null;
+    }
+  }
+  return tmax >= 0 ? Math.max(0, tmin) : null;
+}
+
+function normDir(from, to) {
+  const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
+  const len = Math.hypot(dx, dy, dz) || 1;
+  return [dx / len, dy / len, dz / len];
+}
+
+export function checkTwilightWallDepth({
+  skySrc = fs.readFileSync(path.join(root, "pe-sky.js"), "utf8"),
+  matOverride = null
+} = {}) {
+  const errors = [];
+  // 1. Parse live winCoords and stableLanternPos from pe-sky.js
+  const stableMatch = skySrc.match(/stableLanternPos\s*=\s*new\s+THREE\.Vector3\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)/);
+  if (!stableMatch) return { ok: false, errors: ["stableLanternPos not found in pe-sky.js"] };
+  const stablePos = [Number(stableMatch[1]), Number(stableMatch[2]), Number(stableMatch[3])];
+
+  const corgiLanternMatch = skySrc.match(/clm\s*=\s*new\s+THREE\.Matrix4\(\)\.makeTranslation\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)/);
+  if (!corgiLanternMatch) return { ok: false, errors: ["corgi lantern translation not found in pe-sky.js"] };
+  const corgiLanternPos = [Number(corgiLanternMatch[1]), Number(corgiLanternMatch[2]), Number(corgiLanternMatch[3])];
+
+  const winBlock = skySrc.match(/winCoords\s*=\s*\[([\s\S]*?)\];/);
+  if (!winBlock) return { ok: false, errors: ["winCoords not found in pe-sky.js"] };
+  const winCoords = [...winBlock[1].matchAll(/\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]/g)]
+    .map((m) => m.slice(1, 7).map(Number));
+  if (winCoords.length < 3) return { ok: false, errors: [`Expected >= 3 castle window glows, got ${winCoords.length}`] };
+
+  // 2. Check depthTest !== false in material definition (and optional override for mutation proof)
+  const depthTestFalseInSrc = /depthTest\s*:\s*false/.test(skySrc);
+  const effectiveDepthTest = matOverride && matOverride.depthTest !== undefined ? matOverride.depthTest : !depthTestFalseInSrc;
+  if (effectiveDepthTest !== true) {
+    errors.push("pe-sky-twilight-glow material must keep depthTest=true (never draw through walls)");
+  }
+
+  // 3. Check stable lantern aligns with visible lantern post (y=1.16, not floating at old y=1.58)
+  if (Math.abs(stablePos[1] - 1.16) > 0.12) {
+    errors.push(`stable lantern anchor y=${stablePos[1]} drifted off visible lantern post (~1.16)`);
+  }
+
+  // 4. Real baked castle geometry from pe-care-heroes.js (care-corgi-mesh & care-corgi-door)
+  const lowerWall = { min: [-1.075, 0.165, -0.85], max: [1.075, 1.515, 0.85] };
+  const upperWall = { min: [-1.025, 1.585, -0.80], max: [1.025, 2.135, 0.80] };
+  const towerFrontL = { min: [-1.70, 0.085, 0.30], max: [-0.74, 2.435, 1.26] };
+  const towerFrontR = { min: [0.74, 0.085, 0.30], max: [1.70, 2.435, 1.26] };
+  const doorFront = { min: [-0.945, 0.145, 0.84], max: [0.105, 1.40, 1.06] };
+  const obstacles = [lowerWall, upperWall, towerFrontL, towerFrontR, doorFront];
+
+  // Home cameras for iPad (1194x834) and desktop (1440x900) in castle local space
+  const cameras = [
+    { name: "ipad-1194x834", pos: [3.2, 3.1, 6.2] },
+    { name: "desktop-1440x900", pos: [3.6, 3.3, 6.8] }
+  ];
+
+  // Every castle window glow must sit cleanly in front of the wall/tower front face AND hit ray BEFORE obstacles
+  for (let i = 0; i < winCoords.length; i++) {
+    const [wx, wy, wz, sx, sy, sz] = winCoords[i];
+    const glowBackZ = wz - sz / 2;
+    const isUpper = wy > 1.5;
+    const wallFrontZ = isUpper ? upperWall.max[2] : lowerWall.max[2];
+    const clearanceMinZ = Math.max(wallFrontZ, towerFrontL.max[2]) + 0.05;
+    if (glowBackZ <= clearanceMinZ) {
+      errors.push(`window[${i}] back z=${glowBackZ.toFixed(3)} too close to or behind castle wall/tower front (min ${clearanceMinZ.toFixed(3)})`);
+    }
+    const glowMin = [wx - sx / 2, wy - sy / 2, wz - sz / 2];
+    const glowMax = [wx + sx / 2, wy + sy / 2, wz + sz / 2];
+    const target = [wx, wy, wz];
+    for (const cam of cameras) {
+      const dir = normDir(cam.pos, target);
+      const tGlow = rayIntersectsAABB(cam.pos, dir, glowMin, glowMax);
+      if (tGlow === null) {
+        errors.push(`window[${i}] missed by ray from ${cam.name}`);
+        continue;
+      }
+      for (const obs of obstacles) {
+        const tObs = rayIntersectsAABB(cam.pos, dir, obs.min, obs.max);
+        if (tObs !== null && tObs < tGlow - 1e-4) {
+          errors.push(`window[${i}] occluded from ${cam.name}: obstacle hit at t=${tObs.toFixed(3)} before glow t=${tGlow.toFixed(3)}`);
+        }
+      }
+    }
+  }
+
+  // Corgi lantern must also hit ray before wall/towers from both cameras
+  const clMin = [corgiLanternPos[0] - 0.165, corgiLanternPos[1] - 0.165, corgiLanternPos[2] - 0.165];
+  const clMax = [corgiLanternPos[0] + 0.165, corgiLanternPos[1] + 0.165, corgiLanternPos[2] + 0.165];
+  for (const cam of cameras) {
+    const dir = normDir(cam.pos, corgiLanternPos);
+    const tGlow = rayIntersectsAABB(cam.pos, dir, clMin, clMax);
+    if (tGlow === null) {
+      errors.push(`corgi lantern missed by ray from ${cam.name}`);
+      continue;
+    }
+    for (const obs of obstacles) {
+      const tObs = rayIntersectsAABB(cam.pos, dir, obs.min, obs.max);
+      if (tObs !== null && tObs < tGlow - 1e-4) {
+        errors.push(`corgi lantern occluded from ${cam.name}: obstacle hit at t=${tObs.toFixed(3)} before glow t=${tGlow.toFixed(3)}`);
+      }
+    }
+  }
+
+  return { ok: errors.length === 0, stablePos, corgiLanternPos, winCoords, errors };
+}
+
+test("JOH-140 wall-depth & raycast: stable lantern, corgi lantern, and all castle windows sit in front of walls with depthTest=true", () => {
+  const res = checkTwilightWallDepth();
+  assert.equal(res.ok, true, res.errors.join(" | "));
+});
+
 console.log(`JOH-137 twilight glow: ${passed}/${total} passed`);

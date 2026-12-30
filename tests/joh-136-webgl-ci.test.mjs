@@ -188,4 +188,44 @@ await test("8. v54.js SHA-256 remains byte-identical", () => {
   assert.equal(hash, V54_SHA);
 });
 
+
+export function scanBrowserScriptHygiene(src, relPath, { isLegacy = false } = {}) {
+  const errors = [];
+  const hasNetworkIdleReload = /\.reload\(\s*\{[^}]*networkidle0[^}]*\}/s.test(src);
+  const hasNetworkIdleGoto = /\.goto\([^;]*networkidle0/.test(src);
+  if (!isLegacy && (hasNetworkIdleReload || hasNetworkIdleGoto)) {
+    errors.push(`${relPath}: bans flaky networkidle0 navigation/reload`);
+  }
+  if (!isLegacy && /\bpage\.reload\(/.test(src) && !/timeout\s*:/.test(src)) {
+    errors.push(`${relPath}: page.reload() must specify explicit timeout`);
+  }
+  if (!isLegacy && /puppeteer\.launch\(/.test(src) && !/\bfinally\s*\{/.test(src)) {
+    errors.push(`${relPath}: browser launch script must clean up in finally {}`);
+  }
+  if (!isLegacy && /\bmaxRetries\s*:\s*([2-9]|\d{2,})/.test(src)) {
+    errors.push(`${relPath}: maxRetries must be <= 1 (no blanket retries)`);
+  }
+  return errors;
+}
+
+await test("9. ALL browser test scripts obey JOH-140 reload, timeout, finally, and retry guardrails", () => {
+  const declPath = path.join(root, "tests/precheck-declarations.json");
+  const decl = fs.existsSync(declPath) ? JSON.parse(fs.readFileSync(declPath, "utf8")) : {};
+  const legacySet = new Set(decl.browserReloadLegacyFiles || []);
+  const browserRe = /(?:puppeteer|playwright|chromium|CHROME_PATH)/i;
+  const entries = fs.readdirSync(path.join(root, "tests")).filter((f) => f.endsWith(".mjs")).sort();
+  const violations = [];
+  let scanned = 0;
+  for (const name of entries) {
+    const rel = `tests/${name}`;
+    if (rel === "tests/joh-136-webgl-ci.test.mjs") continue;
+    const src = fs.readFileSync(path.join(root, rel), "utf8");
+    if (!browserRe.test(src)) continue;
+    scanned++;
+    violations.push(...scanBrowserScriptHygiene(src, rel, { isLegacy: legacySet.has(rel) }));
+  }
+  assert.equal(violations.length, 0, violations.join(" | "));
+  console.log(`   browser test scripts scanned: ${scanned} (legacy networkidle0 frozen: ${legacySet.size})`);
+});
+
 console.log(`joh-136-webgl-ci: ${passed}/${passed} passed`);

@@ -22,7 +22,9 @@ import {
   boxFromObject,
   boxFromCenterSize,
   checkFraming,
-  fmtReport
+  fmtReport,
+  sampleBoxEdges,
+  checkRayOcclusion
 } from "./frame-check.mjs";
 
 const t0 = performance.now();
@@ -612,6 +614,22 @@ test("Swan dock boat and sign are on screen at the swan care camera", () => {
     assert.ok(boatR.viewportFraction > 0.005, vp.name + " swan boat too small: " + boatR.viewportFraction);
     assert.equal(signR.inFrustum, true, vp.name + " swan sign outside frustum");
     assert.equal(signR.behind, false, vp.name + " swan sign behind camera");
+  });
+});
+
+
+// ---------- 5. Subdivided-edge framing (JOH-140 Check 6) ----------
+test("Subdivided-edge ray occlusion catches narrow mid-edge occluders across all viewports", () => {
+  const targetBox = boxFromCenterSize(THREE, 0, 2, 0, 4, 2, 0.4);
+  const edgePts = sampleBoxEdges(THREE, targetBox, [0.25, 0.5, 0.75]);
+  assert.equal(edgePts.length, 8 + 12 * 3, "expected 8 corners + 36 subdivided edge samples");
+  const narrowMidOccluder = boxFromCenterSize(THREE, 0, 2, 3, 0.2, 2.2, 0.2);
+  forViews((vp) => {
+    const cam = makeCamera(THREE, { position: { x: 0, y: 2, z: 8 }, target: { x: 0, y: 2, z: 0 }, width: vp.width, height: vp.height });
+    const clear = checkRayOcclusion(THREE, cam, targetBox, []);
+    assert.equal(clear.ok, true, vp.name + " unobstructed target must pass ray occlusion");
+    const blocked = checkRayOcclusion(THREE, cam, targetBox, [narrowMidOccluder]);
+    assert.equal(blocked.ok, false, vp.name + " narrow mid-edge occluder must fail ray occlusion");
   });
 });
 

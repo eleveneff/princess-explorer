@@ -342,3 +342,106 @@ export function fmtReport(label, report) {
   }
   return bits.join(" ");
 }
+
+
+/**
+ * Subdivided edge samples along all 12 Box3 edges at t = 0.25, 0.5, 0.75
+ * (plus corners) so narrow mid-edge occluders cannot slip past corner-only tests.
+ */
+export function sampleBoxEdges(THREE, box, ts = [0.25, 0.5, 0.75]) {
+  const { min, max } = box;
+  const corners = [
+    [min.x, min.y, min.z], [max.x, min.y, min.z],
+    [min.x, max.y, min.z], [max.x, max.y, min.z],
+    [min.x, min.y, max.z], [max.x, min.y, max.z],
+    [min.x, max.y, max.z], [max.x, max.y, max.z]
+  ];
+  const edges = [
+    [0, 1], [2, 3], [4, 5], [6, 7],
+    [0, 2], [1, 3], [4, 6], [5, 7],
+    [0, 4], [1, 5], [2, 6], [3, 7]
+  ];
+  const pts = corners.map((c) => new THREE.Vector3(c[0], c[1], c[2]));
+  for (const [ia, ib] of edges) {
+    const a = corners[ia], b = corners[ib];
+    for (const t of ts) {
+      pts.push(new THREE.Vector3(
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t
+      ));
+    }
+  }
+  return pts;
+}
+
+/**
+ * Sample real vertices from a curved mesh geometry (stride-subsampled if large)
+ * in world space.
+ */
+export function sampleMeshVertices(THREE, mesh, maxSamples = 64) {
+  if (!mesh || !mesh.geometry || !mesh.geometry.attributes || !mesh.geometry.attributes.position) return [];
+  mesh.updateMatrixWorld(true);
+  const pos = mesh.geometry.attributes.position;
+  const count = pos.count || 0;
+  if (count <= 0) return [];
+  const step = Math.max(1, Math.floor(count / maxSamples));
+  const out = [];
+  for (let i = 0; i < count; i += step) {
+    const v = new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
+    if (mesh.matrixWorld) v.applyMatrix4(mesh.matrixWorld);
+    out.push(v);
+  }
+  return out;
+}
+
+function rayAABB(orig, dir, box) {
+  const o = [orig.x, orig.y, orig.z];
+  const d = [dir.x, dir.y, dir.z];
+  const lo = [box.min.x, box.min.y, box.min.z];
+  const hi = [box.max.x, box.max.y, box.max.z];
+  let tmin = -Infinity, tmax = Infinity;
+  for (let a = 0; a < 3; a++) {
+    if (Math.abs(d[a]) < 1e-9) {
+      if (o[a] < lo[a] || o[a] > hi[a]) return null;
+    } else {
+      let t1 = (lo[a] - o[a]) / d[a];
+      let t2 = (hi[a] - o[a]) / d[a];
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tmin = Math.max(tmin, t1);
+      tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return null;
+    }
+  }
+  return tmax >= 0 ? Math.max(0, tmin) : null;
+}
+
+/**
+ * Ray-test occlusion from camera position to subdivided target edge points
+ * (t = 0.25, 0.5, 0.75) and any supplied extra real mesh vertices.
+ */
+export function checkRayOcclusion(THREE, camera, targetBox, occluderBoxes = [], opts = {}) {
+  const pts = sampleBoxEdges(THREE, targetBox, opts.ts || [0.25, 0.5, 0.75]);
+  if (Array.isArray(opts.extraPoints)) pts.push(...opts.extraPoints);
+  const blocked = [];
+  for (let i = 0; i < pts.length; i++) {
+    const pt = pts[i];
+    const dir = pt.clone().sub(camera.position);
+    const dist = dir.length();
+    if (dist < 1e-6) continue;
+    dir.divideScalar(dist);
+    for (let j = 0; j < occluderBoxes.length; j++) {
+      const tHit = rayAABB(camera.position, dir, occluderBoxes[j]);
+      if (tHit !== null && tHit < dist - 1e-3) {
+        blocked.push({ sampleIndex: i, occluderIndex: j, tHit, dist });
+        break;
+      }
+    }
+  }
+  return {
+    ok: blocked.length === 0,
+    totalSamples: pts.length,
+    blockedCount: blocked.length,
+    blocked
+  };
+}

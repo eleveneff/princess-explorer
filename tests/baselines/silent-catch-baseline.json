@@ -1,0 +1,28 @@
+{
+  "schema": "pe-silent-catch-baseline-v1",
+  "note": "Frozen empty catch counts per runtime file (including inline index.html scripts). Any new empty catch fails CI.",
+  "total": 66,
+  "files": {
+    "fencing.js": 7,
+    "fixes.js": 2,
+    "index.html": 6,
+    "inputreset.js": 1,
+    "jiujitsu.js": 7,
+    "pe-postcards.js": 9,
+    "pe-wallet.js": 1,
+    "pe-zone-kit.js": 3,
+    "saveport.js": 1,
+    "sfx.js": 4,
+    "sunridge.js": 7,
+    "tennis.js": 1,
+    "v45.js": 1,
+    "v51.js": 1,
+    "v52.js": 3,
+    "v53.js": 5,
+    "v54.js": 2,
+    "v55.js": 2,
+    "v56.js": 1,
+    "v57.js": 1,
+    "v63.js": 1
+  }
+}

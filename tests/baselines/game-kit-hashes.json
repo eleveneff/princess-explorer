@@ -1,0 +1,10 @@
+{
+  "schema": "pe-game-kit-hashes-v1",
+  "note": "Full SHA-256 baseline for shared game-kit bundle(s). Cross-checked against tests/baselines/shared-assets.json 16-hex prefix.",
+  "files": {
+    "vendor/game-kit/game-kit.js": {
+      "sha256": "8a6e71215e01b66fb44043c2164bf13d6714e4fa3b48c61ef39ea8a07f050479",
+      "bytes": 5206
+    }
+  }
+}
