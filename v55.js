@@ -151,6 +151,7 @@
         });
         m.dispose();
       });
+      if (o.isInstancedMesh && typeof o.dispose === "function") o.dispose();
     });
     if (root.parent) root.parent.remove(root);
   }
@@ -223,20 +224,29 @@
   }
   function buildThermo() {
     const g = new THREE.Group();
-    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.85, 28), mat("#f4fbff"));
-    shell.position.y = 1.55;
-    shell.scale.z = 0.42;
-    const capT = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 16), mat("#f4fbff"));
-    capT.position.y = 2.47;
-    capT.scale.z = 0.42;
-    const capB = capT.clone();
-    capB.position.y = 0.63;
-    g.add(shell, capT, capB);
-    const glass = add(g, new THREE.CylinderGeometry(0.07, 0.07, 1.85, 16), "#d7e7f2", -0.08, 1.55, 0.16);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const tb = PE.propKit.createBatch();
+      PE.propKit.addCBox(tb, 1.12, 0.24, 0.56, 0.06, 0, 0.12, 0, "#6b4632", 0, 0, 0);
+      PE.propKit.addCBox(tb, 0.96, 2.24, 0.34, 0.08, 0, 1.48, 0, "#f4fbff", 0, 0, 0);
+      PE.propKit.addCBox(tb, 1.06, 0.18, 0.42, 0.05, 0, 2.62, 0, "#d9ecfa", 0, 0, 0);
+      PE.propKit.addLiner(tb, 0.84, 2.02, 0.14, 0, 1.5, 0.13, "+z", 0.03, "#2c2219", 0.01);
+      g.add(PE.propKit.batchToMesh(tb, PE.propKit.lambertMaterial(), "v55-thermo-frame"));
+    } else {
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.85, 14), mat("#f4fbff"));
+      shell.position.y = 1.55;
+      shell.scale.z = 0.42;
+      const capT = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), mat("#f4fbff"));
+      capT.position.y = 2.47;
+      capT.scale.z = 0.42;
+      const capB = capT.clone();
+      capB.position.y = 0.63;
+      g.add(shell, capT, capB);
+    }
+    const glass = add(g, new THREE.CylinderGeometry(0.07, 0.07, 1.85, 10), "#d7e7f2", -0.08, 1.55, 0.18);
     glass.scale.z = 1;
-    const bulb = add(g, new THREE.SphereGeometry(0.16, 18, 14), "#e23b3b", -0.08, 0.52, 0.16);
+    const bulb = add(g, new THREE.SphereGeometry(0.16, 10, 8), "#e23b3b", -0.08, 0.52, 0.18);
     bulb.name = "v55-thermo-bulb";
-    const red = add(g, new THREE.CylinderGeometry(0.04, 0.04, 0.08, 10), "#e23b3b", -0.08, 0.62, 0.2);
+    const red = add(g, new THREE.CylinderGeometry(0.04, 0.04, 0.08, 8), "#e23b3b", -0.08, 0.62, 0.21);
     red.name = "v55-thermo-column";
     const scale = canvasTex((ctx, w, h) => {
       ctx.fillStyle = "#f7fbff";
@@ -264,19 +274,27 @@
       ctx.font = "700 64px Trebuchet MS, sans-serif";
       ctx.fillText("°F", 300, 78);
     }, 512, 1280);
-    g.add(face(scale, 0.72, 1.9, 0.28, 1.55, 0.22));
+    g.add(face(scale, 0.56, 1.9, 0.20, 1.55, 0.22));
     return g;
   }
   function buildDepthPole() {
     const g = new THREE.Group();
-    const drift = new THREE.Mesh(new THREE.SphereGeometry(1.15, 22, 14), snowMat());
+    const drift = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 8), snowMat());
     drift.scale.set(1.45, 0.55, 1.15);
     drift.position.set(0.05, 0.32, 0.1);
     g.add(drift);
-    const pole = add(g, new THREE.CylinderGeometry(0.045, 0.05, 1.7, 12), "#f7fbff", 0, 0.85, 0);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const dpb = PE.propKit.createBatch();
+      PE.propKit.addCBox(dpb, 0.32, 0.16, 0.32, 0.04, 0, 0.08, 0, "#6b4632", 0, 0, 0);
+      PE.propKit.addCBox(dpb, 0.88, 1.98, 0.12, 0.04, 0.46, 1.05, -0.02, "#8d5a34", 0, 0, 0);
+      PE.propKit.addCBox(dpb, 0.96, 0.12, 0.2, 0.03, 0.46, 2.06, -0.02, "#f2f8ff", 0, 0, 0);
+      PE.propKit.addLiner(dpb, 0.8, 1.88, 0.08, 0.46, 1.05, 0.02, "+z", 0.025, "#2c2219", 0.01);
+      g.add(PE.propKit.batchToMesh(dpb, PE.propKit.lambertMaterial(), "v55-depth-frame"));
+    }
+    const pole = add(g, new THREE.CylinderGeometry(0.045, 0.05, 1.7, 8), "#f7fbff", 0, 0.85, 0);
     pole.name = "v55-depth-pole";
     for (let i = 0; i < 8; i++) {
-      add(g, new THREE.CylinderGeometry(0.05, 0.05, 0.08, 10), i % 2 ? "#e23b3b" : "#16324f", 0, 0.22 + i * 0.16, 0);
+      add(g, new THREE.CylinderGeometry(0.05, 0.05, 0.08, 8), i % 2 ? "#e23b3b" : "#16324f", 0, 0.22 + i * 0.16, 0);
     }
     const marks = canvasTex((ctx, w, h) => {
       ctx.fillStyle = "rgba(247,251,255,0.92)";
@@ -298,20 +316,30 @@
       ctx.font = "700 54px Trebuchet MS, sans-serif";
       ctx.fillText("in", 250, 70);
     }, 420, 1100);
-    const board = face(marks, 0.78, 1.85, 0.46, 1.05, 0.06);
+    const board = face(marks, 0.78, 1.85, 0.46, 1.05, 0.07);
     g.add(board);
     return g;
   }
   function cloudPuff(color, x, y, z, s) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), mat(color));
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), mat(color));
     puff.position.set(x, y, z);
     puff.scale.set(s, s * 0.72, s * 0.8);
     return puff;
   }
   function buildClouds() {
     const g = new THREE.Group();
-    add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.15, 10), "#5c3a24", 0, 0.55, 0);
-    add(g, new THREE.BoxGeometry(2.3, 0.08, 0.36), "#c49a6a", 0, 1.15, 0);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const clb = PE.propKit.createBatch();
+      PE.propKit.addCBox(clb, 0.52, 0.2, 0.52, 0.05, 0, 0.1, 0, "#d5e2ee", 0, 0, 0);
+      PE.propKit.addCBox(clb, 0.2, 1.12, 0.2, 0.04, 0, 0.62, 0, "#5c3a24", 0, 0, 0);
+      PE.propKit.addCBox(clb, 2.38, 0.14, 0.34, 0.04, 0, 1.16, -0.05, "#c49a6a", 0, 0, 0);
+      PE.propKit.addCBox(clb, 2.32, 0.46, 0.1, 0.03, 0, 1.22, 0.13, "#6b4632", 0, 0, 0);
+      PE.propKit.addLiner(clb, 2.2, 0.4, 0.08, 0, 1.22, 0.16, "+z", 0.025, "#2c2219", 0.01);
+      g.add(PE.propKit.batchToMesh(clb, PE.propKit.lambertMaterial(), "v55-clouds-stand"));
+    } else {
+      add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.15, 8), "#5c3a24", 0, 0.55, 0);
+      add(g, new THREE.BoxGeometry(2.3, 0.08, 0.36), "#c49a6a", 0, 1.15, 0);
+    }
     [[-0.78, "#f7fbff", 0.7], [0, "#f7fbff", 1], [0.78, "#9aa7b5", 1.15]].forEach(([x, color, s]) => {
       g.add(cloudPuff(color, x, 1.55, 0.12, s));
       g.add(cloudPuff(color, x + 0.18 * s, 1.72, 0.05, s * 0.75));
@@ -333,14 +361,25 @@
   }
   function buildCycle() {
     const g = new THREE.Group();
-    add(g, new THREE.BoxGeometry(1.5, 0.1, 0.7), "#c49a6a", 0, 0.2, 0);
-    const mound = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), snowMat());
+    if (PE.propKit && PE.propKit.createBatch) {
+      const cyb = PE.propKit.createBatch();
+      PE.propKit.addCBox(cyb, 1.6, 0.16, 0.78, 0.04, 0, 0.2, 0, "#c49a6a", 0, 0, 0);
+      [[-0.68, -0.28], [0.68, -0.28], [-0.68, 0.28], [0.68, 0.28]].forEach(([fx, fz]) => {
+        PE.propKit.addCBox(cyb, 0.14, 0.2, 0.14, 0.025, fx, 0.1, fz, "#6b4632", 0, 0, 0);
+      });
+      PE.propKit.addCBox(cyb, 1.44, 0.32, 0.08, 0.025, 0, 0.72, 0.22, "#6b4632", 0, 0, 0);
+      PE.propKit.addLiner(cyb, 1.38, 0.26, 0.06, 0, 0.72, 0.25, "+z", 0.02, "#2c2219", 0.01);
+      g.add(PE.propKit.batchToMesh(cyb, PE.propKit.lambertMaterial(), "v55-cycle-table"));
+    } else {
+      add(g, new THREE.BoxGeometry(1.5, 0.1, 0.7), "#c49a6a", 0, 0.2, 0);
+    }
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 7), snowMat());
     mound.scale.set(1.1, 0.7, 0.9);
     mound.position.set(-0.35, 0.48, 0);
     g.add(mound);
-    const icicle = add(g, new THREE.ConeGeometry(0.12, 0.58, 14), "#d7f4ff", 0.18, 0.55, 0.36);
+    const icicle = add(g, new THREE.ConeGeometry(0.12, 0.58, 8), "#d7f4ff", 0.18, 0.55, 0.36);
     icicle.rotation.x = Math.PI;
-    const drop = add(g, new THREE.SphereGeometry(0.075, 12, 10), "#2f9fd4", 0.18, 0.16, 0.4);
+    const drop = add(g, new THREE.SphereGeometry(0.075, 8, 6), "#2f9fd4", 0.18, 0.16, 0.4);
     drop.name = "v55-drip";
     const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.42, 22), new THREE.MeshBasicMaterial({ color: "#7ec8ea", side: THREE.DoubleSide }));
     puddle.rotation.x = -Math.PI / 2;
@@ -357,15 +396,27 @@
       ctx.fillText("Drip", w * 0.5, h * 0.5);
       ctx.fillText("Puddle", w * 0.78, h * 0.5);
     }, 900, 160);
-    g.add(face(words, 1.35, 0.24, 0, 0.72, 0.28));
+    g.add(face(words, 1.35, 0.24, 0, 0.72, 0.29));
     return g;
   }
   function buildChart() {
     const g = new THREE.Group();
-    add(g, new THREE.BoxGeometry(1.7, 1.35, 0.08), "#f7fbff", 0, 1.15, 0);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const chb = PE.propKit.createBatch();
+      PE.propKit.addCBox(chb, 1.84, 1.48, 0.12, 0.04, 0, 1.15, -0.02, "#8d5a34", 0, 0, 0);
+      PE.propKit.addCBox(chb, 1.94, 0.12, 0.2, 0.03, 0, 1.92, -0.02, "#f2f8ff", 0, 0, 0);
+      [-0.78, 0.78].forEach((lx) => {
+        PE.propKit.addCBox(chb, 0.16, 0.54, 0.16, 0.03, lx, 0.27, -0.02, "#6b4632", 0, 0, 0);
+      });
+      PE.propKit.addCBox(chb, 1.66, 1.3, 0.08, 0.02, 0, 1.15, 0.02, "#f7fbff", 0, 0, 0);
+      PE.propKit.addLiner(chb, 1.72, 1.36, 0.1, 0, 1.15, 0.02, "+z", 0.025, "#2c2219", 0.01);
+      g.add(PE.propKit.batchToMesh(chb, PE.propKit.lambertMaterial(), "v55-chart-easel"));
+    } else {
+      add(g, new THREE.BoxGeometry(1.7, 1.35, 0.08), "#f7fbff", 0, 1.15, 0);
+    }
     const bars = [["Mon", 2, -0.5, 0.46, "#7eb6f2"], ["Tue", 5, 0, 1.05, "#1d6ea8"], ["Wed", 3, 0.5, 0.66, "#9fd4f2"]];
     bars.forEach(([, , x, h, color]) => {
-      const bar = add(g, new THREE.CylinderGeometry(0.12, 0.12, h, 16), color, x, 0.55 + h / 2, 0.12);
+      const bar = add(g, new THREE.CylinderGeometry(0.12, 0.12, h, 8), color, x, 0.55 + h / 2, 0.12);
       bar.scale.z = 0.75;
     });
     const labels = canvasTex((ctx, w, h) => {
@@ -575,10 +626,21 @@
     });
     printMesh.name = "v55-prints";
     root.add(printMesh);
-    [-2.15, 2.15].forEach((x) => {
-      const post = add(root, new THREE.CylinderGeometry(0.1, 0.12, 1.5, 8), "#3d4e5c", x, 0.75, -44.2);
-      post.name = "v55-turn-post";
-    });
+    if (PE.propKit && PE.propKit.createBatch) {
+      const tpb = PE.propKit.createBatch();
+      [-2.15, 2.15].forEach((x) => {
+        PE.propKit.addCBox(tpb, 0.34, 0.24, 0.34, 0.05, x, 0.12, -44.2, "#d5e2ee", 0, 0, 0);
+        PE.propKit.addCBox(tpb, 0.22, 1.32, 0.22, 0.04, x, 0.84, -44.2, "#3d4e5c", 0, 0, 0);
+        PE.propKit.addCBox(tpb, 0.28, 0.12, 0.28, 0.03, x, 1.54, -44.2, "#f2f8ff", 0, 0, 0);
+        PE.propKit.addLiner(tpb, 0.24, 0.12, 0.24, x, 1.44, -44.2, "+y", 0.03, "#2c2219", 0.01);
+      });
+      root.add(PE.propKit.batchToMesh(tpb, PE.propKit.lambertMaterial(), "v55-turn-posts"));
+    } else {
+      [-2.15, 2.15].forEach((x) => {
+        const post = add(root, new THREE.CylinderGeometry(0.1, 0.12, 1.5, 8), "#3d4e5c", x, 0.75, -44.2);
+        post.name = "v55-turn-post";
+      });
+    }
     addHerds(root, dummy);
     const iceEdge = new THREE.Mesh(new THREE.CircleGeometry(6.4, 28), new THREE.MeshBasicMaterial({ color: "#8ea4b6" }));
     iceEdge.rotation.x = -Math.PI / 2;
@@ -935,8 +997,20 @@
   }
   function plaque(text) {
     const g = new THREE.Group();
-    add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.5, 6), "#6b4632", -0.7, 0.75, 0);
-    add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.5, 6), "#6b4632", 0.7, 0.75, 0);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const pb = PE.propKit.createBatch();
+      [-0.78, 0.78].forEach((px) => {
+        PE.propKit.addCBox(pb, 0.28, 0.2, 0.28, 0.05, px, 0.1, 0.11, "#d5e2ee", 0, 0, 0);
+        PE.propKit.addCBox(pb, 0.18, 1.66, 0.18, 0.04, px, 0.93, 0.11, "#6b4632", 0, 0, 0);
+      });
+      PE.propKit.addCBox(pb, 2.34, 1.18, 0.12, 0.03, 0, 1.55, 0.08, "#8d5a34", 0, 0, 0);
+      PE.propKit.addCBox(pb, 2.42, 0.12, 0.22, 0.03, 0, 2.18, 0.08, "#f2f8ff", 0, 0, 0);
+      PE.propKit.addLiner(pb, 2.26, 1.1, 0.08, 0, 1.55, 0.04, "-z", 0.025, "#2c2219", 0.01);
+      g.add(PE.propKit.batchToMesh(pb, PE.propKit.lambertMaterial(), "v55-plaque-frame"));
+    } else {
+      add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.5, 6), "#6b4632", -0.7, 0.75, 0);
+      add(g, new THREE.CylinderGeometry(0.08, 0.1, 1.5, 6), "#6b4632", 0.7, 0.75, 0);
+    }
     const board = signBoard(text);
     board.position.set(0, 1.55, 0);
     g.add(board);
@@ -1030,7 +1104,7 @@
         d.scale.set(1, 1, 1);
         d.updateMatrix();
         postInst.setMatrixAt(i, d.matrix);
-        d.position.set(x, 1.9, 2.4);
+        d.position.set(x, 1.9, 0.15);
         d.updateMatrix();
         lampInst.setMatrixAt(i, d.matrix);
       });
@@ -1302,8 +1376,21 @@
     board.position.y = 2.85;
     board.userData.tex = tex;
     const g = new THREE.Group();
-    add(g, new THREE.CylinderGeometry(0.1, 0.12, 2.8, 8), "#5c3a24", -1.5, 1.4, 0);
-    add(g, new THREE.CylinderGeometry(0.1, 0.12, 2.8, 8), "#5c3a24", 1.5, 1.4, 0);
+    if (PE.propKit && PE.propKit.createBatch) {
+      const gb = PE.propKit.createBatch();
+      [-1.76, 1.76].forEach((px) => {
+        PE.propKit.addCBox(gb, 0.44, 0.28, 0.44, 0.06, px, 0.14, 0, "#d5e2ee", 0, 0, 0);
+        PE.propKit.addCBox(gb, 0.22, 3.68, 0.22, 0.04, px, 1.96, 0, "#5c3a24", 0, 0, 0);
+        PE.propKit.addLiner(gb, 0.34, 0.12, 0.34, px, 0.28, 0, "+y", 0.03, "#2c2219", 0.01);
+      });
+      PE.propKit.addCBox(gb, 3.74, 0.16, 0.26, 0.03, 0, 1.96, 0, "#8d5a34", 0, 0, 0);
+      PE.propKit.addCBox(gb, 3.86, 0.22, 0.32, 0.04, 0, 3.78, 0, "#6b4632", 0, 0, 0);
+      PE.propKit.addCBox(gb, 3.96, 0.14, 0.38, 0.04, 0, 3.94, 0, "#f2f8ff", 0, 0, 0);
+      g.add(PE.propKit.batchToMesh(gb, PE.propKit.lambertMaterial(), "v55-gate-sign-frame"));
+    } else {
+      add(g, new THREE.CylinderGeometry(0.1, 0.12, 2.8, 8), "#5c3a24", -1.5, 1.4, 0);
+      add(g, new THREE.CylinderGeometry(0.1, 0.12, 2.8, 8), "#5c3a24", 1.5, 1.4, 0);
+    }
     g.add(board);
     return g;
   }
