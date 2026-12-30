@@ -167,6 +167,7 @@
         });
         m.dispose();
       });
+      if (o.isInstancedMesh && typeof o.dispose === "function") o.dispose();
     });
     if (root.parent) root.parent.remove(root);
   }
@@ -2094,7 +2095,7 @@
     map.addEventListener("click", (ev) => {
       const tab = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-tab");
       if (tab) paintMap(tab);
-      if (ev.target && ev.target.id === "v57-map-x") map.classList.remove("show");
+      if (ev.target && ev.target.id === "v57-map-x") { map.classList.remove("show"); clearMapInputs(); }
     });
     const fly = document.getElementById("v57-fly");
     if (fly) fly.addEventListener("pointerdown", (ev) => catchFly(ev.clientX, ev.clientY));
@@ -2296,9 +2297,14 @@
     body.appendChild(c);
     body.appendChild(compass);
   }
+  function clearMapInputs() {
+    if (window.PEInput && typeof window.PEInput.reset === "function") window.PEInput.reset("v57-map");
+    if (window.PEZoneKit && typeof window.PEZoneKit.clearKeys === "function") window.PEZoneKit.clearKeys();
+  }
   function openMap() {
     const map = document.getElementById("v57-map");
     if (!map) return;
+    clearMapInputs();
     map.classList.add("show");
     paintMap(mode === "blossomvale" ? "vale" : "home");
   }
@@ -2394,7 +2400,8 @@
     paused: () => {
       const lessonEl = document.getElementById("v57-lesson");
       const playEl = document.getElementById("v57-play");
-      return !!((lessonEl && lessonEl.classList.contains("show")) || (playEl && playEl.classList.contains("show")));
+      const mapEl = document.getElementById("v57-map");
+      return !!((lessonEl && lessonEl.classList.contains("show")) || (playEl && playEl.classList.contains("show")) || (mapEl && mapEl.classList.contains("show")));
     }
   };
 })();
