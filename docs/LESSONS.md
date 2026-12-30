@@ -459,3 +459,8 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - **Missing merge base must fail:** The duplication and live-path checks fell back to HEAD when origin/main was absent, so a committed navigator.webdriver gate and a committed 100% duplicate both passed. Resolve origin/main or main, and throw if neither exists.
 - **Freeze silent catches by occurrence:** A per-file count let a new empty catch replace a removed one in the same file and still pass at 66/66. Freeze each file and snippet, and fail when a snippet is new or appears more often.
 - **Mutation proofs fail on the first attempt:** Reintroduce the old bug, confirm the named check fails for that reason, then revert and confirm green. Include the JOH-137 window z, stable y and depthTest cases.
+
+## Princess Explorer JOH-143 Blossomvale gate flake (2026-12-29)
+- **Wait for arrival state, then assert strictly:** The fixed 2500 ms Blossomvale wait failed when SwiftShader took longer. In five local runs, arrival took 1529–5233 ms and two runs exceeded 2500 ms. Poll for the world swap within a bounded time and keep the full world, coin, scene and bloom assertion after the poll.
+- **Wire every new Node test into precheck:** tests/joh-143-blossomvale-wait.test.mjs passed on its own but was absent from NODE_TESTS.princess. Confirm the precheck output names every new test.
+- **Run every workflow that calls precheck:** Making a missing merge base fail in JOH-140 broke webgl-ci.yml, whose shallow checkout has no main ref. Check all workflows and give diff-based checks the full history and main branch.
