@@ -104,7 +104,9 @@
         }
         m.dispose();
       }
+      if (o.isInstancedMesh && typeof o.dispose === "function") o.dispose();
     });
+    if (root.parent) root.parent.remove(root);
   }
   function covePropMat() {
     const pk = PE.propKit;
@@ -983,7 +985,7 @@
       [[-0.72, -0.38], [0.72, -0.38], [-0.72, 0.38], [0.72, 0.38]].forEach(([lx, lz]) => {
         pk.addCBox(tb, 0.13, 0.62, 0.13, 0.022, lx, 0.39, lz, "#6b4632", 0, 0, 0);
       });
-      pk.addLiner(tb, 1.56, 0.06, 0.92, 0, 0.79, 0, "+y", 0.018, "#2c2219", 0.008);
+      pk.addLiner(tb, 1.56, 0.06, 0.92, 0, 0.774, 0, "+y", 0.018, "#2c2219", 0.008);
       table = pk.batchToMesh(tb, covePropMat(), "v56-table");
       table.position.set(0, 0.02, -0.6);
       room.add(table);
@@ -991,7 +993,7 @@
       table = add(room, new THREE.BoxGeometry(1.8, 0.7, 1.1), wood, 0, 0.45, -0.6);
       table.name = "v56-table";
     }
-    const cloth = add(room, new THREE.PlaneGeometry(1.5, 0.9), flat("#ffffff", mapTexture()), 0, 0.845, -0.6);
+    const cloth = add(room, new THREE.PlaneGeometry(1.5, 0.9), flat("#ffffff", mapTexture()), 0, 0.824, -0.6);
     cloth.rotation.x = -Math.PI / 2;
     const wallMap = add(room, new THREE.PlaneGeometry(3.2, 2.1), flat("#ffffff", chartTex()), 0, 2.05, -3.72);
     wallMap.name = "v56-wall-map";
