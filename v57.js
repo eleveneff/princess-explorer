@@ -518,6 +518,31 @@
       col(p[0], p[1], 0.85);
     });
     outdoor.add(treeMesh);
+    const stones = [];
+    function walk(ax, az, bx, bz) {
+      const d = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(2, Math.round(d / 1.15));
+      for (let i = 0; i <= n; i++) stones.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
+    }
+    walk(0, -30, -3, -10);
+    walk(-2.4, -12.8, 6.2, -9.2);
+    walk(-3, -10, 2, 7);
+    walk(2, 7, 14, -6);
+    walk(14, -6, 22, 14);
+    walk(2, 7, 10, 12);
+    walk(10, 12, 22, 14);
+    walk(-3, -10, -14, -8);
+    walk(-14, -8, -16, 10);
+    walk(-16, 10, 10, 12);
+    for (let i = stones.length - 1; i >= 0; i--) {
+      if (Math.hypot(stones[i][0] - POND.x, stones[i][1] - POND.z) < 5.4) stones.splice(i, 1);
+    }
+    function nearStone(x, z, pad) {
+      for (let i = 0; i < stones.length; i++) {
+        if (Math.hypot(x - stones[i][0], z - stones[i][1]) < pad) return true;
+      }
+      return false;
+    }
     const meadow = [];
     for (let i = 0; i < 42; i++) {
       const a = i * 2.35;
@@ -526,8 +551,18 @@
       const z = -8 + Math.sin(a) * rad * 0.65;
       if (Math.hypot(x, z + 30) < 5) continue;
       if (Math.hypot(x - POND.x, z - POND.z) < 6) continue;
+      if (nearStone(x, z, 0.85)) continue;
       meadow.push([x, z, ["#ff8eb4", "#ffe08a", "#ffffff", "#f7b7d4"][i % 4]]);
     }
+    // Foreground arrival flower clusters flanking the stepping stones (0 extra draw calls)
+    [
+      [1.8, -17.6], [2.4, -17.1], [2.9, -16.2], [3.6, -15.6],
+      [4.2, -14.8], [1.6, -13.8], [2.3, -13.4], [3.1, -12.9],
+      [-2.1, -17.2], [-2.7, -16.0], [-3.3, -15.1], [0.9, -11.9],
+      [4.9, -13.3], [5.5, -12.5]
+    ].forEach((p, i) => {
+      if (!nearStone(p[0], p[1], 0.8)) meadow.push([p[0], p[1], ["#ff8eb4", "#ffe08a", "#ffffff", "#f7b7d4"][i % 4]]);
+    });
     const meadowFlowers = new THREE.InstancedMesh(flowerGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, meadow.length));
     meadowFlowers.name = "v57-meadow-flowers";
     meadow.forEach((f, i) => {
@@ -596,6 +631,7 @@
         const z = center[1] + Math.sin(a) * rad;
         if (Math.hypot(x - POND.x, z - POND.z) < 5.6) continue;
         if (Math.hypot(x - BED.x, z - BED.z) < 3.4) continue;
+        if (nearStone(x, z, 0.85)) continue;
         wild.push([x, z]);
         if (k % 2 === 0) tufts.push([x + 0.28, z - 0.18, 0.85 + (k % 3) * 0.35]);
       }
@@ -607,8 +643,12 @@
       const x = Math.cos(a) * rad;
       const z = Math.sin(a) * rad * 0.86;
       if (Math.hypot(x - POND.x, z - POND.z) < 5.6) continue;
+      if (nearStone(x, z, 0.78)) continue;
       tufts.push([x, z, 0.7 + (i % 4) * 0.28]);
     }
+    [[2.1, -17.3, 0.8], [3.2, -15.8, 0.9], [4.0, -14.4, 0.75], [1.8, -13.6, 0.85], [-2.4, -16.8, 0.85], [-3.0, -15.4, 0.78], [5.1, -13.0, 0.9]].forEach((p) => {
+      if (!nearStone(p[0], p[1], 0.75)) tufts.push(p);
+    });
     [[-6, 2, 0.4], [11, -2, 1.2], [-14, 4, 0.2], [6, 14, 2.1], [18, 4, 0.8]].forEach((p) => logs.push(p));
     const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 0.62, 5), lambert("#3c8f46"), Math.max(1, tufts.length));
     grass.name = "v57-grass";
@@ -648,24 +688,7 @@
       logMesh.setMatrixAt(i, dummy.matrix);
     });
     outdoor.add(grass, wildMesh, bushMesh, logMesh);
-    const stones = [];
-    function walk(ax, az, bx, bz) {
-      const d = Math.hypot(bx - ax, bz - az);
-      const n = Math.max(2, Math.round(d / 1.15));
-      for (let i = 0; i <= n; i++) stones.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
-    }
-    walk(0, -30, -3, -10);
-    walk(-3, -10, 2, 7);
-    walk(2, 7, 14, -6);
-    walk(14, -6, 22, 14);
-    walk(2, 7, 10, 12);
-    walk(10, 12, 22, 14);
-    walk(-3, -10, -14, -8);
-    walk(-14, -8, -16, 10);
-    walk(-16, 10, 10, 12);
-    for (let i = stones.length - 1; i >= 0; i--) {
-      if (Math.hypot(stones[i][0] - POND.x, stones[i][1] - POND.z) < 5.4) stones.splice(i, 1);
-    }
+
     const border = [];
     for (let i = 0; i < 28; i++) {
       const a = (i / 28) * Math.PI * 2;
@@ -1189,7 +1212,7 @@
       v.pos = { x: 0, y: 0, z: -16 };
       if (PE.princess) {
         PE.princess.position.set(0, 0, -16);
-        PE.princess.rotation.y = 0;
+        PE.princess.rotation.y = 0.26;
         if (PE.princess.userData && PE.princess.userData.vel && typeof PE.princess.userData.vel.set === "function") {
           PE.princess.userData.vel.set(0, 0, 0);
         }
@@ -2035,8 +2058,9 @@
       "#v57-map .sheet{width:min(720px,92vw);height:min(560px,86vh);background:#f6e4c4;border:8px solid #8d5a34;border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;color:#3a2a22;font-family:Trebuchet MS,sans-serif}",
       "#v57-map header{display:flex;justify-content:space-between;align-items:center}",
       "#v57-map nav{display:flex;gap:8px;margin:8px 0}",
-      "#v57-map nav button,#v57-map .sky,#v57-lesson button,#v57-play button{border:3px solid #8d5a34;background:#fff8ec;border-radius:12px;padding:8px 12px;font-weight:700;min-height:48px;font-size:18px}",
-      "#v57-map .body{flex:1;overflow:auto;background:rgba(255,255,255,.35);border-radius:12px;padding:8px}",
+      "#v57-map nav button,#v57-map #v57-map-x,#v57-map .sky,#v57-lesson button,#v57-play button{border:3px solid #8d5a34;background:#fff8ec;border-radius:12px;padding:8px 12px;font-weight:700;min-height:48px;font-size:18px;cursor:pointer}",
+      "#v57-map nav button.on{background:#ffdce8}",
+      "#v57-map .body{flex:1;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,255,255,.35);border-radius:12px;padding:8px}",
       "#v57-lesson{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(720px,94vw);max-height:calc(100vh - 96px);overflow:auto;background:#fff;border:5px solid #e7a0b8;border-radius:16px;padding:12px 14px 16px;z-index:45;display:none;font:700 18px Trebuchet MS,sans-serif;color:#5a3040;box-sizing:border-box}",
       "#v57-lesson.show{display:block}",
       "#v57-lesson.side{left:16px;right:auto;bottom:16px;transform:none;width:min(440px,42vw);max-height:calc(100vh - 120px)}",
@@ -2125,28 +2149,84 @@
     }
     const c = document.createElement("canvas");
     c.width = 640; c.height = 420;
+    c.style.cssText = "width:100%;max-height:calc(100% - 44px);height:auto;display:block;object-fit:contain";
     const g = c.getContext("2d");
-    g.fillStyle = "#f3e2c2";
+    // Match Frostmere (v55.js) double parchment frame
+    g.fillStyle = "#e7c98a";
     g.fillRect(0, 0, 640, 420);
+    g.fillStyle = "#f4e2bc";
+    g.fillRect(16, 16, 608, 388);
     g.strokeStyle = "#8d5a34";
     g.lineWidth = 8;
     g.strokeRect(16, 16, 608, 388);
+    function drawYouPin(px, py) {
+      const clampedX = Math.max(46, Math.min(594, px));
+      const clampedY = Math.max(46, Math.min(370, py));
+      g.fillStyle = "#e23b3b";
+      g.beginPath();
+      g.moveTo(clampedX, clampedY - 14);
+      g.lineTo(clampedX + 8, clampedY + 8);
+      g.lineTo(clampedX - 8, clampedY + 8);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "#fff8ec";
+      g.lineWidth = 2;
+      g.stroke();
+      g.fillStyle = "#3a2a22";
+      g.font = "700 18px Trebuchet MS, sans-serif";
+      g.textAlign = "center";
+      g.fillText("You", clampedX, clampedY + 24);
+    }
     if (tab === "home") {
       g.fillStyle = "#8dce72";
       g.beginPath();
-      g.arc(320, 230, 150, 0, 7);
+      g.arc(320, 224, 148, 0, 7);
       g.fill();
+      g.strokeStyle = "#d9b77c";
+      g.lineWidth = 14;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(320, 232);
+      g.quadraticCurveTo(372, 168, 430, 120);
+      g.stroke();
+      g.strokeStyle = "#eed5a2";
+      g.lineWidth = 6;
+      g.stroke();
       g.fillStyle = "#f4a0b8";
       g.beginPath();
       g.arc(430, 120, 16, 0, 7);
       g.fill();
       g.fillStyle = "#3a2430";
-      g.font = "700 28px Trebuchet MS, sans-serif";
-      g.fillText("Blossom Arch", 360, 100);
-      g.fillText("Home meadow", 250, 240);
+      g.textAlign = "center";
+      g.font = "700 24px Trebuchet MS, sans-serif";
+      g.fillText("Blossom Arch", 430, 96);
+      g.fillText("Home meadow", 312, 260);
+      if (mode === "home" && PE.princess) {
+        drawYouPin(320 + PE.princess.position.x * 2.6, 224 + PE.princess.position.z * 2.2);
+      }
     } else {
       g.fillStyle = "#b7e39a";
-      g.fillRect(48, 48, 544, 324);
+      g.fillRect(42, 42, 556, 336);
+      // Painted garden paths matching Frostmere (v55.js) curved path language
+      function paintTrail(pts) {
+        g.beginPath();
+        pts.forEach((p, i) => { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); });
+        g.lineCap = "round";
+        g.lineJoin = "round";
+        g.strokeStyle = "#d9b77c";
+        g.lineWidth = 16;
+        g.stroke();
+        g.strokeStyle = "#eed5a2";
+        g.lineWidth = 8;
+        g.stroke();
+      }
+      paintTrail([[308, 76], [308, 130], [310, 195]]);
+      paintTrail([[308, 130], [372, 136], [420, 145]]);
+      paintTrail([[308, 130], [232, 168], [180, 225]]);
+      paintTrail([[310, 195], [388, 240], [470, 290]]);
+      paintTrail([[180, 225], [162, 272], [150, 315]]);
+      paintTrail([[310, 195], [310, 265], [150, 315]]);
+      paintTrail([[310, 265], [470, 290]]);
       g.fillStyle = "#d9f0ba";
       g.beginPath();
       g.arc(470, 290, 44, 0, 7);
@@ -2168,12 +2248,14 @@
       g.arc(310, 195, 22, 0, 7);
       g.fill();
       g.fillStyle = "#3a2430";
-      g.font = "700 22px Trebuchet MS, sans-serif";
-      g.fillText("Treehouse", 368, 102);
-      g.fillText("Pond", 152, 184);
-      g.fillText("Flower bed", 252, 164);
-      g.fillText("Orchard", 430, 348);
-      g.fillText("Burrow", 114, 352);
+      g.textAlign = "center";
+      g.font = "700 20px Trebuchet MS, sans-serif";
+      g.fillText("Arch", 308, 66);
+      g.fillText("Treehouse", 420, 98);
+      g.fillText("Pond", 180, 180);
+      g.fillText("Flower bed", 310, 162);
+      g.fillText("Orchard", 470, 352);
+      g.fillText("Burrow", 150, 354);
       const qPin = (bag() && bag().quest) || {};
       const pinOrder = QUEST_CHAIN.find((id) => !qPin[id]);
       const mapPins = { read: [420, 145], bees: [180, 225], cycle: [310, 195], orchard: [470, 290], chain: [310, 265], burrow: [150, 315] };
@@ -2189,7 +2271,15 @@
         g.arc(mx, my, 7, 0, 7);
         g.fill();
       }
-      if (stamp) g.fillText("Master Gardener", 64, 86);
+      if (mode === "blossomvale" && PE.princess) {
+        drawYouPin(310 + PE.princess.position.x * 7.8, 195 + PE.princess.position.z * 5.2);
+      }
+      if (stamp) {
+        g.textAlign = "left";
+        g.font = "800 20px Trebuchet MS, sans-serif";
+        g.fillStyle = "#5a3040";
+        g.fillText("Master Gardener", 56, 72);
+      }
     }
     const qMap = (bag() && bag().quest) || {};
     const nxtKey = QUEST_CHAIN.find((id) => !qMap[id]);
