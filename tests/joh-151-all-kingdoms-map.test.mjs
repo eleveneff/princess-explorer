@@ -80,14 +80,19 @@ assert.deepEqual(
   ["Home", "Frostmere", "Coral Cove", "Blossomvale", "Sunridge", "Kingdoms"]
 );
 
-// 4. Projection accuracy & bounds for all 5 kingdoms
+// 4. Projection accuracy & bounds for all 5 kingdoms.
+// Terrain plates are baked at 324×204 inner pixels; projection must keep that aspect
+// so drawImage cannot stretch the bitmap onto the 5:3 canvas.
+assert.equal(typeof maps.plateRect, "function", "maps.plateRect must expose the letterboxed terrain rect");
+const plate = maps.plateRect();
+assert.ok(Math.abs((plate.w / plate.h) - (324 / 204)) < 0.01, "plateRect must preserve baked 324×204 aspect");
 for (const id of ["home", "frostmere", "cove", "blossomvale", "sunridge"]) {
   const b = maps.LANDS[id];
   assert.ok(b, "LANDS missing " + id);
   const tl = maps.project(id, b.minX, b.minZ);
   const br = maps.project(id, b.maxX, b.maxZ);
-  assert.ok(Math.abs(tl[0] - maps.PAD) < 0.01 && Math.abs(tl[1] - maps.PAD) < 0.01, id + " top-left mismatch");
-  assert.ok(Math.abs(br[0] - (maps.CANVAS_W - maps.PAD)) < 0.01 && Math.abs(br[1] - (maps.CANVAS_H - maps.PAD)) < 0.01, id + " bottom-right mismatch");
+  assert.ok(Math.abs(tl[0] - plate.x) < 0.01 && Math.abs(tl[1] - plate.y) < 0.01, id + " top-left mismatch");
+  assert.ok(Math.abs(br[0] - (plate.x + plate.w)) < 0.01 && Math.abs(br[1] - (plate.y + plate.h)) < 0.01, id + " bottom-right mismatch");
 }
 
 // 5. Facing vector convention matches index.html atan2(dx, dz)
@@ -108,6 +113,11 @@ const coveData = maps.getSpots("cove");
 assert.equal(coveData.spots.find((s) => s.id === "chart").done, true);
 assert.equal(coveData.spots.find((s) => s.id === "measure").done, false);
 assert.equal(coveData.next.id, "measure");
+assert.ok(coveData.spots.find((s) => s.id === "compass"), "Coral Cove map must include the compass station");
+
+mockPE.v56.quest = () => ({ chart: 1, measure: 1, tide: 1, shell: 1, compass: 0 });
+const coveCompassNext = maps.getSpots("cove");
+assert.equal(coveCompassNext.next.id, "compass", "Cove heading must follow the live compass waypoint");
 
 const valeData = maps.getSpots("blossomvale");
 assert.equal(valeData.spots.find((s) => s.id === "read").done, true);
@@ -149,6 +159,9 @@ assert.equal(teleported, 0, "must never teleport");
 
 // 9. Source checks: shared CSS, reduced motion, no static "You" in v56, no hardcoded White Channel heading
 assert.match(kitSrc, /min-width:48px;min-height:48px/, "tap targets must be >= 48x48");
+assert.match(kitSrc, /console\.warn\(/, "bake() catch must warn instead of failing silently");
+assert.match(kitSrc, /\.pe-map-legend\{[^"]*font:700 14px/, "legend labels must be at least 14px");
+assert.match(kitSrc, /\.pe-map-compass\{[^"]*font:700 14px/, "footer heading must be at least 14px");
 assert.match(kitSrc, /prefers-reduced-motion:reduce/, "open animation must respect prefers-reduced-motion");
 assert.match(kitSrc, /pe-map-pop 165ms/, "open animation must be ~150-180ms");
 assert.doesNotMatch(kitSrc, /Heading: White Channel/, "must not hardcode White Channel footer");
@@ -159,5 +172,26 @@ assert.match(read("v57.js"), /PEZoneKit\.maps\.render/, "v57.js must delegate to
 assert.doesNotMatch(read("v56.js"), /fillText\("You", 455, 310\)/, "v56.js static You text must be removed");
 assert.match(read("fixes.js"), /sunridge:\s*\{/, "fixes.js LANDS must include sunridge");
 assert.match(read("sunridge.js"), /map:\s*function/, "sunridge.js must expose map()");
+
+// 10. You label is placed with the same collision avoidance as station labels
+const youLayout = maps.placeLabels(
+  [
+    { label: "Castle", px: 330, py: 210 },
+    { label: "Swan dock", px: 330, py: 248 },
+    { label: "You", px: 330, py: 248 }
+  ],
+  maps.CANVAS_W,
+  maps.CANVAS_H,
+  maps.PAD
+);
+for (let i = 0; i < youLayout.length; i++) {
+  for (let j = i + 1; j < youLayout.length; j++) {
+    const a = youLayout[i].rect;
+    const b = youLayout[j].rect;
+    const ox = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+    const oy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    assert.equal(ox * oy, 0, "You label must not overlap nearby station labels");
+  }
+}
 
 console.log("PASS joh-151-all-kingdoms-map (6 tabs, projection, facing, visited checkmarks, collision avoidance, preview-only, v54 lock)");

@@ -947,16 +947,26 @@
       return l ? l.tab : "home";
     }
 
-    function project(landId, wx, wz, width, height, pad) {
-      var b = LANDS[landId] || LANDS.home;
+    function plateRect(width, height, pad) {
       var w = width || CANVAS_W;
       var h = height || CANVAS_H;
       var p = pad == null ? PAD : pad;
       var iw = w - p * 2;
       var ih = h - p * 2;
+      var srcW = 324;
+      var srcH = 204;
+      var scale = Math.min(iw / srcW, ih / srcH);
+      var dw = srcW * scale;
+      var dh = srcH * scale;
+      return { x: p + (iw - dw) / 2, y: p + (ih - dh) / 2, w: dw, h: dh };
+    }
+
+    function project(landId, wx, wz, width, height, pad) {
+      var b = LANDS[landId] || LANDS.home;
+      var plate = plateRect(width, height, pad);
       var nx = (wx - b.minX) / (b.maxX - b.minX);
       var nz = (wz - b.minZ) / (b.maxZ - b.minZ);
-      return [p + nx * iw, p + nz * ih];
+      return [plate.x + nx * plate.w, plate.y + nz * plate.h];
     }
 
     function facingVector(rotY) {
@@ -1069,11 +1079,11 @@
         "#v55-map nav button.on,#v56-map nav button.on,#v57-map nav button.on{background:#ffdce8;border-color:#c2557d;color:#5a243a}",
         "#v55-map .body,#v56-map .body,#v57-map .body{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.32);border-radius:12px;padding:6px;box-sizing:border-box}",
         ".pe-map-stage{width:100%;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}",
-        ".pe-map-canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:660/396;border-radius:10px;cursor:pointer;touch-action:none}",
+        ".pe-map-canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:660/396;object-fit:contain;border-radius:10px;cursor:pointer;touch-action:none}",
         ".pe-map-foot{width:100%;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;flex:0 0 auto;padding-top:2px;box-sizing:border-box}",
-        ".pe-map-compass{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:5px 11px;border-radius:999px;background:#fff8ec;border:2px solid #8d5a34;font:700 13px/1.15 Trebuchet MS,sans-serif;color:#3a2a22;box-sizing:border-box}",
-        ".pe-map-hint{margin:0;font:700 13px/1.2 Trebuchet MS,sans-serif;color:#5c422c}",
-        ".pe-map-legend{width:100%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;font:700 12px/1.2 Trebuchet MS,sans-serif;color:#4a3322;flex:0 0 auto}",
+        ".pe-map-compass{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:5px 11px;border-radius:999px;background:#fff8ec;border:2px solid #8d5a34;font:700 14px/1.15 Trebuchet MS,sans-serif;color:#3a2a22;box-sizing:border-box}",
+        ".pe-map-hint{margin:0;font:700 14px/1.2 Trebuchet MS,sans-serif;color:#5c422c}",
+        ".pe-map-legend{width:100%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;font:700 14px/1.2 Trebuchet MS,sans-serif;color:#4a3322;flex:0 0 auto}",
         ".pe-map-leg{display:inline-flex;align-items:center;gap:4px}",
         ".pe-kings-grid{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px;padding:6px;box-sizing:border-box;overflow:hidden}",
         ".pe-king-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:4px;min-height:92px;padding:12px;border:3px solid #8d5a34;border-radius:14px;background:#fff8ec;color:#3a2a22;font:700 14px/1.2 Trebuchet MS,sans-serif;text-align:left;cursor:pointer;box-sizing:border-box}",
@@ -1198,6 +1208,7 @@
           { id: "measure", label: "Lookout", x: 6.2, z: 31.2, kind: "station", done: !!cq.measure, next: cNext === "measure" },
           { id: "tide", label: "Tide pools", x: 12, z: 10, kind: "station", done: !!cq.tide, next: cNext === "tide" },
           { id: "shell", label: "Shell garden", x: -10, z: 4, kind: "station", done: !!cq.shell, next: cNext === "shell" },
+          { id: "compass", label: "Compass rose", x: 2.3, z: 1.5, kind: "station", done: !!cq.compass, next: cNext === "compass" },
           { id: "shrine", label: "Shell shrine", x: 8, z: 2, kind: "landmark", done: !!cq.shrine, next: cNext === "shrine" }
         ];
         nextObj = spots.find(function (s) { return s.next; }) || null;
@@ -1361,8 +1372,9 @@
 
     function drawFallbackTerrain(g, landId) {
       var land = LANDS[landId] || LANDS.home;
+      var plate = plateRect();
       g.fillStyle = land.ground;
-      g.fillRect(PAD, PAD, INNER_W, INNER_H);
+      g.fillRect(plate.x, plate.y, plate.w, plate.h);
       g.strokeStyle = land.accent;
       g.lineWidth = 12;
       g.lineCap = "round";
@@ -1427,7 +1439,7 @@
       var vec = facingVector(rotY);
       var angle = Math.atan2(vec[1], vec[0]);
       g.save();
-      g.translate(Math.max(PAD + 14, Math.min(CANVAS_W - PAD - 14, px)), Math.max(PAD + 14, Math.min(CANVAS_H - PAD - 14, py)));
+      g.translate(px, py);
       // Facing arrow pointing in world direction (sin(rotY), cos(rotY))
       g.save();
       g.rotate(angle);
@@ -1450,7 +1462,6 @@
       g.arc(0, 0, 5.5, 0, Math.PI * 2);
       g.fill();
       g.stroke();
-      drawHaloText(g, "You", 0, 22, "center", 14);
       g.restore();
     }
 
@@ -1504,9 +1515,9 @@
       var tab = normalizeTab(opts.tab || tabForLand(detectActiveZone()));
       ensureTabs(mapEl, tab);
       var titleEl = mapEl.querySelector("header h2");
-      body.innerHTML = "";
 
       if (tab === "kings") {
+        body.innerHTML = "";
         if (titleEl) titleEl.textContent = "Kingdoms";
         renderKingdoms(body, opts);
         return { tab: "kings", land: null, pinVisible: false };
@@ -1516,18 +1527,33 @@
       var land = LANDS[landId];
       if (titleEl) titleEl.textContent = land.label + " map";
 
-      var stage = document.createElement("div");
-      stage.className = "pe-map-stage";
-      var canvas = document.createElement("canvas");
-      canvas.className = "pe-map-canvas";
+      var stage = body.querySelector(".pe-map-stage");
+      var canvas = body.querySelector("canvas.pe-map-canvas");
+      if (!stage || !canvas) {
+        body.innerHTML = "";
+        stage = document.createElement("div");
+        stage.className = "pe-map-stage";
+        canvas = document.createElement("canvas");
+        canvas.className = "pe-map-canvas";
+        stage.appendChild(canvas);
+        body.appendChild(stage);
+      } else {
+        Array.prototype.slice.call(body.children).forEach(function (child) {
+          if (child !== stage) body.removeChild(child);
+        });
+      }
       canvas.setAttribute("data-land", landId);
       var dpr = Math.min(2, Math.max(1, (typeof window !== "undefined" && window.devicePixelRatio) || 1));
-      canvas.width = Math.round(CANVAS_W * dpr);
-      canvas.height = Math.round(CANVAS_H * dpr);
-      canvas.style.width = "100%";
+      var needW = Math.round(CANVAS_W * dpr);
+      var needH = Math.round(CANVAS_H * dpr);
+      if (canvas.width !== needW || canvas.height !== needH) {
+        canvas.width = needW;
+        canvas.height = needH;
+      }
+      canvas.style.width = "auto";
       canvas.style.height = "auto";
-      stage.appendChild(canvas);
-      body.appendChild(stage);
+      canvas.style.maxWidth = "100%";
+      canvas.style.maxHeight = "100%";
 
       var g = canvas.getContext("2d");
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1542,10 +1568,14 @@
       var api = PE();
       var baked = null;
       if (landId !== "sunridge" && api && api.maps && typeof api.maps.bake === "function") {
-        try { baked = api.maps.bake(landId, true); } catch (_) { baked = null; }
+        try { baked = api.maps.bake(landId, true); } catch (err) {
+          baked = null;
+          if (typeof console !== "undefined" && console.warn) console.warn("[PEZoneKit.maps] terrain bake failed", landId, err);
+        }
       }
+      var plate = plateRect();
       if (baked && baked.width > 36 && baked.height > 36) {
-        g.drawImage(baked, 18, 18, baked.width - 36, baked.height - 36, PAD, PAD, INNER_W, INNER_H);
+        g.drawImage(baked, 18, 18, baked.width - 36, baked.height - 36, plate.x, plate.y, plate.w, plate.h);
       } else {
         drawFallbackTerrain(g, landId);
       }
@@ -1553,7 +1583,7 @@
       // Crisp inner frame
       g.strokeStyle = "#8d5a34";
       g.lineWidth = 4;
-      g.strokeRect(PAD, PAD, INNER_W, INNER_H);
+      g.strokeRect(plate.x, plate.y, plate.w, plate.h);
 
       // Compass rose (top-right inside inner frame)
       g.save();
@@ -1573,7 +1603,7 @@
       g.closePath();
       g.fill();
       g.fillStyle = "#3a2a22";
-      g.font = "800 10px Trebuchet MS, sans-serif";
+      g.font = "800 14px Trebuchet MS, sans-serif";
       g.textAlign = "center";
       g.fillText("N", 0, 11);
       g.restore();
@@ -1603,13 +1633,6 @@
         }
       });
 
-      // Place haloed labels with collision avoidance (moves labels, never pins)
-      var layout = placeLabels(spots, CANVAS_W, CANVAS_H, PAD);
-      layout.forEach(function (entry) {
-        var sz = (entry.item.kind === "gate" || entry.item.kind === "castle" || entry.item.next) ? 15 : 14;
-        drawHaloText(g, entry.item.label, entry.x, entry.y, entry.align, sz);
-      });
-
       // Draw accurate red "You" pin + facing arrow + orange dog dot ONLY when viewing current kingdom
       var curZone = detectActiveZone();
       var here = curZone === landId;
@@ -1618,7 +1641,19 @@
       if (here && api && api.princess) {
         var pos = api.princess.position;
         var pp = project(landId, pos.x, pos.z);
-        var rotY = (api.princess.rotation && api.princess.rotation.y) || 0;
+        spots.push({ id: "you", label: "You", kind: "you", px: pp[0], py: pp[1] });
+        pinPos = { x: pp[0], y: pp[1], rotY: (api.princess.rotation && api.princess.rotation.y) || 0 };
+      }
+
+      // Place haloed labels with collision avoidance (moves labels, never pins)
+      var layout = placeLabels(spots, CANVAS_W, CANVAS_H, PAD);
+      layout.forEach(function (entry) {
+        var sz = (entry.item.kind === "gate" || entry.item.kind === "castle" || entry.item.next) ? 15 : 14;
+        drawHaloText(g, entry.item.label, entry.x, entry.y, entry.align, sz);
+      });
+
+      if (here && api && api.princess && pinPos) {
+        var rotY = pinPos.rotY;
         var dog = api.scene && api.scene.getObjectByName ? api.scene.getObjectByName("v34-biscuit") : null;
         if (dog && typeof dog.getWorldPosition === "function" && api.gfx43 && api.gfx43.THREE) {
           var wv = new api.gfx43.THREE.Vector3();
@@ -1633,11 +1668,10 @@
           g.fill();
           g.stroke();
         }
-        drawYouPin(g, pp[0], pp[1], rotY);
-        canvas.setAttribute("data-pin-x", pp[0].toFixed(1));
-        canvas.setAttribute("data-pin-y", pp[1].toFixed(1));
+        drawYouPin(g, pinPos.x, pinPos.y, rotY);
+        canvas.setAttribute("data-pin-x", pinPos.x.toFixed(1));
+        canvas.setAttribute("data-pin-y", pinPos.y.toFixed(1));
         canvas.setAttribute("data-pin-rot", (+rotY).toFixed(3));
-        pinPos = { x: pp[0], y: pp[1], rotY: +rotY };
       }
 
       // Legend strip
@@ -1692,6 +1726,7 @@
       normalizeTab: normalizeTab,
       landForTab: landForTab,
       tabForLand: tabForLand,
+      plateRect: plateRect,
       project: project,
       facingVector: facingVector,
       placeLabels: placeLabels,
