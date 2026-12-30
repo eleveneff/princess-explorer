@@ -274,7 +274,7 @@
       ctx.font = "700 64px Trebuchet MS, sans-serif";
       ctx.fillText("°F", 300, 78);
     }, 512, 1280);
-    g.add(face(scale, 0.72, 1.9, 0.28, 1.55, 0.22));
+    g.add(face(scale, 0.56, 1.9, 0.20, 1.55, 0.22));
     return g;
   }
   function buildDepthPole() {
