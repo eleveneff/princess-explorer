@@ -48,5 +48,8 @@
     "tests/v54.mjs",
     "tests/v55.mjs",
     "tests/v56.mjs"
-  ]
+  ],
+  "offscreenCopy": {
+    "legacyBaseline": []
+  }
 }

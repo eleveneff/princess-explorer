@@ -143,7 +143,7 @@
         }
         if (!(m.userData && m.userData.shared) && typeof m.dispose === "function") m.dispose();
       }
-      if (o.isInstancedMesh && typeof o.dispose === "function") o.dispose();
+      if (o.isInstancedMesh && !(o.userData && o.userData.shared) && typeof o.dispose === "function") o.dispose();
     });
   }
 
