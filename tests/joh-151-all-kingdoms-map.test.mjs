@@ -194,4 +194,27 @@ for (let i = 0; i < youLayout.length; i++) {
   }
 }
 
+// 11. Home learning stations come from the live zones and existing badges
+mockPE.zones = {
+  fencing: { spot: { x: -20.35, z: -11.75 } },
+  tennis: { spot: { x: 0, z: -23.5 } },
+  dojo: { spot: { x: 20.35, z: -11.75 } },
+  garden: { spot: { x: 20.35, z: 11.75 } },
+  art: { spot: { x: 0, z: 23.5 } },
+  meadow: { spot: { x: -20.35, z: 11.75 } }
+};
+mockPE.state = () => ({ badges: { fencing: true } });
+const homeStations = maps.getSpots("home").spots.filter((s) => s.kind === "station");
+assert.equal(homeStations.length, 6);
+for (const [id, zone] of Object.entries(mockPE.zones)) {
+  const station = homeStations.find((s) => s.id === "home-" + id);
+  assert.ok(station, "Home map must include " + id);
+  assert.equal(station.x, zone.spot.x);
+  assert.equal(station.z, zone.spot.z);
+  assert.equal(station.done, id === "fencing");
+}
+delete mockPE.zones;
+delete mockPE.state;
+assert.equal(maps.getSpots("home").spots.length, 6, "Home landmarks remain when zone data is unavailable");
+
 console.log("PASS joh-151-all-kingdoms-map (6 tabs, projection, facing, visited checkmarks, collision avoidance, preview-only, v54 lock)");

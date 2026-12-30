@@ -1173,6 +1173,13 @@
           { id: "sun-gate", label: "Sunridge Gate", x: 34, z: 18, kind: "gate" },
           { id: "vale-gate", label: "Blossom Arch", x: 30, z: -20, kind: "gate" }
         ];
+        var homeSave = api && typeof api.state === "function" ? (api.state() || {}) : {};
+        var homeBadges = homeSave.badges || {};
+        [["fencing", "Fencing"], ["tennis", "Tennis"], ["dojo", "Dojo"], ["garden", "Garden"], ["art", "Art Studio"], ["meadow", "Meadow"]].forEach(function (entry) {
+          var zone = api && api.zones && api.zones[entry[0]];
+          if (!zone || !zone.spot || !isFinite(zone.spot.x) || !isFinite(zone.spot.z)) return;
+          spots.push({ id: "home-" + entry[0], label: entry[1], x: zone.spot.x, z: zone.spot.z, kind: "station", done: !!homeBadges[entry[0]] });
+        });
         return { spots: spots, next: null };
       }
 

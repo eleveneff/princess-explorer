@@ -1762,9 +1762,17 @@
       g.beginPath();
       g.arc(yp[0], yp[1], 7, 0, 7);
       g.fill();
+      const facing = (PE.princess.rotation && +PE.princess.rotation.y) || 0;
+      const fx = Math.sin(facing), fz = Math.cos(facing);
+      g.beginPath();
+      g.moveTo(yp[0] + fx * 18, yp[1] + fz * 18);
+      g.lineTo(yp[0] + fx * 7 - fz * 6, yp[1] + fz * 7 + fx * 6);
+      g.lineTo(yp[0] + fx * 7 + fz * 6, yp[1] + fz * 7 - fx * 6);
+      g.closePath();
+      g.fill();
       g.fillStyle = "#14344a";
       g.font = "700 16px Trebuchet MS, sans-serif";
-      g.fillText("You", yp[0] + 10, yp[1] + 5);
+      g.fillText("You", yp[0] + 20, yp[1] + 5);
     }
     g.save();
     g.translate(820, 430);
