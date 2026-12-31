@@ -528,7 +528,7 @@
       "#v64-hud.show{display:flex}",
       "#v64-hud .pill{pointer-events:none;background:rgba(18,8,42,.78);color:#f4fbff;border:2px solid #3cf6ff;border-radius:16px;padding:8px 14px;margin:0 6px;font-weight:800;min-height:48px;display:flex;align-items:center}",
       "#v64-q{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:37;display:none;max-width:min(720px,92vw);background:rgba(18,8,42,.86);color:#fff;border:3px solid #ff86e0;border-radius:16px;padding:10px 16px;font:800 18px/1.3 Trebuchet MS,sans-serif;text-align:center}",
-      "body.v64-riding #joy,body.v64-riding #act,body.v64-riding #v55-quest,body.v64-riding #hud,body.v64-riding #badges,body.v64-riding #hint,body.v64-riding #prompt{display:none!important}",
+      "body.v64-riding #joy,body.v64-riding #act,body.v64-riding #v55-quest,body.v64-riding #hud,body.v64-riding #badges,body.v64-riding #hint,body.v64-riding #prompt,body.v64-riding #v55-note{display:none!important}",
       "#v64-q.show{display:block}",
       "#v64-lanes{display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap}",
       "#v64-lanes button,#v64-lanes span{background:rgba(60,246,255,.16);color:#f4fbff;border:2px solid #3cf6ff;border-radius:12px;padding:6px 10px;min-width:28%;font:800 15px Trebuchet MS,sans-serif;pointer-events:none}",
@@ -622,7 +622,7 @@
   }
 
   function hideWalkUi(on) {
-    ["joy", "act", "v55-quest", "hud", "badges", "hint", "prompt"].forEach((id) => {
+    ["joy", "act", "v55-quest", "hud", "badges", "hint", "prompt", "v55-note"].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
       if (on) {
@@ -685,6 +685,13 @@
   }
 
   function disposeRide() {
+    // neon-fx owns InstancedMeshes (edges, coin glow, sparks, streaks) and its dispose()
+    // frees geometry but not the instanceMatrix/instanceColor buffers. Release those first.
+    if (rideScene) {
+      rideScene.traverse((o) => {
+        if (o.isInstancedMesh && typeof o.dispose === "function" && !(o.userData && o.userData.shared)) o.dispose();
+      });
+    }
     if (fx) {
       fx.dispose();
       fx = null;
@@ -1062,7 +1069,7 @@
     }
     const line = document.getElementById("v64-card-line");
     if (line) {
-      line.textContent = "You collected " + pose.coins + " sparkle coins and answered " + pose.gates + " gates. +" + lastAward + " coins.";
+      line.textContent = "You collected " + pose.coins + (pose.coins === 1 ? " sparkle coin" : " sparkle coins") + " and answered " + pose.gates + (pose.gates === 1 ? " gate" : " gates") + ". +" + lastAward + (lastAward === 1 ? " coin." : " coins.");
     }
     document.getElementById("v64-card").classList.add("show");
     if (fx) fx.burst(pose.x, pose.y + 1.2, pose.z, "boost");

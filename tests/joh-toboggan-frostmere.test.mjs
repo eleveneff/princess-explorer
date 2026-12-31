@@ -111,7 +111,9 @@ assert.ok(math.laneX(0, -1) > math.laneX(0, 0), "Left lane (-1) must be +X when 
 assert.ok(math.laneX(0, 1) < math.laneX(0, 0), "Right lane (+1) must be -X when camera faces +Z");
 assert.ok(ride.includes("const rx = -ffz, rz = ffx;"), "framingSample must use rx = -ffz");
 assert.ok(ride.includes("pose.x -= steer * 7.4 * dt;"), "steering must map Right to -X");
-assert.ok(ride.includes('["joy", "act", "v55-quest", "hud", "badges", "hint", "prompt"]'), "hideWalkUi must hide white leftover walk cards");
+assert.ok(ride.includes('["joy", "act", "v55-quest", "hud", "badges", "hint", "prompt", "v55-note"]'), "hideWalkUi must hide white leftover walk cards, including the v55-note unlock card");
+assert.ok(ride.includes("body.v64-riding #v55-note{display:none!important}"), "ride CSS must hide the v55-note unlock card");
+assert.ok(ride.includes("o.isInstancedMesh && typeof o.dispose === " + JSON.stringify("function") + " && !(o.userData && o.userData.shared)"), "disposeRide must release neon-fx InstancedMesh instance buffers");
 assert.ok(!ride.includes("lanes.innerHTML"), "must not rewrite lanes.innerHTML every frame");
 assert.ok(ride.includes("setPointerCapture"), "touch steer must capture pointer on pointerdown");
 assert.ok(!ride.includes("quiet: false"), "must respect Reduce Motion instead of hardcoding quiet: false");
