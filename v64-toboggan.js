@@ -528,7 +528,7 @@
       "#v64-hud.show{display:flex}",
       "#v64-hud .pill{pointer-events:none;background:rgba(18,8,42,.78);color:#f4fbff;border:2px solid #3cf6ff;border-radius:16px;padding:8px 14px;margin:0 6px;font-weight:800;min-height:48px;display:flex;align-items:center}",
       "#v64-q{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:37;display:none;max-width:min(720px,92vw);background:rgba(18,8,42,.86);color:#fff;border:3px solid #ff86e0;border-radius:16px;padding:10px 16px;font:800 18px/1.3 Trebuchet MS,sans-serif;text-align:center}",
-      "body.v64-riding #joy,body.v64-riding #act,body.v64-riding #v55-quest,body.v64-riding #hud,body.v64-riding #badges,body.v64-riding #hint,body.v64-riding #prompt,body.v64-riding #v55-note{display:none!important}",
+      "body.v64-riding #joy,body.v64-riding #act,body.v64-riding #v55-quest,body.v64-riding #hud,body.v64-riding #badges,body.v64-riding #hint,body.v64-riding #prompt,body.v64-riding #v55-note,body.v64-riding #gear,body.v64-riding #zoom,body.v64-riding #touch-toggle,body.v64-riding #shop-btn,body.v64-riding #v4-btn,body.v64-riding #pe-postcards-btn,body.v64-riding #pe-sky-btn{display:none!important}",
       "#v64-q.show{display:block}",
       "#v64-lanes{display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap}",
       "#v64-lanes button,#v64-lanes span{background:rgba(60,246,255,.16);color:#f4fbff;border:2px solid #3cf6ff;border-radius:12px;padding:6px 10px;min-width:28%;font:800 15px Trebuchet MS,sans-serif;pointer-events:none}",
@@ -622,7 +622,7 @@
   }
 
   function hideWalkUi(on) {
-    ["joy", "act", "v55-quest", "hud", "badges", "hint", "prompt", "v55-note"].forEach((id) => {
+    ["joy", "act", "v55-quest", "hud", "badges", "hint", "prompt", "v55-note", "gear", "zoom", "touch-toggle", "shop-btn", "v4-btn", "pe-postcards-btn", "pe-sky-btn"].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
       if (on) {
@@ -795,10 +795,32 @@
     const starGeo = new THREE.BufferGeometry();
     const starPos = [];
     for (let i = 0; i < 180; i++) {
-      starPos.push((Math.sin(i * 12.1) * 80), 18 + (i % 17), (i * 7) % (LEN + 40) - 10);
+      // Keep stars in the sky ahead of the start camera. A nearby untextured point
+      // draws as a hard white square on the left of the chute.
+      starPos.push((Math.sin(i * 12.1) * 80), 26 + (i % 14), 16 + ((i * 11) % (LEN + 8)));
     }
     starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPos, 3));
-    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xf4fbff, size: 0.55, fog: false }));
+    const starCanvas = document.createElement("canvas");
+    starCanvas.width = 64;
+    starCanvas.height = 64;
+    const starCtx = starCanvas.getContext("2d");
+    const starGrad = starCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    starGrad.addColorStop(0, "rgba(255,255,255,1)");
+    starGrad.addColorStop(0.42, "rgba(220,245,255,0.9)");
+    starGrad.addColorStop(1, "rgba(220,245,255,0)");
+    starCtx.fillStyle = starGrad;
+    starCtx.fillRect(0, 0, 64, 64);
+    const starMap = trackTex(new THREE.CanvasTexture(starCanvas));
+    if (THREE.SRGBColorSpace) starMap.colorSpace = THREE.SRGBColorSpace;
+    starMap.needsUpdate = true;
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+      color: 0xf4fbff,
+      size: 0.72,
+      map: starMap,
+      transparent: true,
+      depthWrite: false,
+      fog: false
+    }));
     stars.name = "v64-stars";
     scene.add(stars);
     trackOwned(stars);
@@ -851,9 +873,8 @@
     scene.add(mesh);
     trackOwned(mesh);
     coinsMesh = mesh;
-    glow = themeFx.makeGlowField({ count: COIN_Z.length, color: 0xffd038, size: 1.15, name: "v64-coin-glow" });
-    coinState.forEach((c, i) => glow.set(i, laneX(c.z, c.lane), trackY(c.z) + 0.55, c.z, 1));
-    glow.flush();
+    // Gold coin meshes already read on the ice. Leave the square halo cards off.
+    glow = null;
   }
 
   function buildGates(scene) {
@@ -889,8 +910,8 @@
         );
         trackTex(tex);
         const board = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.85, 2.2),
-          new THREE.MeshLambertMaterial({ map: tex, emissive: 0x3cf6ff, emissiveIntensity: 0.24, side: THREE.DoubleSide })
+          new THREE.PlaneGeometry(3.22, 2.35),
+          new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
         );
         board.position.set(laneX(g.z, lane) - centerX(g.z), 1.65, 0);
         board.rotation.y = Math.PI;
@@ -949,8 +970,10 @@
     dummy.updateMatrix();
     coinsMesh.setMatrixAt(i, dummy.matrix);
     coinsMesh.instanceMatrix.needsUpdate = true;
-    glow.set(i, 0, -999, 0, 0.001);
-    glow.flush();
+    if (glow) {
+      glow.set(i, 0, -999, 0, 0.001);
+      glow.flush();
+    }
   }
 
   function updateRide(dt) {
