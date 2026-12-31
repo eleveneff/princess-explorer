@@ -79,7 +79,7 @@
   }
 
   function laneX(z, lane) {
-    return centerX(z) + lane * LANE_W;
+    return centerX(z) - lane * LANE_W;
   }
 
   function framingSample(view) {
@@ -98,12 +98,12 @@
       const fz = look.z - cam.z;
       const fl = Math.hypot(fx, fy, fz) || 1;
       const ffx = fx / fl, ffy = fy / fl, ffz = fz / fl;
-      const rx = ffz, rz = -ffx;
+      const rx = -ffz, rz = ffx;
       const rl = Math.hypot(rx, rz) || 1;
       const rrx = rx / rl, rrz = rz / rl;
-      const ux = ffy * rrz;
-      const uy = ffz * rrx - ffx * rrz;
-      const uz = -ffy * rrx;
+      const ux = -ffy * rrz;
+      const uy = ffx * rrz - ffz * rrx;
+      const uz = ffy * rrx;
       const cx = dx * rrx + dz * rrz;
       const cy = dx * ux + dy * uy + dz * uz;
       const cz = dx * ffx + dy * ffy + dz * ffz;
@@ -159,6 +159,9 @@
   let glow = null;
   let gateGroups = [];
   let owned = [];
+  let ownedTex = [];
+  let signOwned = [];
+  let signTex = [];
   let saved = null;
   let pose = { z: 4, lane: 0, x: 0, y: 0, yaw: 0, speed: 0, score: 0, coins: 0, gates: 0 };
   let keys = { left: false, right: false, fwd: false, back: false };
@@ -169,12 +172,24 @@
   let coinState = [];
   let signRoot = null;
   let hud = null;
+  let laneBtns = [];
+  let lastGateKey = null;
   let lastAward = 0;
   let camLag = { x: 0, y: 0, z: 0, yaw: 0 };
   let baseFov = 58;
 
   function isTouch() {
     return !!(document.body && document.body.classList.contains("touch"));
+  }
+  function isReducedMotion() {
+    try {
+      if (root.PECore && typeof root.PECore.reducedMotion === "function") return !!root.PECore.reducedMotion();
+      if (root.__videoPause || root.__reduceMotion || root.__peReducedMotion) return true;
+      if (root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    } catch (err) {
+      if (typeof console !== "undefined" && console.debug) console.debug("v64 reducedMotion check skipped:", err);
+    }
+    return false;
   }
   function frostWorld() {
     return PE.scene && PE.scene.getObjectByName("v55-world");
@@ -220,52 +235,112 @@
     if (pack === "cycle") return d.CYCLE || [];
     return d.READING || [];
   }
-  function pickQuestion(pack, i) {
+  function pickThreeChoices(q) {
+    const src = q || {};
+    const all = (src.choices || []).slice();
+    const ansIdx = src.answer == null ? 0 : Math.min(Math.max(0, src.answer), Math.max(0, all.length - 1));
+    const ans = all[ansIdx] != null ? String(all[ansIdx]) : "Frozen water";
+    const others = all.filter((_, idx) => idx !== ansIdx).map((c) => String(c));
+    others.sort((a, b) => Math.abs(a.length - ans.length) - Math.abs(b.length - ans.length));
+    const picked = [ans].concat(others.slice(0, 2));
+    while (picked.length < 3) picked.push("Look again");
+    return {
+      prompt: src.prompt || "",
+      choices: picked,
+      answer: 0,
+      teach: src.teach || ""
+    };
+  }
+  function alignLaneOrder(q, targetLane) {
+    if (targetLane == null || targetLane < 0 || targetLane > 2 || q.answerLane === targetLane) return q;
+    const lanes = q.lanes.slice();
+    const tmp = lanes[targetLane];
+    lanes[targetLane] = lanes[q.answerLane];
+    lanes[q.answerLane] = tmp;
+    return { prompt: q.prompt, lanes: lanes, answerLane: targetLane, teach: q.teach };
+  }
+  function pickQuestion(pack, i, targetLane) {
     const bank = questionBank(pack);
-    const q = bank[i % Math.max(1, bank.length)] || {
+    const fallback = {
       prompt: "Snow is frozen water. What is snow?",
-      choices: ["Frozen water", "Warm rain", "Dry sand", "Sea salt"],
+      choices: ["Frozen water", "Warm rain", "Dry sand"],
       answer: 0,
       teach: "Snow is water that froze in a cloud."
     };
-    return shuffleLanes(q);
+    const pool = bank.length ? bank : [fallback];
+    let chosen = null;
+    for (let k = 0; k < pool.length; k++) {
+      const cand = pickThreeChoices(pool[(i + k) % pool.length]);
+      if (similarLengths(cand.choices) && noPunctGiveaway(cand.choices)) {
+        chosen = cand;
+        break;
+      }
+    }
+    if (!chosen) chosen = pickThreeChoices(pool[i % pool.length]);
+    return alignLaneOrder(shuffleLanes(chosen), targetLane);
   }
 
   function trackOwned(obj) {
     if (obj) owned.push(obj);
     return obj;
   }
-  function makeCanvasSign(text, w, h, fg, bg) {
+  function trackTex(tex) {
+    if (tex) ownedTex.push(tex);
+    return tex;
+  }
+  function trackSignOwned(obj) {
+    if (obj) signOwned.push(obj);
+    return obj;
+  }
+  function trackSignTex(tex) {
+    if (tex) signTex.push(tex);
+    return tex;
+  }
+  function makeCanvasSign(text, w, h, fg, bg, opts) {
+    const o = opts || {};
     const c = document.createElement("canvas");
     c.width = Math.max(w, 512);
     c.height = Math.max(h, 256);
     const g = c.getContext("2d");
     g.fillStyle = bg;
     g.fillRect(0, 0, c.width, c.height);
-    g.strokeStyle = fg;
-    g.lineWidth = 10;
+    g.strokeStyle = o.borderColor || fg;
+    g.lineWidth = o.borderWidth || 12;
     g.strokeRect(8, 8, c.width - 16, c.height - 16);
+    let bodyCenterY = c.height / 2;
+    if (o.header) {
+      const barH = Math.round(c.height * 0.28);
+      g.fillStyle = o.headerBg || "#110a2d";
+      g.fillRect(14, 14, c.width - 28, barH);
+      g.fillStyle = o.headerColor || "#3cf6ff";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = "900 " + Math.round(barH * 0.68) + "px Trebuchet MS, sans-serif";
+      g.fillText(String(o.header), c.width / 2, 14 + barH / 2 + 2);
+      bodyCenterY = 14 + barH + (c.height - 28 - barH) / 2;
+    }
     g.fillStyle = fg;
     g.textAlign = "center";
     g.textBaseline = "middle";
     const raw = String(text);
     const words = raw.split(/\s+/);
+    const baseSize = o.fontSize || 38;
     const lines = [];
     let cur = "";
     words.forEach((word) => {
       const next = cur ? cur + " " + word : word;
-      g.font = "800 36px Trebuchet MS, sans-serif";
-      if (g.measureText(next).width > c.width - 36 && cur) {
+      g.font = "800 " + baseSize + "px Trebuchet MS, sans-serif";
+      if (g.measureText(next).width > c.width - 44 && cur) {
         lines.push(cur);
         cur = word;
       } else cur = next;
     });
     if (cur) lines.push(cur);
     const shown = lines.slice(0, 3);
-    const size = shown.length > 2 ? 30 : 36;
+    const size = shown.length > 2 ? Math.max(26, baseSize - 8) : baseSize;
     g.font = "800 " + size + "px Trebuchet MS, sans-serif";
     shown.forEach((line, i) => {
-      g.fillText(line, c.width / 2, c.height / 2 + (i - (shown.length - 1) / 2) * (size + 8));
+      g.fillText(line, c.width / 2, bodyCenterY + (i - (shown.length - 1) / 2) * (size + 8));
     });
     const tex = new THREE.CanvasTexture(c);
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
@@ -273,14 +348,132 @@
     return tex;
   }
 
+  function buildChamferedSled(opts) {
+    const o = opts || {};
+    const track = o.track || trackOwned;
+    const g = new THREE.Group();
+    g.name = o.name || "v64-sled";
+    const runnerGeo = new THREE.BoxGeometry(0.11, 0.1, 1.92);
+    const runnerMat = new THREE.MeshLambertMaterial({ color: 0x3cf6ff, emissive: 0x22c8e8, emissiveIntensity: 0.42 });
+    const leftRunner = new THREE.Mesh(runnerGeo, runnerMat);
+    leftRunner.position.set(-0.46, 0.08, 0.04);
+    const rightRunner = new THREE.Mesh(runnerGeo, runnerMat);
+    rightRunner.position.set(0.46, 0.08, 0.04);
+
+    let deckGeo = null;
+    if (THREE.Shape && THREE.ExtrudeGeometry) {
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.56, -0.82);
+      sh.lineTo(0.56, -0.82);
+      sh.lineTo(0.58, 0.62);
+      sh.lineTo(0.32, 0.98);
+      sh.lineTo(-0.32, 0.98);
+      sh.lineTo(-0.58, 0.62);
+      sh.closePath();
+      deckGeo = new THREE.ExtrudeGeometry(sh, {
+        depth: 0.14,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.04,
+        bevelSegments: 1
+      });
+      deckGeo.rotateX(Math.PI / 2);
+    } else {
+      deckGeo = new THREE.BoxGeometry(1.16, 0.18, 1.82);
+    }
+    const deckMat = new THREE.MeshLambertMaterial({ color: 0xf4e3cf, emissive: 0x7c4828, emissiveIntensity: 0.16 });
+    const deck = new THREE.Mesh(deckGeo, deckMat);
+    deck.position.set(0, 0.3, 0);
+
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0xff86e0, emissive: 0xe648b8, emissiveIntensity: 0.48 });
+    const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 1.48), trimMat);
+    trimL.position.set(-0.56, 0.3, -0.06);
+    const trimR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 1.48), trimMat);
+    trimR.position.set(0.56, 0.3, -0.06);
+
+    const backGeo = new THREE.BoxGeometry(0.96, 0.34, 0.16);
+    const back = new THREE.Mesh(backGeo, trimMat);
+    back.position.set(0, 0.46, -0.74);
+
+    const prowMat = new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0xf09c20, emissiveIntensity: 0.35 });
+    const prow = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.72, 6), prowMat);
+    prow.rotation.z = Math.PI / 2;
+    prow.position.set(0, 0.34, 0.94);
+
+    g.add(leftRunner, rightRunner, deck, trimL, trimR, back, prow);
+    [leftRunner, rightRunner, deck, trimL, trimR, back, prow].forEach(track);
+
+    if (o.withPrincess) {
+      const gownMat = new THREE.MeshLambertMaterial({ color: 0xff70b8, emissive: 0x8a2858, emissiveIntensity: 0.25 });
+      const skinMat = new THREE.MeshLambertMaterial({ color: 0xf7cfa8 });
+      const hairMat = new THREE.MeshLambertMaterial({ color: 0x6f4222 });
+      const goldMat = new THREE.MeshLambertMaterial({ color: 0xffd038, emissive: 0xb8860b, emissiveIntensity: 0.35 });
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 0.42, 8), gownMat);
+      skirt.position.set(0, 0.56, -0.08);
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.38, 8), gownMat);
+      torso.position.set(0, 0.88, -0.08);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), skinMat);
+      head.position.set(0, 1.24, -0.08);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.23, 8, 6), hairMat);
+      hair.position.set(0, 1.28, -0.14);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.14, 6), goldMat);
+      crown.position.set(0, 1.48, -0.08);
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 5, 10), runnerMat);
+      scarf.rotation.x = Math.PI / 2;
+      scarf.position.set(0, 1.04, -0.06);
+      g.add(skirt, torso, head, hair, crown, scarf);
+      [skirt, torso, head, hair, crown, scarf].forEach(track);
+    }
+    return g;
+  }
+
+  function disposeSign() {
+    const seenGeo = new Set();
+    const seenMat = new Set();
+    const seenTex = new Set();
+    const texSlots = ["map", "envMap", "alphaMap", "emissiveMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "lightMap"];
+    signTex.forEach((t) => {
+      if (t && !seenTex.has(t)) {
+        seenTex.add(t);
+        if (t.dispose) t.dispose();
+      }
+    });
+    signTex = [];
+    signOwned.forEach((o) => {
+      if (!o) return;
+      if (o.isInstancedMesh && typeof o.dispose === "function") o.dispose();
+      if (o.geometry && !seenGeo.has(o.geometry)) {
+        seenGeo.add(o.geometry);
+        if (o.geometry.dispose) o.geometry.dispose();
+      }
+      const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+      mats.forEach((m) => {
+        if (!m || seenMat.has(m)) return;
+        seenMat.add(m);
+        texSlots.forEach((slot) => {
+          const t = m[slot];
+          if (t && !seenTex.has(t)) {
+            seenTex.add(t);
+            if (t.dispose) t.dispose();
+          }
+        });
+        if (m.dispose) m.dispose();
+      });
+      if (o.parent) o.parent.remove(o);
+    });
+    signOwned = [];
+    if (signRoot && signRoot.parent) signRoot.parent.remove(signRoot);
+    signRoot = null;
+  }
+
   function ensureSign() {
     if (!inFrost()) {
-      if (signRoot && signRoot.parent) signRoot.parent.remove(signRoot);
+      if (signRoot) disposeSign();
       return;
     }
     const world = frostWorld() || PE.scene;
     if (signRoot && signRoot.parent === world) return;
-    if (signRoot && signRoot.parent) signRoot.parent.remove(signRoot);
+    if (signRoot) disposeSign();
     const THREE_ = THREE;
     const g = new THREE_.Group();
     g.name = "v64-sled-sign";
@@ -289,13 +482,16 @@
       new THREE_.MeshLambertMaterial({ color: 0x6b4632 })
     );
     post.position.y = 0.85;
-    const tex = makeCanvasSign("NEON\nSLED", 256, 160, "#f4fbff", "#1a1244");
+    trackSignOwned(post);
+    const tex = makeCanvasSign("NEON\nSLED", 256, 160, "#f4fbff", "#1a1244", { fontSize: 48, borderColor: "#3cf6ff" });
+    trackSignTex(tex);
     const board = new THREE_.Mesh(
       new THREE_.PlaneGeometry(1.7, 1.05),
       new THREE_.MeshLambertMaterial({ map: tex, emissive: 0x3cf6ff, emissiveIntensity: 0.35, side: THREE_.DoubleSide })
     );
     board.position.set(0, 2.45, 0.04);
     board.name = "v64-sled-board";
+    trackSignOwned(board);
     const glowCard = new THREE_.Mesh(
       new THREE_.PlaneGeometry(2.05, 1.28),
       NeonFx.createNeonFx ? new THREE_.MeshBasicMaterial({
@@ -311,12 +507,10 @@
     glowCard.position.set(0, 2.45, 0.02);
     glowCard.rotation.y = Math.PI;
     glowCard.name = "v64-sled-glow";
-    const sledProp = new THREE_.Mesh(
-      new THREE_.BoxGeometry(1.15, 0.22, 1.7),
-      new THREE_.MeshLambertMaterial({ color: 0xff86e0, emissive: 0xff3dce, emissiveIntensity: 0.45 })
-    );
-    sledProp.position.set(1.35, 0.22, 0.2);
-    sledProp.name = "v64-entry-sled";
+    trackSignOwned(glowCard);
+    const sledProp = buildChamferedSled({ name: "v64-entry-sled", withPrincess: false, track: trackSignOwned });
+    sledProp.position.set(1.35, 0.02, 0.2);
+    sledProp.scale.setScalar(0.92);
     g.add(post, board, glowCard, sledProp);
     const y = PE.v55 && PE.v55.height ? PE.v55.height(ENTRY.x, ENTRY.z) : 0;
     g.position.set(ENTRY.x + 2.1, y, ENTRY.z + 0.4);
@@ -334,10 +528,10 @@
       "#v64-hud.show{display:flex}",
       "#v64-hud .pill{pointer-events:none;background:rgba(18,8,42,.78);color:#f4fbff;border:2px solid #3cf6ff;border-radius:16px;padding:8px 14px;margin:0 6px;font-weight:800;min-height:48px;display:flex;align-items:center}",
       "#v64-q{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:37;display:none;max-width:min(720px,92vw);background:rgba(18,8,42,.86);color:#fff;border:3px solid #ff86e0;border-radius:16px;padding:10px 16px;font:800 18px/1.3 Trebuchet MS,sans-serif;text-align:center}",
-      "body.v64-riding #joy,body.v64-riding #act,body.v64-riding #v55-quest{display:none!important}",
+      "body.v64-riding #joy,body.v64-riding #act,body.v64-riding #v55-quest,body.v64-riding #hud,body.v64-riding #badges,body.v64-riding #hint,body.v64-riding #prompt{display:none!important}",
       "#v64-q.show{display:block}",
       "#v64-lanes{display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap}",
-      "#v64-lanes span{background:rgba(60,246,255,.16);border:2px solid #3cf6ff;border-radius:12px;padding:6px 10px;min-width:28%;font-size:15px}",
+      "#v64-lanes button,#v64-lanes span{background:rgba(60,246,255,.16);color:#f4fbff;border:2px solid #3cf6ff;border-radius:12px;padding:6px 10px;min-width:28%;font:800 15px Trebuchet MS,sans-serif;pointer-events:none}",
       "#v64-pad{position:fixed;left:0;right:0;bottom:18px;z-index:38;display:none;justify-content:space-between;padding:0 18px;pointer-events:none}",
       "#v64-pad.show{display:flex}",
       "#v64-pad button,#v64-exit,#v64-done{pointer-events:auto;min-width:64px;min-height:64px;border:0;border-radius:18px;font:900 22px Trebuchet MS,sans-serif;background:#f4fbff;color:#1a1244;box-shadow:0 5px 0 #3cf6ff}",
@@ -361,7 +555,20 @@
     document.body.appendChild(hud);
     const q = document.createElement("div");
     q.id = "v64-q";
-    q.innerHTML = '<div id="v64-q-text"></div><div id="v64-lanes"></div>';
+    const qt = document.createElement("div");
+    qt.id = "v64-q-text";
+    const lanesBox = document.createElement("div");
+    lanesBox.id = "v64-lanes";
+    laneBtns = [0, 1, 2].map((li) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.lane = String(li);
+      btn.disabled = true;
+      lanesBox.appendChild(btn);
+      return btn;
+    });
+    q.appendChild(qt);
+    q.appendChild(lanesBox);
     document.body.appendChild(q);
     const pad = document.createElement("div");
     pad.id = "v64-pad";
@@ -378,7 +585,17 @@
     document.body.appendChild(card);
     function hold(id, key) {
       const el = document.getElementById(id);
-      const on = (ev) => { ev.preventDefault(); keys[key] = true; };
+      const on = (ev) => {
+        ev.preventDefault();
+        if (el.setPointerCapture && ev.pointerId != null) {
+          try {
+            el.setPointerCapture(ev.pointerId);
+          } catch (err) {
+            if (typeof console !== "undefined" && console.debug) console.debug("v64 pointer capture skipped:", err);
+          }
+        }
+        keys[key] = true;
+      };
       const off = () => { keys[key] = false; };
       el.addEventListener("pointerdown", on);
       el.addEventListener("pointerup", off);
@@ -405,7 +622,7 @@
   }
 
   function hideWalkUi(on) {
-    ["joy", "act", "v55-quest"].forEach((id) => {
+    ["joy", "act", "v55-quest", "hud", "badges", "hint", "prompt"].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
       if (on) {
@@ -475,6 +692,14 @@
     const seenGeo = new Set();
     const seenMat = new Set();
     const seenTex = new Set();
+    const texSlots = ["map", "envMap", "alphaMap", "emissiveMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "lightMap"];
+    ownedTex.forEach((t) => {
+      if (t && !seenTex.has(t)) {
+        seenTex.add(t);
+        if (t.dispose) t.dispose();
+      }
+    });
+    ownedTex = [];
     function releaseObj(o) {
       if (!o) return;
       if (o.isInstancedMesh && typeof o.dispose === "function") o.dispose();
@@ -486,16 +711,20 @@
       mats.forEach((m) => {
         if (!m || seenMat.has(m)) return;
         seenMat.add(m);
-        if (m.map && !seenTex.has(m.map)) {
-          seenTex.add(m.map);
-          if (m.map.dispose) m.map.dispose();
-        }
+        texSlots.forEach((slot) => {
+          const t = m[slot];
+          if (t && !seenTex.has(t)) {
+            seenTex.add(t);
+            if (t.dispose) t.dispose();
+          }
+        });
         if (m.dispose) m.dispose();
       });
       if (o.parent) o.parent.remove(o);
     }
     owned.forEach(releaseObj);
     owned = [];
+    disposeSign();
     if (rideScene) {
       const leftovers = [];
       rideScene.traverse((o) => leftovers.push(o));
@@ -533,6 +762,7 @@
     geo.setIndex(idx);
     geo.computeVertexNormals();
     const map = NeonFx.makeNeonTrackTexture(THREE);
+    trackTex(map);
     const mat = themeFx.glossyFloorMaterial({
       map: map,
       color: 0x3a6ea8,
@@ -589,23 +819,9 @@
     scene.add(hemi, sun);
   }
 
-  function buildSled(scene, themeFx) {
-    const g = new THREE.Group();
-    g.name = "v64-sled";
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 0.28, 1.85),
-      themeFx.emissiveMaterial({ color: 0xff86e0, emissiveIntensity: 0.55 })
-    );
-    body.position.y = 0.28;
-    const nose = new THREE.Mesh(
-      new THREE.BoxGeometry(0.7, 0.18, 0.55),
-      themeFx.emissiveMaterial({ color: 0x3cf6ff, emissiveIntensity: 0.7 })
-    );
-    nose.position.set(0, 0.34, 1.05);
-    g.add(body, nose);
+  function buildSled(scene) {
+    const g = buildChamferedSled({ name: "v64-sled", withPrincess: true, track: trackOwned });
     scene.add(g);
-    trackOwned(body);
-    trackOwned(nose);
     sled = g;
     return g;
   }
@@ -626,6 +842,7 @@
     });
     mesh.instanceMatrix.needsUpdate = true;
     scene.add(mesh);
+    trackOwned(mesh);
     coinsMesh = mesh;
     glow = themeFx.makeGlowField({ count: COIN_Z.length, color: 0xffd038, size: 1.15, name: "v64-coin-glow" });
     coinState.forEach((c, i) => glow.set(i, laneX(c.z, c.lane), trackY(c.z) + 0.55, c.z, 1));
@@ -633,18 +850,42 @@
   }
 
   function buildGates(scene) {
+    const laneNames = ["LEFT", "MIDDLE", "RIGHT"];
+    const laneColors = ["#3cf6ff", "#ffd038", "#ff86e0"];
+    const laneOrder = [0, 1, 2];
+    for (let s = laneOrder.length - 1; s > 0; s--) {
+      const j = Math.floor(Math.random() * (s + 1));
+      const t = laneOrder[s];
+      laneOrder[s] = laneOrder[j];
+      laneOrder[j] = t;
+    }
     gateState = GATES.map((g, i) => {
-      const q = pickQuestion(g.pack, i);
+      const q = pickQuestion(g.pack, i, laneOrder[i % laneOrder.length]);
       const group = new THREE.Group();
       group.name = "v64-gate-" + i;
       group.position.set(0, trackY(g.z), g.z);
       [-1, 0, 1].forEach((lane, li) => {
-        const tex = makeCanvasSign(q.lanes[li], 256, 128, "#f4fbff", li === 1 ? "#12324a" : "#2a1848");
-        const board = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.7, 1.85),
-          new THREE.MeshLambertMaterial({ map: tex, emissive: 0x3cf6ff, emissiveIntensity: 0.28, side: THREE.DoubleSide })
+        const tex = makeCanvasSign(
+          q.lanes[li],
+          512,
+          256,
+          "#ffffff",
+          li === 1 ? "#122f4d" : "#251446",
+          {
+            header: laneNames[li],
+            headerColor: laneColors[li],
+            headerBg: "#0d0826",
+            borderColor: laneColors[li],
+            borderWidth: 12,
+            fontSize: 38
+          }
         );
-        board.position.set(laneX(g.z, lane) - centerX(g.z), 1.55, 0);
+        trackTex(tex);
+        const board = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.85, 2.2),
+          new THREE.MeshLambertMaterial({ map: tex, emissive: 0x3cf6ff, emissiveIntensity: 0.24, side: THREE.DoubleSide })
+        );
+        board.position.set(laneX(g.z, lane) - centerX(g.z), 1.65, 0);
         board.rotation.y = Math.PI;
         group.add(board);
         trackOwned(board);
@@ -676,20 +917,21 @@
     });
     fx.enter();
     buildTrack(rideScene, fx);
-    buildSled(rideScene, fx);
+    buildSled(rideScene);
     buildCoins(rideScene, fx);
     buildGates(rideScene);
     pose = { z: 4, lane: 0, x: 0, y: trackY(4) + 0.2, yaw: 0, speed: 8, score: 0, coins: 0, gates: 0 };
     camLag = { x: pose.x, y: pose.y + 3.15, z: pose.z - 7.4, yaw: 0 };
     finishOpen = false;
     teachUntil = 0;
+    lastGateKey = null;
     lastAward = 0;
   }
 
   function currentLane() {
     const rel = pose.x - centerX(pose.z);
-    if (rel < -LANE_W * 0.5) return -1;
-    if (rel > LANE_W * 0.5) return 1;
+    if (rel > LANE_W * 0.5) return -1;
+    if (rel < -LANE_W * 0.5) return 1;
     return 0;
   }
 
@@ -707,7 +949,7 @@
   function updateRide(dt) {
     if (!riding || finishOpen) return;
     const steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    pose.x += steer * 7.4 * dt;
+    pose.x -= steer * 7.4 * dt;
     const maxX = 5.1;
     const cx = centerX(pose.z);
     pose.x = Math.max(cx - maxX, Math.min(cx + maxX, pose.x));
@@ -721,7 +963,7 @@
     if (sled) {
       sled.position.set(pose.x, pose.y, pose.z);
       sled.rotation.y = pose.yaw;
-      sled.rotation.z = -steer * 0.12;
+      sled.rotation.z = steer * 0.12;
     }
     coinState.forEach((c, i) => {
       if (c.taken) return;
@@ -756,14 +998,19 @@
       }
     });
     if (qEl && showing && performance.now() > teachUntil) {
-      const qt = document.getElementById("v64-q-text");
-      const lanes = document.getElementById("v64-lanes");
-      if (qt) qt.textContent = showing.q.prompt;
-      if (lanes) {
-        lanes.innerHTML = showing.q.lanes.map((label, i) => "<span>" + (i === 0 ? "Left" : i === 1 ? "Middle" : "Right") + ": " + label + "</span>").join("");
+      const key = showing.z + ":" + showing.q.prompt;
+      if (lastGateKey !== key) {
+        lastGateKey = key;
+        const qt = document.getElementById("v64-q-text");
+        if (qt) qt.textContent = showing.q.prompt;
+        const names = ["Left", "Middle", "Right"];
+        laneBtns.forEach((btn, i) => {
+          btn.textContent = names[i] + ": " + (showing.q.lanes[i] || "");
+        });
       }
       qEl.classList.add("show");
     } else if (qEl && !showing && performance.now() > teachUntil) {
+      lastGateKey = null;
       qEl.classList.remove("show");
     }
     if (pose.z >= LEN) openFinish();
@@ -790,7 +1037,7 @@
         speed: pose.speed,
         speed01: pose.speed / CRUISE,
         time: performance.now() / 1000,
-        quiet: false
+        quiet: isReducedMotion()
       });
     }
     const mph = Math.round(pose.speed * 2.237);
@@ -859,10 +1106,14 @@
       if (riding && rideScene && rideCam) {
         document.body.classList.add("v64-riding");
         hideWalkUi(true);
-        const now = performance.now();
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastMs) / 1000));
-        lastMs = now;
-        updateRide(dt);
+        if (!document.hidden && !root.__videoPause) {
+          const now = performance.now();
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastMs) / 1000));
+          lastMs = now;
+          updateRide(dt);
+        } else {
+          lastMs = performance.now();
+        }
         const raw = renderer._v54raw || prev;
         return raw(rideScene, rideCam);
       }

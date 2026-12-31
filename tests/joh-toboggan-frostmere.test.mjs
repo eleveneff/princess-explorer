@@ -107,4 +107,17 @@ assert.ok(ride.includes('id="v64-left"') && ride.includes('id="v64-right"'), "iP
 const pre = read("scripts/precheck.mjs");
 assert.ok(pre.includes("tests/joh-toboggan-frostmere.test.mjs"), "toboggan test must be registered in precheck");
 
+assert.ok(math.laneX(0, -1) > math.laneX(0, 0), "Left lane (-1) must be +X when camera faces +Z");
+assert.ok(math.laneX(0, 1) < math.laneX(0, 0), "Right lane (+1) must be -X when camera faces +Z");
+assert.ok(ride.includes("const rx = -ffz, rz = ffx;"), "framingSample must use rx = -ffz");
+assert.ok(ride.includes("pose.x -= steer * 7.4 * dt;"), "steering must map Right to -X");
+assert.ok(ride.includes('["joy", "act", "v55-quest", "hud", "badges", "hint", "prompt"]'), "hideWalkUi must hide white leftover walk cards");
+assert.ok(!ride.includes("lanes.innerHTML"), "must not rewrite lanes.innerHTML every frame");
+assert.ok(ride.includes("setPointerCapture"), "touch steer must capture pointer on pointerdown");
+assert.ok(!ride.includes("quiet: false"), "must respect Reduce Motion instead of hardcoding quiet: false");
+assert.ok(ride.includes("!document.hidden && !root.__videoPause"), "hookRender must gate updateRide on hidden and __videoPause");
+assert.ok(ride.includes("disposeSign()") && ride.includes("signOwned"), "signRoot must track and dispose GPU resources");
+assert.ok(ride.includes('"envMap"') && ride.includes('"alphaMap"') && ride.includes('"emissiveMap"'), "releaseObj must dispose extended texture slots");
+assert.ok(ride.includes("similarLengths(cand.choices)") && ride.includes("noPunctGiveaway(cand.choices)"), "pickQuestion must enforce similarLengths and noPunctGiveaway");
+
 console.log("PASS joh-toboggan-frostmere (entry gap " + gap.toFixed(2) + " m, payout cap 10/30, v54 locked)");
