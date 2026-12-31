@@ -494,6 +494,11 @@ Characters stay rounded, natural and N64-style in our own style, so use the CC0 
 - **Takeaway:** Dispose non-shared InstancedMesh buffers in v56 disposeTree and detach the root. Across 5 Coral Cove enter/exit cycles at 1194x834, head live buffers settled at 4413 and geometries at 1096, while base buffers kept rising by about +20 per cycle (4391, 4562, 4594, 4618, 4638, 4658). Re-entry matched the first entry, the cove root was back on the scene, and there were 0 console errors.
 - **Takeaway:** Seat a recessed liner and the cloth on the tabletop, not above it. The cottage liner top was 0.836 against a 0.820 tabletop, and the cloth floated at 0.845. After liner oy 0.774 and cloth y 0.824, the liner is flush and the cloth sits 4 mm above the top. The base close-up shows a dark liner rim around the map cloth; the head close-up does not.
 
+## Princess Explorer Frostmere neon toboggan (2026-12-31)
+- **A Frostmere ride sign can sit in frame and still hide its face:** The first NEON SLED board sat behind the princess and then showed its back after a Fox Run yaw. Raise the board, offset it beside the approach, and use DoubleSide on that one sign so the words read at iPad and desktop.
+- **Ride enter/exit must dispose canvas gate textures, not only neon-fx:** The first 5-cycle leak was +10 geometries and +9 textures per ride because gate boards were never tracked. After tracking those maps, live WebGL stayed flat at geo 1165 / tex 66 / programs 187.
+- **Keep the outdoor Frostmere budget on the spawn pose:** Head spawn measured 262 draws / 123930 tris against main 258 / 123882 (+1.55% draws). The ride itself settled at 20 draws / 2076 tris on SwiftShader. Real iPad fps stays NOT VERIFIED.
+
 ## Princess Explorer JOH-56 round 2 Coral Cove dock, pools & shrine (2026-12-30)
 - **Hollow basins instead of solid stone slabs:** The part 1 tide pool buried its liner and water inside a solid stone box. Four rim walls around a recessed floor make the liner, the two-tier water, and the seated shells visible, with no z-fighting in the iPad 1194x834 tide view.
 - **Keep post and cap liners inside collared rims:** Dock mooring sockets and the shrine pearl cradle read as dark recesses only when the collar stays inside the parent cap.
