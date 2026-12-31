@@ -111,8 +111,9 @@ assert.ok(math.laneX(0, -1) > math.laneX(0, 0), "Left lane (-1) must be +X when 
 assert.ok(math.laneX(0, 1) < math.laneX(0, 0), "Right lane (+1) must be -X when camera faces +Z");
 assert.ok(ride.includes("const rx = -ffz, rz = ffx;"), "framingSample must use rx = -ffz");
 assert.ok(ride.includes("pose.x -= steer * 7.4 * dt;"), "steering must map Right to -X");
-assert.ok(ride.includes('["joy", "act", "v55-quest", "hud", "badges", "hint", "prompt", "v55-note"]'), "hideWalkUi must hide white leftover walk cards, including the v55-note unlock card");
-assert.ok(ride.includes("body.v64-riding #v55-note{display:none!important}"), "ride CSS must hide the v55-note unlock card");
+assert.ok(ride.includes('["joy", "act", "v55-quest", "hud", "badges", "hint", "prompt", "v55-note", "gear", "zoom", "touch-toggle", "shop-btn", "v4-btn", "pe-postcards-btn", "pe-sky-btn"]'), "hideWalkUi must hide walk cards and walk chrome, including the v55-note unlock card");
+assert.ok(ride.includes("body.v64-riding #v55-note"), "ride CSS must hide the v55-note unlock card");
+assert.ok(ride.includes("body.v64-riding #pe-postcards-btn") && ride.includes("body.v64-riding #gear") && ride.includes("body.v64-riding #shop-btn"), "ride CSS must hide Book, settings, and shop chrome");
 assert.ok(ride.includes("o.isInstancedMesh && typeof o.dispose === " + JSON.stringify("function") + " && !(o.userData && o.userData.shared)"), "disposeRide must release neon-fx InstancedMesh instance buffers");
 assert.ok(!ride.includes("lanes.innerHTML"), "must not rewrite lanes.innerHTML every frame");
 assert.ok(ride.includes("setPointerCapture"), "touch steer must capture pointer on pointerdown");
@@ -121,5 +122,11 @@ assert.ok(ride.includes("!document.hidden && !root.__videoPause"), "hookRender m
 assert.ok(ride.includes("disposeSign()") && ride.includes("signOwned"), "signRoot must track and dispose GPU resources");
 assert.ok(ride.includes('"envMap"') && ride.includes('"alphaMap"') && ride.includes('"emissiveMap"'), "releaseObj must dispose extended texture slots");
 assert.ok(ride.includes("similarLengths(cand.choices)") && ride.includes("noPunctGiveaway(cand.choices)"), "pickQuestion must enforce similarLengths and noPunctGiveaway");
+assert.ok(!ride.includes("makeGlowField"), "ride must not draw square coin halo cards");
+assert.ok(ride.includes("26 + (i % 14)") && ride.includes("16 + ((i * 11) % (LEN + 8))"), "stars must stay in the sky ahead of the start camera");
+assert.ok(ride.includes("starMap") && ride.includes("createRadialGradient"), "stars must use a round sprite so a near point cannot read as a white square");
+assert.ok(ride.includes('pose.coins === 1 ? " sparkle coin" : " sparkle coins"'), "finish card must pluralize coin and gate counts");
+assert.ok(ride.includes("MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })"), "gate boards must stay unlit so lane text keeps contrast");
+assert.ok(ride.includes("PlaneGeometry(3.22, 2.35)"), "gate boards must stay narrower than the 3.55 m lane so neighboring answers do not fuse");
 
 console.log("PASS joh-toboggan-frostmere (entry gap " + gap.toFixed(2) + " m, payout cap 10/30, v54 locked)");
