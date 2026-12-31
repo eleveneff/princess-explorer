@@ -213,8 +213,9 @@ assert.ok(0.60 < shCapW, "shrine cradle collar (0.60) must fit inside cornice ca
 assert.ok(shLinerIW < 0.46 && shLinerTop < 0.70, "shrine liner must fit inside 0.46 collar cavity and below top 0.70");
 assert.ok(pearlDiag < shLinerIW && pearlMinY > shLinerMinY, `shrine pearl (diag=${pearlDiag.toFixed(3)}, yMin=${pearlMinY.toFixed(3)}) must fit inside liner (cavity=${shLinerIW.toFixed(3)}, floor=${shLinerMinY.toFixed(3)})`);
 assert.ok(Math.abs(pylonMinY - shTier1Top) < 1e-6, `shrine pylon yMin=${pylonMinY} must sit flush on Tier 1 top=${shTier1Top}`);
-assert.ok(v56.includes('shrineGlow.name = "v56-shrine-glow"'), "shrine focal glow halo missing");
-assert.ok(v56.includes("depthWrite: false"), "shrine focal glow must set depthWrite: false");
+assert.ok(!v56.includes("v56-shrine-glow"), "separate v56-shrine-glow mesh must not be added (0 extra meshes rule)");
+assert.ok(v56.includes('shrineMat.userData = { shared: false }'), "shrine cloned material must be non-shared so disposeTree() cleans it up");
+assert.ok(v56.includes('shrineMat.emissive.set("#fff4c4")'), "shrine warm pearl emissive glow missing");
 
 // 5. WebGL2 hygiene & controls invariant
 assert.ok(!/preserveDrawingBuffer\s*:\s*true/i.test(v56), "preserveDrawingBuffer:true forbidden");

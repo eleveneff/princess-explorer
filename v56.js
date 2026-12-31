@@ -987,15 +987,15 @@
         pk.addCBox(sb, 0.32, 0.10, 0.32, 0.020, px, 0.66, -0.35, "#f4a3b8", 0, 0, 0);
         pk.addCBox(sb, 0.34, 0.08, 0.34, 0.020, px, 0.90, -0.35, "#f0d078", 0, 0, 0);
       });
-      const shrineBase = pk.batchToMesh(sb, covePropMat(), "v56-shrine-plinth");
+      // Warm pearl glow folded into the existing shrine material (0 extra meshes / +0 draws vs base)
+      const shrineMat = covePropMat().clone();
+      shrineMat.userData = { shared: false };
+      if (shrineMat.emissive && typeof shrineMat.emissive.set === "function") {
+        shrineMat.emissive.set("#fff4c4");
+        shrineMat.emissiveIntensity = 0.16;
+      }
+      const shrineBase = pk.batchToMesh(sb, shrineMat, "v56-shrine-plinth");
       shrine.add(shrineBase);
-      const shrineGlow = new THREE.Mesh(
-        new THREE.SphereGeometry(0.28, 12, 8),
-        new THREE.MeshBasicMaterial({ color: "#fff4c4", transparent: true, opacity: 0.32, depthWrite: false })
-      );
-      shrineGlow.position.set(0, 0.80, 0);
-      shrineGlow.name = "v56-shrine-glow";
-      shrine.add(shrineGlow);
     } else {
       add(shrine, new THREE.CylinderGeometry(1.15, 1.25, 0.12, 16), flat("#f6e4c4"), 0, 0.06, 0);
       add(shrine, new THREE.CylinderGeometry(0.22, 0.28, 0.32, 10), flat("#e7d3b0"), 0, 0.24, 0);
