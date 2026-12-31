@@ -763,18 +763,37 @@
     if (PE.propKit && PE.propKit.createBatch) {
       const pk = PE.propKit;
       const db = pk.createBatch();
+      const plankPalette = ["#ecc48c", "#c89054", "#e3b679"];
       for (let i = 0; i < 6; i++) {
-        pk.addCBox(db, 0.22, 0.06, 6.52, 0.014, (i - 2.5) * 0.24, 0.34, 3.35, i % 2 ? "#e0b27a" : "#b97f47", 0, 0, 0);
+        pk.addCBox(db, 0.22, 0.06, 6.52, 0.014, (i - 2.5) * 0.24, 0.34, 3.35, plankPalette[i % 3], 0, 0, 0);
       }
-      pk.addCBox(db, 1.66, 0.08, 0.22, 0.018, 0, 0.36, 0.16, "#8d5a32", 0, 0, 0);
-      pk.addCBox(db, 1.66, 0.08, 0.22, 0.018, 0, 0.36, 6.54, "#8d5a32", 0, 0, 0);
+      // Shore apron steps bridging sand (y=0.02) to pier deck (y=0.37)
+      pk.addCBox(db, 1.58, 0.14, 0.34, 0.020, 0, 0.09, -0.02, "#d8a872", 0, 0, 0);
+      pk.addCBox(db, 1.58, 0.14, 0.30, 0.020, 0, 0.21, 0.14, "#c89054", 0, 0, 0);
+      // Shore header and outer bumper beams
+      pk.addCBox(db, 1.70, 0.08, 0.22, 0.018, 0, 0.36, 0.16, "#8d5a32", 0, 0, 0);
+      pk.addCBox(db, 1.70, 0.08, 0.22, 0.018, 0, 0.36, 6.54, "#8d5a32", 0, 0, 0);
+      // Side timber curbs seated flush atop planks (y=0.37..0.43)
+      [-0.72, 0.72].forEach((cx) => {
+        pk.addCBox(db, 0.10, 0.06, 6.16, 0.014, cx, 0.40, 3.35, "#9c683c", 0, 0, 0);
+      });
       for (let i = 0; i < 5; i++) {
         const pz = 0.5 + i * 1.45;
         pk.addCBox(db, 1.56, 0.08, 0.14, 0.014, 0, 0.28, pz, "#7a4d2c", 0, 0, 0);
         [-0.78, 0.78].forEach((px) => {
           pk.addCBox(db, 0.18, 1.02, 0.18, 0.028, px, 0.08, pz, "#6b4632", 0, 0, 0);
-          pk.addCBox(db, 0.23, 0.07, 0.23, 0.018, px, 0.60, pz, "#a9764a", 0, 0, 0);
-          pk.addLiner(db, 0.16, 0.07, 0.16, px, 0.60, pz, "+y", 0.022, "#2c2219", 0.008);
+          pk.addCBox(db, 0.24, 0.06, 0.24, 0.018, px, 0.60, pz, "#b6814e", 0, 0, 0);
+          if (i === 4) {
+            // Harbor-end mooring posts: collared #2c2219 socket + brass bollard knob
+            pk.addCBox(db, 0.22, 0.04, 0.035, 0.008, px, 0.65, pz - 0.0925, "#9c683c", 0, 0, 0);
+            pk.addCBox(db, 0.22, 0.04, 0.035, 0.008, px, 0.65, pz + 0.0925, "#9c683c", 0, 0, 0);
+            pk.addCBox(db, 0.035, 0.04, 0.15, 0.008, px - 0.0925, 0.65, pz, "#9c683c", 0, 0, 0);
+            pk.addCBox(db, 0.035, 0.04, 0.15, 0.008, px + 0.0925, 0.65, pz, "#9c683c", 0, 0, 0);
+            pk.addLiner(db, 0.145, 0.038, 0.145, px, 0.648, pz, "+y", 0.018, "#2c2219", 0.004);
+            pk.addCBox(db, 0.09, 0.06, 0.09, 0.020, px, 0.665, pz, "#f0d078", 0, 0, 0);
+          } else {
+            pk.addCBox(db, 0.15, 0.05, 0.15, 0.020, px, 0.655, pz, "#d8a872", 0, 0, 0);
+          }
         });
       }
       const pier = pk.batchToMesh(db, covePropMat(), "v56-pier");
@@ -826,20 +845,38 @@
     if (PE.propKit && PE.propKit.createBatch) {
       const pk = PE.propKit;
       const pb = pk.createBatch();
-      // Main coral-stone tide pool basin with recessed #2c2219 "+y" liner
-      pk.addCBox(pb, 3.2, 0.28, 2.2, 0.05, 0, 0.14, 0, "#d8c4a0", 0, 0, 0);
-      pk.addLiner(pb, 2.72, 0.20, 1.72, 0, 0.18, 0, "+y", 0.05, "#2c2219", 0.01);
-      pk.addCBox(pb, 2.52, 0.06, 1.52, 0.015, 0, 0.20, 0, "#49c8da", 0, 0, 0);
-      // Coping stones around the rim
-      pk.addCBox(pb, 0.72, 0.14, 0.38, 0.035, -0.95, 0.30, -0.98, "#e8d8bc", 0, 0.08, 0);
-      pk.addCBox(pb, 0.84, 0.16, 0.40, 0.035, 0.85, 0.31, -0.96, "#cbb490", 0, -0.06, 0);
-      pk.addCBox(pb, 0.68, 0.14, 0.38, 0.035, -0.82, 0.30, 0.98, "#cbb490", 0, -0.05, 0);
-      pk.addCBox(pb, 0.78, 0.16, 0.40, 0.035, 0.62, 0.31, 0.98, "#e8d8bc", 0, 0.04, 0);
-      // Secondary tidal pocket & boardwalk step toward the chart sign
-      pk.addCBox(pb, 1.45, 0.22, 1.15, 0.04, -2.05, 0.11, 0.85, "#d8c4a0", 0, 0.24, 0);
-      pk.addCBox(pb, 1.05, 0.05, 0.78, 0.015, -2.05, 0.17, 0.85, "#6ad6d8", 0, 0.24, 0);
-      pk.addCBox(pb, 0.92, 0.08, 0.34, 0.018, 1.25, 0.12, 1.22, "#c4894f", 0, 0.25, 0);
-      pk.addCBox(pb, 0.92, 0.08, 0.34, 0.018, 1.52, 0.12, 0.82, "#d6a168", 0, 0.25, 0);
+      // Main coral-stone basin: recessed base + 4 rim walls so water & liner are visible (zero burying)
+      pk.addCBox(pb, 3.20, 0.14, 2.20, 0.035, 0, 0.07, 0, "#d8c4a0", 0, 0, 0);
+      pk.addCBox(pb, 3.20, 0.22, 0.26, 0.035, 0, 0.20, -0.97, "#e8d8bc", 0, 0, 0);
+      pk.addCBox(pb, 3.20, 0.22, 0.26, 0.035, 0, 0.20, 0.97, "#e8d8bc", 0, 0, 0);
+      pk.addCBox(pb, 0.26, 0.22, 1.68, 0.035, -1.47, 0.20, 0, "#d8c4a0", 0, 0, 0);
+      pk.addCBox(pb, 0.26, 0.22, 1.68, 0.035, 1.47, 0.20, 0, "#d8c4a0", 0, 0, 0);
+      pk.addLiner(pb, 2.66, 0.15, 1.66, 0, 0.205, 0, "+y", 0.04, "#2c2219", 0.008);
+      // Stepped water depth: lighter shallow shelf -> deeper teal center (no coplanar z-fighting)
+      pk.addCBox(pb, 2.54, 0.04, 1.54, 0.012, 0, 0.22, 0, "#6ad6d8", 0, 0, 0);
+      pk.addCBox(pb, 1.62, 0.03, 0.92, 0.010, 0, 0.245, 0, "#268ea4", 0, 0, 0);
+      // Seated shells & coral accent resting in the shallow shelf (yMin=0.22..0.23, zero hovering)
+      pk.addCBox(pb, 0.18, 0.06, 0.18, 0.020, -0.98, 0.26, -0.45, "#f4a3b8", 0, 0.3, 0);
+      pk.addCBox(pb, 0.16, 0.07, 0.22, 0.022, 1.00, 0.265, 0.42, "#f0a15a", 0, -0.4, 0);
+      pk.addCBox(pb, 0.16, 0.05, 0.16, 0.018, 0.96, 0.255, -0.48, "#fff6ea", 0, 0.7, 0);
+      pk.addCBox(pb, 0.12, 0.10, 0.12, 0.025, -1.02, 0.27, 0.46, "#e07a9a", 0, 0.2, 0);
+      // Coping stones seated flush on the rim (yMin=0.26..0.27, yMax=0.37..0.38)
+      pk.addCBox(pb, 0.72, 0.12, 0.30, 0.030, -0.95, 0.31, -0.97, "#f0e2c8", 0, 0.06, 0);
+      pk.addCBox(pb, 0.84, 0.14, 0.32, 0.030, 0.85, 0.32, -0.97, "#cbb490", 0, -0.05, 0);
+      pk.addCBox(pb, 0.68, 0.12, 0.30, 0.030, -0.82, 0.31, 0.97, "#cbb490", 0, -0.04, 0);
+      pk.addCBox(pb, 0.78, 0.14, 0.32, 0.030, 0.62, 0.32, 0.97, "#f0e2c8", 0, 0.04, 0);
+      // Secondary tidal pocket (axis-aligned for flush #2c2219 liner & stepped depth water)
+      pk.addCBox(pb, 1.45, 0.12, 1.15, 0.030, -2.05, 0.06, 0.85, "#d8c4a0", 0, 0, 0);
+      pk.addCBox(pb, 1.45, 0.18, 0.18, 0.028, -2.05, 0.16, 0.365, "#e8d8bc", 0, 0, 0);
+      pk.addCBox(pb, 1.45, 0.18, 0.18, 0.028, -2.05, 0.16, 1.335, "#e8d8bc", 0, 0, 0);
+      pk.addCBox(pb, 0.18, 0.18, 0.79, 0.028, -2.685, 0.16, 0.85, "#d8c4a0", 0, 0, 0);
+      pk.addCBox(pb, 0.18, 0.18, 0.79, 0.028, -1.415, 0.16, 0.85, "#d8c4a0", 0, 0, 0);
+      pk.addLiner(pb, 1.07, 0.12, 0.77, -2.05, 0.175, 0.85, "+y", 0.035, "#2c2219", 0.006);
+      pk.addCBox(pb, 0.98, 0.03, 0.68, 0.010, -2.05, 0.19, 0.85, "#6ad6d8", 0, 0, 0);
+      pk.addCBox(pb, 0.58, 0.025, 0.38, 0.008, -2.05, 0.208, 0.85, "#3aa6ba", 0, 0, 0);
+      // Boardwalk step planks grounded cleanly into sand (yMin=0.02) toward the chart sign
+      pk.addCBox(pb, 0.92, 0.08, 0.34, 0.018, 1.25, 0.06, 1.24, "#c4894f", 0, 0.25, 0);
+      pk.addCBox(pb, 0.92, 0.08, 0.34, 0.018, 1.52, 0.06, 0.84, "#d6a168", 0, 0.25, 0);
       const poolsMesh = pk.batchToMesh(pb, covePropMat(), "v56-pools-kit");
       poolsMesh.position.set(POOLS.x, 0, POOLS.z);
       outdoor.add(poolsMesh);
@@ -930,13 +967,34 @@
     if (PE.propKit && PE.propKit.createBatch) {
       const pk = PE.propKit;
       const sb = pk.createBatch();
-      pk.addCBox(sb, 2.30, 0.12, 2.30, 0.045, 0, 0.06, 0, "#f6e4c4", 0, 0, 0);
-      pk.addCBox(sb, 1.65, 0.08, 1.65, 0.030, 0, 0.15, 0, "#edd6ae", 0, Math.PI / 4, 0);
-      pk.addCBox(sb, 0.52, 0.32, 0.52, 0.050, 0, 0.28, 0, "#e7d3b0", 0, 0, 0);
-      pk.addCBox(sb, 0.64, 0.08, 0.64, 0.025, 0, 0.44, 0, "#f4e3c5", 0, 0, 0);
-      pk.addLiner(sb, 0.44, 0.08, 0.44, 0, 0.46, 0, "+y", 0.024, "#2c2219", 0.008);
-      pk.addCBox(sb, 0.28, 0.28, 0.28, 0.075, 0, 0.56, 0, "#fffdf8", 0, Math.PI / 4, 0);
-      const shrineBase = pk.batchToMesh(sb, covePropMat(), "v56-shrine-plinth");
+      // Tiered sunlit limestone plinths
+      pk.addCBox(sb, 2.36, 0.14, 2.36, 0.045, 0, 0.07, 0, "#f6e4c4", 0, 0, 0);
+      pk.addCBox(sb, 1.72, 0.10, 1.72, 0.030, 0, 0.18, 0, "#edd6ae", 0, Math.PI / 4, 0);
+      // Central pedestal column & cornice cap
+      pk.addCBox(sb, 0.58, 0.36, 0.58, 0.050, 0, 0.40, 0, "#e7d3b0", 0, 0, 0);
+      pk.addCBox(sb, 0.72, 0.08, 0.72, 0.025, 0, 0.60, 0, "#f4e3c5", 0, 0, 0);
+      // Recessed pearl cradle collar (outer 0.60 inside 0.72 cap; inner cavity 0.46)
+      pk.addCBox(sb, 0.60, 0.06, 0.07, 0.012, 0, 0.67, -0.265, "#edd6ae", 0, 0, 0);
+      pk.addCBox(sb, 0.60, 0.06, 0.07, 0.012, 0, 0.67, 0.265, "#edd6ae", 0, 0, 0);
+      pk.addCBox(sb, 0.07, 0.06, 0.46, 0.012, -0.265, 0.67, 0, "#edd6ae", 0, 0, 0);
+      pk.addCBox(sb, 0.07, 0.06, 0.46, 0.012, 0.265, 0.67, 0, "#edd6ae", 0, 0, 0);
+      pk.addLiner(sb, 0.44, 0.06, 0.44, 0, 0.665, 0, "+y", 0.022, "#2c2219", 0.008);
+      // Pearl gem cradled cleanly above liner bottom (diagonal 0.396 < cavity 0.424)
+      pk.addCBox(sb, 0.28, 0.28, 0.28, 0.080, 0, 0.80, 0, "#fffdf8", 0, Math.PI / 4, 0);
+      // Flanking coral-banded landmark pylons seated flush on Tier 1 plinth (yMin=0.14)
+      [-0.86, 0.86].forEach((px) => {
+        pk.addCBox(sb, 0.28, 0.72, 0.28, 0.032, px, 0.50, -0.35, "#f4e3c5", 0, 0, 0);
+        pk.addCBox(sb, 0.32, 0.10, 0.32, 0.020, px, 0.66, -0.35, "#f4a3b8", 0, 0, 0);
+        pk.addCBox(sb, 0.34, 0.08, 0.34, 0.020, px, 0.90, -0.35, "#f0d078", 0, 0, 0);
+      });
+      // Warm pearl glow folded into the existing shrine material (0 extra meshes / +0 draws vs base)
+      const shrineMat = covePropMat().clone();
+      shrineMat.userData = { shared: false };
+      if (shrineMat.emissive && typeof shrineMat.emissive.set === "function") {
+        shrineMat.emissive.set("#fff4c4");
+        shrineMat.emissiveIntensity = 0.16;
+      }
+      const shrineBase = pk.batchToMesh(sb, shrineMat, "v56-shrine-plinth");
       shrine.add(shrineBase);
     } else {
       add(shrine, new THREE.CylinderGeometry(1.15, 1.25, 0.12, 16), flat("#f6e4c4"), 0, 0.06, 0);
